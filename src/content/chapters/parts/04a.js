@@ -3,10 +3,6 @@
 
 /* ════════════════════════ shared helpers ════════════════════════ */
 
-// z of the middle of line k (1-based) on an upright `code` panel standing on the floor
-// (default lineH 0.5, titleH 0.5).
-const lineZ = (n, k) => 0.1 + 0.5 + n * 0.5 + 0.24 - 0.5 - 0.15 - (k - 0.5) * 0.5;
-
 // A list drawn as a row of slots (cells) with value chips sitting on top.
 // Slot i is centred at x0 + i. `used` slots get indices, the rest are spare capacity.
 const slots = (id, x0, y, cap, used, extra = {}) => ({
@@ -14,11 +10,12 @@ const slots = (id, x0, y, cap, used, extra = {}) => ({
   type: 'cells',
   at: [x0 + (cap - 1) / 2, y],
   cellW: 0.9,
-  values: Array.from({ length: cap }, (_, i) => (i < used ? { v: '', color: 'sky' } : { v: '', color: 'gray', index: '' })),
+  values: Array.from({ length: cap }, (_, i) => (i < used ? { v: '', color: 'sky' } : { v: '', empty: true, index: '' })),
   ...extra,
 });
 const ON = 0.32; // chips sit on top of the slots
-const valChip = (id, text, x, y, extra = {}) => ({ id, type: 'chip', at: [x, y, ON], text, color: 'mint', size: 'sm', ...extra });
+// Value chips ride on their slots, so they never dim on their own (dim: false) — the slot row carries the focus.
+const valChip = (id, text, x, y, extra = {}) => ({ id, type: 'chip', at: [x, y, ON], text, color: 'mint', size: 'sm', dim: false, ...extra });
 
 /* ════════════════════════ 1. running-debugging ════════════════════════ */
 
@@ -34,17 +31,6 @@ const AVG = [
 const DBG_AT = [1.2, -2.4];
 const DBG_W = 6.8;
 const dbgCode = (extra = {}) => ({ id: 'dbg', type: 'code', at: DBG_AT, w: DBG_W, title: 'scores.py', lines: AVG, ...extra });
-const bpDot = (k, extra = {}) => ({
-  id: 'bp',
-  type: 'box',
-  at: [DBG_AT[0] - DBG_W / 2 - 0.4, DBG_AT[1], lineZ(AVG.length, k) - 0.85],
-  w: 0.36,
-  d: 0.36,
-  h: 0.36,
-  r: 0.18,
-  color: 'rose',
-  ...extra,
-});
 const vars = (rows, extra = {}) => ({ id: 'vars', type: 'table', at: [8.2, -2.4], w: 4, title: 'Variables', color: 'sky', rows, minRows: 3, ...extra });
 
 const runningDebugging = {
@@ -89,6 +75,7 @@ const runningDebugging = {
             { target: 'pkt', do: 'show', at: 1400 },
             { target: 'pkt', do: 'move', path: [[-0.4, 1.6, 1.9], [1.6, 1.6, 1.4], [3.6, 1.6, 0.9]], at: 1400, dur: 1200 },
             { target: 'pkt', do: 'hide', at: 2600, dur: 250 },
+            { target: 'term', do: 'set', prop: 'typing', value: '', at: 2900 },
             { target: 'term', do: 'steps', prop: 'lines', values: [['$ python3 scores.py'], ['$ python3 scores.py', '7.0'], ['$ python3 scores.py', '7.0', '$ ']], at: 2900, dur: 1500 },
             { target: 'py', do: 'pulse', at: 2800 },
           ],
@@ -191,19 +178,19 @@ const runningDebugging = {
       ],
       scene: {
         items: [
-          dbgCode({ highlight: 0 }),
-          bpDot(6),
+          dbgCode({ highlight: 0, breakpoints: [6] }),
           vars([]),
-          { id: 'b-bp', type: 'bubble', at: [DBG_AT[0] - DBG_W / 2 - 0.4, DBG_AT[1], lineZ(AVG.length, 6) - 0.5], text: 'breakpoint', offset: [-70, -40], tone: 'accent', size: 13 },
+          { id: 'b-bp', type: 'bubble', at: [DBG_AT[0] - DBG_W / 2, DBG_AT[1], 2], to: { id: 'dbg', line: 6, side: 'left' }, text: 'breakpoint', offset: [-90, -30], tone: 'accent', size: 13 },
         ],
-        focus: ['dbg', 'bp', 'vars'],
+        focus: ['dbg', 'vars', 'b-bp'],
         timeline: {
           tracks: [
-            { target: 'bp', do: 'show', at: 300 },
-            { target: 'bp', do: 'pulse', at: 400 },
+            { target: 'dbg', do: 'set', prop: 'breakpoints', value: [], at: 0 },
+            { target: 'dbg', do: 'set', prop: 'breakpoints', value: [6], at: 400 },
+            { target: 'b-bp', do: 'show', at: 400 },
             { target: 'dbg', do: 'steps', prop: 'highlight', values: [1, 5, 6], at: 1300, dur: 1800 },
+            { target: 'dbg', do: 'steps', prop: 'marks', values: [{}, { 1: 'run' }, { 1: 'run', 5: 'run', 6: 'next' }], at: 1300, dur: 1800 },
             { target: 'vars', do: 'steps', prop: 'rows', values: [[], [['average', 'function']], [['average', 'function'], ['scores', '[7, 9, 5]']]], at: 1300, dur: 1800 },
-            { target: 'bp', do: 'blink', at: 3300, times: 2 },
           ],
           duration: 5400,
         },
@@ -225,8 +212,7 @@ const runningDebugging = {
       ],
       scene: {
         items: [
-          dbgCode({ highlight: 6 }),
-          bpDot(6),
+          dbgCode({ highlight: 6, breakpoints: [6] }),
           vars([['average', 'function'], ['scores', '[7, 9, 5]']]),
           { id: 'btn', type: 'chip', at: [3.4, 1.2], text: 'Step over ↷', color: 'accent', face: 'front', size: 'lg' },
         ],
@@ -260,8 +246,7 @@ const runningDebugging = {
       ],
       scene: {
         items: [
-          dbgCode({ highlight: 6 }),
-          bpDot(6),
+          dbgCode({ highlight: 6, breakpoints: [6] }),
           vars([['scores', '[7, 9, 5]']]),
           { id: 'calls', type: 'stack', at: [7.2, 2.6], w: 2.8, d: 1.5, title: 'call stack', minLayers: 2, layers: [{ label: '<module>', sub: 'line 6' }] },
         ],
@@ -319,8 +304,7 @@ const runningDebugging = {
         items: [
           { id: 'file', type: 'file', at: [-1.4, 3.2], name: 'scores.py' },
           { id: 'term', type: 'screen', at: [-1.2, -1.6], w: 3.4, rows: 3, title: 'python3', lines: ['>>> 7 * 6', '42'] },
-          dbgCode({ highlight: 6, at: [5.4, -2.4] }),
-          { ...bpDot(6), at: [5.4 - DBG_W / 2 - 0.4, -2.4, lineZ(AVG.length, 6) - 0.85] },
+          dbgCode({ highlight: 6, breakpoints: [6], at: [5.4, -2.4] }),
           { id: 'py', type: 'machine', at: [3.2, 3.2], w: 2.4, d: 2.4, label: 'python3', chipLabel: 'run', busy: true, labelSize: 14 },
         ],
         links: [
@@ -333,7 +317,6 @@ const runningDebugging = {
             { target: 'file', do: 'pulse', at: 300 },
             { target: 'term', do: 'pulse', at: 1300 },
             { target: 'dbg', do: 'steps', prop: 'highlight', values: [6, 2, 3, 6, 7], at: 2300, dur: 3000 },
-            { target: 'bp', do: 'pulse', at: 2300 },
           ],
           duration: 6600,
         },
@@ -456,7 +439,7 @@ const returnValues = {
           { id: 'code', type: 'code', at: [0.6, -2.4], title: 'smallest.py', lines: ['def smallest(a, b):', '    if a < b:', '        return a', '    return b', '', 'print(smallest(3, 7))', 'print(smallest(5, 2))'], highlight: 0 },
           { id: 'locals', type: 'table', at: [5.4, -2.2], title: 'smallest()', color: 'lilac', rows: [], minRows: 2 },
           { id: 'ret', type: 'chip', at: [7.6, -0.4, 0], text: '3', color: 'mint' },
-          { id: 'term', type: 'screen', at: [9.4, -1.6], w: 3, rows: 3, title: 'Output', lines: [] },
+          { id: 'term', type: 'screen', at: [10.8, -1.2], w: 3, rows: 3, title: 'Output', lines: [] },
         ],
         focus: ['code', 'locals', 'term'],
         timeline: {
@@ -500,7 +483,7 @@ const returnValues = {
           { id: 'n-y', type: 'tag', at: [3.6, 4.6], name: 'y', to: 'none', color: 'sky' },
         ],
         links: [{ id: 'l-scr', from: 'fn-p', to: 'term', kind: 'pipe', route: 'xy', arrow: true, label: 'print' }],
-        focus: ['v-r', 'none', 'n-x', 'n-y', 'term'],
+        focus: ['fn-r', 'fn-p', 'v-r', 'none', 'n-x', 'n-y', 'term'],
         timeline: {
           tracks: [
             { target: 'v-r', do: 'show', at: 300 },
@@ -539,7 +522,7 @@ const returnValues = {
           { id: 'end-r', type: 'box', at: [3.6, -1.2], w: 1.6, d: 1.2, h: 0.4, color: 'paper', label: 'bare return', labelSize: 11 },
           { id: 'end-e', type: 'box', at: [3.6, 1.2], w: 1.6, d: 1.2, h: 0.4, color: 'paper', label: 'end of body', labelSize: 11 },
           { id: 'none', type: 'chip', at: [7, 0, 0], text: 'None', color: 'gray', size: 'lg' },
-          { id: 'n-r', type: 'tag', at: [5.4, 3.4], name: 'r', to: 'none', color: 'sky' },
+          { id: 'n-r', type: 'tag', at: [9.2, -1.4], name: 'r', to: 'none', color: 'sky' },
         ],
         links: [
           { id: 'l1', from: 'fn', to: 'end-r', kind: 'flow', arrow: true },
@@ -982,8 +965,7 @@ const lists = {
       ],
       scene: {
         items: [
-          slots('slots', LX, LY, 3, 3),
-          ...[-3, -2, -1].map((n, i) => ({ id: `neg${i}`, type: 'label', at: [sx(i) + 0.45, LY + 1.8], text: String(n), size: 12, anchor: 'middle', mono: true, color: 'rose' })),
+          slots('slots', LX, LY, 3, 3, { negIndices: true }),
           lchip('c7', '7', 0),
           lchip('c2', '2', 1),
           lchip('c9', '9', 2),
@@ -994,7 +976,7 @@ const lists = {
         focus: ['slots', 'cursor', 'oops'],
         timeline: {
           tracks: [
-            { target: 'slots', do: 'steps', prop: 'highlight', values: [0, 2, 2, -1], at: 300, dur: 6000 },
+            { target: 'slots', do: 'steps', prop: 'highlight', values: [0, 2, 2, []], at: 300, dur: 6000 },
             { target: 'cursor', do: 'steps', prop: 'name', values: ['numbers[0]', 'numbers[2]', 'numbers[-1]', 'numbers[3]'], at: 300, dur: 6000 },
             { target: 'cursor', do: 'steps', prop: 'toPoint', values: [[sx(0), LY, 0.6], [sx(2), LY, 0.6], [sx(2), LY, 0.6], [sx(3), LY, 0.4]], at: 300, dur: 6000 },
             { target: 'cursor', do: 'tween', prop: 'color', from: 'accent', to: 'rose', at: 4800, dur: 200 },
@@ -1111,7 +1093,7 @@ const lists = {
             { target: 'slots', do: 'steps', prop: 'values', values: [slots('', 0, 0, 6, 4).values, slots('', 0, 0, 6, 5).values], at: 0, dur: 1000 },
             { target: 'c8', do: 'show', at: 1800 },
             { target: 'c8', do: 'move', path: [[sx(1), LY, 2.4], [sx(1), LY, ON]], at: 1800, dur: 600, ease: 'out' },
-            { target: 'slots', do: 'steps', prop: 'highlight', values: [-1, 1], at: 1800, dur: 1200 },
+            { target: 'slots', do: 'steps', prop: 'highlight', values: [[], 1], at: 1800, dur: 1200 },
           ],
           duration: 4600,
         },
@@ -1140,7 +1122,7 @@ const lists = {
           lchip('c9', '9', 3),
           lchip('c4', '4', 4),
           listTag(),
-          { id: 'n-taken', type: 'tag', at: [sx(1) + 2, LY + 3.6], name: 'taken', to: 'c8', color: 'sky' },
+          { id: 'n-taken', type: 'tag', at: [sx(1) + 3.4, LY + 3.0], name: 'taken', to: 'c8', color: 'sky' },
         ],
         focus: ['c8', 'c9', 'n-taken'],
         timeline: {
@@ -1151,7 +1133,7 @@ const lists = {
             { target: 'c9', do: 'move', path: [[sx(3), LY, ON], [sx(2), LY, ON]], at: 1800, dur: 450 },
             { target: 'c4', do: 'move', path: [[sx(4), LY, ON], [sx(3), LY, ON]], at: 2000, dur: 450 },
             { target: 'slots', do: 'steps', prop: 'values', values: [slots('', 0, 0, 6, 5).values, slots('', 0, 0, 6, 4).values, slots('', 0, 0, 6, 3).values], at: 0, dur: 6600 },
-            { target: 'slots', do: 'steps', prop: 'highlight', values: [-1, 0, 1, 2], at: 3000, dur: 1600 },
+            { target: 'slots', do: 'steps', prop: 'highlight', values: [[], 0, 1, 2, []], at: 3000, dur: 2000 },
             { target: 'c9', do: 'pulse', at: 4400 },
             { target: 'c9', do: 'move', path: [[sx(2), LY, ON], [sx(2), LY, 1.6]], at: 4700, dur: 500 },
             { target: 'c9', do: 'hide', at: 5100, dur: 300 },
@@ -1181,9 +1163,9 @@ const lists = {
           { id: 'o1', type: 'box', at: [-0.4, -2.4], w: 0.9, d: 0.9, h: 0.7, color: 'mint', label: '7', sub: 'int', labelSize: 13 },
           { id: 'o2', type: 'box', at: [1.6, -2.8], w: 1.2, d: 0.9, h: 0.7, color: 'butter', label: '"hi"', sub: 'str', labelSize: 12 },
           { id: 'o3', type: 'box', at: [3.4, -2.2], w: 1.0, d: 0.9, h: 0.7, color: 'mint', label: '2.5', sub: 'float', labelSize: 12 },
-          { id: 'r0', type: 'arrow', from: [sx(0), LY - 0.4, 0.33], to: [-0.4, -1.8, 0], color: 'sky', width: 0.12, head: 0.35 },
-          { id: 'r1', type: 'arrow', from: [sx(1), LY - 0.4, 0.33], to: [1.6, -2.2, 0], color: 'sky', width: 0.12, head: 0.35 },
-          { id: 'r2', type: 'arrow', from: [sx(2), LY - 0.4, 0.33], to: [3.4, -1.6, 0], color: 'sky', width: 0.12, head: 0.35 },
+          { id: 'r0', type: 'arrow', from: { id: 'slots', cell: 0 }, to: [-0.4, -1.8, 0], color: 'sky', width: 0.12, head: 0.35 },
+          { id: 'r1', type: 'arrow', from: { id: 'slots', cell: 1 }, to: [1.6, -2.2, 0], color: 'sky', width: 0.12, head: 0.35 },
+          { id: 'r2', type: 'arrow', from: { id: 'slots', cell: 2 }, to: [3.4, -1.6, 0], color: 'sky', width: 0.12, head: 0.35 },
           { id: 'n-mix', type: 'tag', at: [-2.2, 4.6], name: 'mixed', to: 'slots', color: 'sky' },
         ],
         focus: ['slots', 'r0', 'r1', 'r2', 'o1', 'o2', 'o3'],
@@ -1192,7 +1174,7 @@ const lists = {
             { target: 'r0', do: 'show', at: 300 },
             { target: 'r1', do: 'show', at: 800 },
             { target: 'r2', do: 'show', at: 1300 },
-            { target: 'slots', do: 'steps', prop: 'highlight', values: [0, 1, 2, -1], at: 300, dur: 2000 },
+            { target: 'slots', do: 'steps', prop: 'highlight', values: [0, 1, 2, []], at: 300, dur: 2000 },
             { target: 'slots', do: 'pulse', at: 2800 },
           ],
           duration: 4800,
@@ -1281,7 +1263,7 @@ const listTools = {
         focus: ['nums', 'r-len', 'r-min', 'r-max', 'r-sum'],
         timeline: {
           tracks: [
-            { target: 'nums', do: 'steps', prop: 'highlight', values: [[0, 1, 2, 3], 2, 1, [0, 1, 2, 3], -1], at: 300, dur: 5000 },
+            { target: 'nums', do: 'steps', prop: 'highlight', values: [[0, 1, 2, 3], 2, 1, [0, 1, 2, 3], []], at: 300, dur: 5000 },
             { target: 'r-len', do: 'show', at: 600 },
             { target: 'r-min', do: 'show', at: 1600 },
             { target: 'r-max', do: 'show', at: 2600 },
@@ -1524,7 +1506,7 @@ const forLoops = {
         focus: ['xs', 'n-n', 'term'],
         timeline: {
           tracks: [
-            { target: 'xs', do: 'steps', prop: 'highlight', values: [0, 1, 2, -1], at: 300, dur: FTICK * 4 },
+            { target: 'xs', do: 'steps', prop: 'highlight', values: [0, 1, 2, []], at: 300, dur: FTICK * 4 },
             { target: 'n-n', do: 'steps', prop: 'to', values: ['f0', 'f1', 'f2'], at: 300, dur: FTICK * 3 },
             { target: 'n-n', do: 'move', path: [[0, FY - 1.6], [1, FY - 1.6]], at: 300 + FTICK - 300, dur: 300 },
             { target: 'n-n', do: 'move', path: [[1, FY - 1.6], [2, FY - 1.6]], at: 300 + FTICK * 2 - 300, dur: 300 },
@@ -1562,7 +1544,7 @@ const forLoops = {
             { target: 'code', do: 'steps', prop: 'highlight', values: [1, 2, 3, 2, 3, 2, 3, 2, 4], at: 200, dur: 9 * 700 },
             { target: 'n-n', do: 'steps', prop: 'to', values: ['f0', 'f0', 'f0', 'f1', 'f1', 'f2', 'f2', 'f2', 'f2'], at: 200, dur: 9 * 700 },
             { target: 'n-n', do: 'steps', prop: 'opacity', values: [0, 1, 1, 1, 1, 1, 1, 1, 1], at: 200, dur: 9 * 700 },
-            { target: 'xs', do: 'steps', prop: 'highlight', values: [-1, 0, 0, 1, 1, 2, 2, -1, -1], at: 200, dur: 9 * 700 },
+            { target: 'xs', do: 'steps', prop: 'highlight', values: [[], 0, 0, 1, 1, 2, 2, [], []], at: 200, dur: 9 * 700 },
             { target: 'term', do: 'steps', prop: 'lines', values: [[], [], [], ['3'], ['3'], ['3', '8'], ['3', '8'], ['3', '8', '5'], ['3', '8', '5'], ['3', '8', '5', 'done']], at: 200 + 700 * 2 - 700, dur: 10 * 700 },
           ],
           duration: 9 * 700 + 2200,
@@ -1598,7 +1580,7 @@ const forLoops = {
             { target: 'n-n', do: 'steps', prop: 'to', values: ['f0', 'f1', 'f2'], at: 300, dur: FTICK * 3 },
             { target: 'n-n', do: 'move', path: [[0, FY - 1.6], [1, FY - 1.6]], at: 300 + FTICK - 300, dur: 300 },
             { target: 'n-n', do: 'move', path: [[1, FY - 1.6], [2, FY - 1.6]], at: 300 + FTICK * 2 - 300, dur: 300 },
-            { target: 'xs', do: 'steps', prop: 'highlight', values: [0, 1, 2, -1], at: 300, dur: FTICK * 4 },
+            { target: 'xs', do: 'steps', prop: 'highlight', values: [0, 1, 2, []], at: 300, dur: FTICK * 4 },
             { target: 'add', do: 'steps', prop: 'text', values: ['+3', '+8', '+5'], at: 300, dur: FTICK * 3 },
             { target: 'add', do: 'steps', prop: 'opacity', values: [1, 1, 1, 0], at: 300, dur: FTICK * 4 },
             { target: 'add', do: 'move', path: [[0, FY, 1.2], [5.2, FY, 1.2]], at: 400, dur: 800 },
@@ -1639,7 +1621,7 @@ const forLoops = {
             { target: 'dbl', do: 'move', path: [[0, FY + 2.4, 0], [1, FY + 2.4, 0], [2, FY + 2.4, 0]], at: 300, dur: FTICK * 2 + 200, ease: 'linear' },
             { target: 'dbl', do: 'steps', prop: 'opacity', values: [0, 1, 0, 1, 0, 1, 1], at: 300, dur: FTICK * 3.5 },
             { target: 'n-n', do: 'steps', prop: 'to', values: ['f0', 'dbl', 'f1', 'dbl', 'f2', 'dbl', 'dbl'], at: 300, dur: FTICK * 3.5 },
-            { target: 'xs', do: 'steps', prop: 'highlight', values: [0, 0, 1, 1, 2, 2, -1], at: 300, dur: FTICK * 3.5 },
+            { target: 'xs', do: 'steps', prop: 'highlight', values: [0, 0, 1, 1, 2, 2, []], at: 300, dur: FTICK * 3.5 },
             { target: 'xs', do: 'pulse', at: FTICK * 3.5 + 500 },
           ],
           duration: FTICK * 3.5 + 1800,
@@ -1669,7 +1651,7 @@ const forLoops = {
         focus: ['xs', 'n-n', 'term'],
         timeline: {
           tracks: [
-            { target: 'xs', do: 'steps', prop: 'highlight', values: [0, 1, 2, -1], at: 300, dur: FTICK * 4 },
+            { target: 'xs', do: 'steps', prop: 'highlight', values: [0, 1, 2, []], at: 300, dur: FTICK * 4 },
             { target: 'n-n', do: 'steps', prop: 'toPoint', values: [[0, FY, 0.4], [1, FY, 0.4], [2, FY, 0.4]], at: 300, dur: FTICK * 3 },
             { target: 'n-n', do: 'move', path: [[0, FY - 1.6], [1, FY - 1.6]], at: 300 + FTICK - 300, dur: 300 },
             { target: 'n-n', do: 'move', path: [[1, FY - 1.6], [2, FY - 1.6]], at: 300 + FTICK * 2 - 300, dur: 300 },
@@ -1698,14 +1680,14 @@ const forLoops = {
           ...fchips(),
           { id: 'iter', type: 'box', at: [1, FY + 3.4], w: 2, d: 1.4, h: 0.6, color: 'peach', label: 'iterator', labelSize: 13, topText: 'pos 0' },
           { id: 'cur', type: 'arrow', from: [1, FY + 2.6, 0], to: [0, FY + 0.6, 0], color: 'accent', width: 0.16, head: 0.4 },
-          { id: 'stop', type: 'box', at: [4.4, FY], w: 1.9, d: 1, h: 0.5, color: 'rose', label: 'StopIteration', labelSize: 11 },
+          { id: 'stop', type: 'box', at: [4.2, FY + 1.6], w: 1.9, d: 1, h: 0.5, color: 'rose', label: 'StopIteration', labelSize: 11 },
         ],
         focus: ['iter', 'cur', 'xs', 'stop'],
         timeline: {
           tracks: [
-            { target: 'cur', do: 'steps', prop: 'to', values: [[0, FY + 0.6, 0], [1, FY + 0.6, 0], [2, FY + 0.6, 0], [3.4, FY + 0.4, 0]], at: 300, dur: FTICK * 4 },
+            { target: 'cur', do: 'steps', prop: 'to', values: [[0, FY + 0.6, 0], [1, FY + 0.6, 0], [2, FY + 0.6, 0], [3.2, FY + 1.7, 0]], at: 300, dur: FTICK * 4 },
             { target: 'iter', do: 'steps', prop: 'topText', values: ['pos 0', 'pos 1', 'pos 2', 'pos 3'], at: 300, dur: FTICK * 4 },
-            { target: 'xs', do: 'steps', prop: 'highlight', values: [0, 1, 2, -1], at: 300, dur: FTICK * 4 },
+            { target: 'xs', do: 'steps', prop: 'highlight', values: [0, 1, 2, []], at: 300, dur: FTICK * 4 },
             { target: 'f0', do: 'pulse', at: 400 },
             { target: 'f1', do: 'pulse', at: 400 + FTICK },
             { target: 'f2', do: 'pulse', at: 400 + FTICK * 2 },

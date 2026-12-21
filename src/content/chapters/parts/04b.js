@@ -350,9 +350,9 @@ const scTop = (i) => [scX(i), SC_Y, CELL_TOP];
 const scoreCells = (extra = {}) => ({
   id: 'scores', type: 'cells', at: [SC_X, SC_Y], cellW: 0.9, values: SCORES.map(String), color: 'mint', ...extra,
 });
-const cursor = (i, name = 'score', extra = {}) => ({ id: 'cur', type: 'tag', at: [scX(i), SC_Y, CELL_TOP], name, lift: 44, color: 'sky', ...extra });
+const cursor = (i, name = 'score', extra = {}) => ({ id: 'cur', type: 'tag', at: [scX(i), SC_Y, CELL_TOP], name, lift: 78, color: 'sky', ...extra });
 const CMP_AT = [scX(5) + 0.5, SC_Y, CELL_TOP];
-const BEST_DY = 2.4; // the best tag stands in front of the item it names
+const BEST_DY = 3.2; // the best tag stands in front of the item it names
 const bestAt = (x) => [x, SC_Y + BEST_DY];
 const bestTag = (i, name = 'best', extra = {}) => ({ id: 'best', type: 'tag', at: bestAt(scX(i)), name, toPoint: scTop(i), note: 'so far', lift: 30, ...extra });
 // Move the best tag (its stand and its string) to item i.
@@ -473,7 +473,7 @@ const bestLesson = {
         items: [
           { id: 'scores', type: 'cells', at: [SC_X, SC_Y], cellW: 0.9, values: ['-5', '-12', '-3', '-8'], color: 'sky' },
           { id: 'zero', type: 'chip', at: [SC_X + 4.2, SC_Y + 2.4], text: '0', color: 'rose', size: 'lg', title: 'start value' },
-          { id: 'cur', type: 'tag', at: [cellX(0, 4, SC_X), SC_Y, CELL_TOP], name: 't', lift: 44, color: 'sky' },
+          { id: 'cur', type: 'tag', at: [cellX(0, 4, SC_X), SC_Y, CELL_TOP], name: 't', lift: 78, color: 'sky' },
           { id: 'best', type: 'tag', at: [SC_X + 2.2, SC_Y + 4.2], name: 'best', to: 'zero', note: 'never moves' },
           { id: 'b-zero', type: 'bubble', at: [SC_X + 4.2, SC_Y + 2.4, 0.26], text: '0 is not in the list!', offset: [90, -50], tone: 'accent', size: 13 },
         ],
@@ -541,7 +541,7 @@ const bestLesson = {
         return {
           items: [
             { id: 'scores', type: 'cells', at: [SC_X, SC_Y], values: W.map((w) => `"${w}"`), cellW: 1.9, color: 'butter', indices: W.map((w) => `len ${w.length}`), fontSize: 12.5 },
-            { id: 'cur', type: 'tag', at: [xs[0], SC_Y, CELL_TOP], name: 'word', lift: 44, color: 'sky' },
+            { id: 'cur', type: 'tag', at: [xs[0], SC_Y, CELL_TOP], name: 'word', lift: 78, color: 'sky' },
             { id: 'best', type: 'tag', at: bestAt(xs[0]), name: 'best', toPoint: top(0), note: 'so far', lift: 30 },
             { id: 'cmp', type: 'bubble', at: [xs[4] + 1.2, SC_Y, CELL_TOP], text: '4 > 4?  no', offset: [70, -70], size: 14 },
           ],
@@ -835,7 +835,7 @@ const formattingLesson = {
             { id: 'field', type: 'cells', at: [4, 3.4], cellW: 0.62, gap: 0.08, size: 0.75, fontSize: 14, values: row(LINES[0]), indices: ['', '', '', 'name', '', '', '', '', '', '', 'price', '', '', ''] },
             { id: 'rterm', type: 'screen', at: [4.6, -1.4], w: 4.4, rows: 4, title: 'Terminal', lines: [] },
           ],
-          links: [{ id: 'l-print', from: 'field', to: 'rterm', kind: 'flow', route: 'yx', arrow: true, label: 'print' }],
+          links: [{ id: 'l-print', from: 'field', to: 'rterm', kind: 'flow', route: 'yx', arrow: true }],
           focus: ['field', 'rterm'],
           timeline: {
             tracks: [
@@ -874,7 +874,7 @@ const formattingLesson = {
             { id: 'field', type: 'cells', at: [4, 3.4], size: 0.85, fontSize: 14, values: ROWS[0], indices: ['arg', 'sep', 'arg', 'sep', 'arg', 'end'] },
             { id: 'rterm', type: 'screen', at: [4.6, -1.4], w: 4.4, rows: 4, title: 'Terminal', lines: [] },
           ],
-          links: [{ id: 'l-print', from: 'field', to: 'rterm', kind: 'flow', route: 'yx', arrow: true, label: 'print' }],
+          links: [{ id: 'l-print', from: 'field', to: 'rterm', kind: 'flow', route: 'yx', arrow: true }],
           focus: ['field', 'rterm'],
           timeline: {
             tracks: [

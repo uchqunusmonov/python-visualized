@@ -21,7 +21,7 @@ function colorTicks(target, values, tick, at = 0) {
 }
 
 /* ── the "loop track" world used by loop-conditions and break-continue ──
-   gate (the condition) → body (statements) → back along y = BACK_Y to the gate,
+   a diamond gate (the condition) → body (statements) → back along y = BACK_Y to the gate,
    or gate → exit when the condition is False. */
 const GATE = [0, 0];
 const BODY = [5, 0];
@@ -29,16 +29,14 @@ const EXIT = [0, 3.9];
 const BACK_Y = -2.4;
 const TOKZ = 1.05; // token hover height
 
-const loopGate = (extra = {}) => ({
-  id: 'gate', type: 'box', at: GATE, w: 2.8, d: 1.4, h: 0.6, color: 'paper', label: 'condition', mono: true, labelSize: 13, title: 'while …', ...extra,
-});
+/** The condition: a diamond whose `state` lights True / False once evaluated. */
+const loopGate = (extra = {}) => ({ id: 'gate', type: 'diamond', at: GATE, text: '<condition>', yes: 'True', no: 'False', w: 2.4, h: 1.0, ...extra });
 const loopBody = (extra = {}) => ({ id: 'body', type: 'slab', at: BODY, w: 4.3, d: 3, h: 0.45, color: 'sand', label: 'loop body', labelSize: 13, ...extra });
-const loopExit = (extra = {}) => ({ id: 'exit', type: 'box', at: EXIT, w: 2.8, d: 1.2, h: 0.45, color: 'gray', label: 'after the loop', labelSize: 13, ...extra });
+const loopExit = (extra = {}) => ({ id: 'exit', type: 'box', at: EXIT, w: 2.8, d: 1.2, h: 0.45, color: 'paper', label: 'after the loop', labelSize: 13, ...extra });
 const loopLinks = (extra = {}) => [
-  { id: 'l-true', from: 'gate', to: 'body', kind: 'flow', arrow: true, label: 'True', ...extra.true },
-  { id: 'l-back1', from: 'body', to: [BODY[0], BACK_Y], kind: 'line', ...extra.back, label: undefined },
-  { id: 'l-back2', from: [BODY[0], BACK_Y], to: 'gate', kind: 'line', route: 'xy', arrow: true, label: 'check again', ...extra.back },
-  { id: 'l-false', from: 'gate', to: 'exit', kind: 'line', arrow: true, label: 'False', ...extra.false },
+  { id: 'l-true', from: { id: 'gate', side: 'right' }, to: 'body', kind: 'flow', arrow: true, ...extra.true },
+  { id: 'l-back', from: 'body', via: [[BODY[0], BACK_Y], [GATE[0], BACK_Y]], to: { id: 'gate', side: 'top' }, kind: 'line', arrow: true, label: 'check again', ...extra.back },
+  { id: 'l-false', from: { id: 'gate', side: 'left' }, to: 'exit', kind: 'line', arrow: true, ...extra.false },
 ];
 /** Statement chips standing on the body slab, in a column along y. */
 const bodyY = (i, n) => BODY[1] + (i - (n - 1) / 2) * (n >= 4 ? 1.15 : 0.95);
@@ -47,7 +45,7 @@ const bodyChips = (texts, extra = {}) =>
 
 /** Token positions. */
 const POS = {
-  gate: [GATE[0] + 0.3, GATE[1] - 1.15, 0.3],
+  gate: [GATE[0] + 0.85, GATE[1] + 0.85, 0],
   exit: [EXIT[0], EXIT[1], 0.9],
   start: [GATE[0] - 2.6, GATE[1], TOKZ],
 };
@@ -122,7 +120,7 @@ const loopConditions = {
       blocks: [{ type: 'code', title: 'shape of a while loop', code: 'while <condition>:\n    <body>\n<code after the loop>' }],
       scene: {
         items: [
-          loopGate({ label: '<condition>' }),
+          loopGate(),
           loopBody(),
           ...bodyChips(['<statement>', '<statement>']),
           loopExit(),
@@ -133,8 +131,7 @@ const loopConditions = {
         timeline: {
           tracks: [
             ...tokenTracks(['gate', 'gate', 0, 1, 'gate', 0, 1, 'gate', 'exit'], 2, 650),
-            ...colorTicks('gate', ['mint', 'mint', 'mint', 'mint', 'mint', 'mint', 'mint', 'rose', 'rose'], 650),
-            { target: 'gate', do: 'steps', prop: 'topText', values: ['True', 'True', 'True', 'True', 'True', 'True', 'True', 'False', 'False'], at: 0, dur: 650 * 9 },
+            ticksToSteps('gate', 'state', [true, true, true, true, true, true, true, false, false], 650),
             { target: 'exit', do: 'pulse', at: 650 * 8 + 100 },
           ],
           duration: 650 * 9 + 1400,
@@ -158,7 +155,7 @@ const loopConditions = {
       scene: {
         items: [
           l1Editor({ highlight: 1 }),
-          loopGate({ label: 'number < 10', topText: '' }),
+          loopGate({ text: 'number < 10' }),
           loopBody(),
           ...bodyChips(['print(number)', 'number += 1']),
           loopExit({ label: 'print("done")' }),
@@ -172,8 +169,8 @@ const loopConditions = {
         timeline: {
           tracks: [
             ticksToSteps('editor', 'highlight', L1_RUN.map((r) => r.hl), L1_TICK),
-            ticksToSteps('gate', 'topText', L1_RUN.map((r) => (r.gc === 'paper' ? '' : r.gate)), L1_TICK),
-            ...colorTicks('gate', L1_RUN.map((r) => r.gc), L1_TICK),
+            ticksToSteps('gate', 'text', L1_RUN.map((r) => r.gate), L1_TICK),
+            ticksToSteps('gate', 'state', L1_RUN.map((r) => (r.gc === 'paper' ? null : r.gc === 'mint')), L1_TICK),
             ticksToSteps('num', 'label', L1_RUN.map((r) => r.num), L1_TICK),
             ticksToSteps('term', 'lines', L1_RUN.map((r) => r.out), L1_TICK),
             ...tokenTracks(L1_RUN.map((r) => r.pos), 2, L1_TICK),
@@ -201,7 +198,7 @@ const loopConditions = {
       scene: {
         items: [
           l1Editor({ lines: ['number = 12', ...L1_CODE.slice(1)], highlight: 1 }),
-          loopGate({ label: 'number < 10', topText: '' }),
+          loopGate({ text: '12 < 10', state: false }),
           loopBody({ opacity: 0.6 }),
           ...bodyChips(['print(number)', 'number += 1'], { 0: { opacity: 0.6 }, 1: { opacity: 0.6 } }),
           loopExit({ label: 'print("done")' }),
@@ -217,8 +214,8 @@ const loopConditions = {
           tracks: [
             { target: 'editor', do: 'steps', prop: 'highlight', values: [1, 2, 5], at: 0, dur: 2400 },
             { target: 'tok', do: 'move', path: [POS.start, POS.gate], at: 500, dur: 500 },
-            { target: 'gate', do: 'steps', prop: 'topText', values: ['', '12 < 10'], at: 0, dur: 1600 },
-            ...colorTicks('gate', ['paper', 'rose'], 800),
+            { target: 'gate', do: 'steps', prop: 'text', values: ['number < 10', '12 < 10'], at: 0, dur: 1600 },
+            { target: 'gate', do: 'steps', prop: 'state', values: [null, false], at: 0, dur: 1600 },
             { target: 'tok', do: 'move', path: [POS.gate, POS.exit], at: 1700, dur: 600 },
             { target: 'term', do: 'steps', prop: 'lines', values: [[], ['done']], at: 0, dur: 4800 },
             { target: 'b-skip', do: 'show', at: 2600 },
@@ -248,7 +245,8 @@ const loopConditions = {
       scene: {
         items: [
           l1Editor({ highlight: 0 }),
-          loopGate({ label: 'number < 10', title: '② condition' }),
+          loopGate({ text: 'number < 10' }),
+          { id: 'b-cond', type: 'bubble', at: [GATE[0], GATE[1], 1.6], to: { id: 'gate', side: 'top' }, text: '② condition', offset: [-70, -36], size: 13 },
           loopBody(),
           ...bodyChips(['print(number)', 'number += 1'], { 1: { color: 'accent', title: '③ update' } }),
           loopExit({ label: 'print("done")' }),
@@ -288,7 +286,7 @@ const loopConditions = {
       scene: {
         items: [
           l1Editor({ title: 'stuck.py', lines: ['number = 1', 'while number < 10:', '    print(number)', 'print("done")'], highlight: 0 }),
-          loopGate({ label: 'number < 10', topText: '1 < 10', color: 'mint' }),
+          loopGate({ text: '1 < 10', state: true }),
           loopBody(),
           ...bodyChips(['print(number)']),
           loopExit({ label: 'print("done")', opacity: 0.5 }),
@@ -296,7 +294,7 @@ const loopConditions = {
           l1Num('1'),
           l1Tag(),
           l1Screen([]),
-          { id: 'b-loop', type: 'bubble', at: [GATE[0], GATE[1], 0.6], text: 'True… True… True…', offset: [-150, -40], tone: 'accent', size: 13 },
+          { id: 'b-loop', type: 'bubble', at: [GATE[0], GATE[1], 2.0], to: { id: 'gate', side: 'top' }, text: 'True… True… True…', offset: [-90, -45], tone: 'accent', size: 13 },
         ],
         links: loopLinks({ false: { kind: 'dashed', label: 'never' } }),
         focus: ['gate', 'tok', 'term', 'num'],
@@ -342,7 +340,7 @@ const loopConditions = {
       ],
       scene: {
         items: [
-          loopGate({ label: 'n < 100 and n % 5 != 0', w: 3.6, labelSize: 11.5, title: 'condition' }),
+          loopGate({ text: 'n < 100 and n % 5 != 0', fontSize: 12.5 }),
           loopBody(),
           ...bodyChips(['print(n)', 'n += 3']),
           loopExit(),
@@ -355,8 +353,7 @@ const loopConditions = {
         timeline: {
           tracks: [
             ...tokenTracks(['gate', 0, 1, 'gate', 0, 1, 'gate', 0, 1, 'gate', 0, 1, 'gate', 'exit'], 2, 480),
-            ticksToSteps('gate', 'topText', ['28', '28', '28', '31', '31', '31', '34', '34', '34', '37', '37', '37', '40', '40'].map((v) => `n = ${v}`), 480),
-            ...colorTicks('gate', [...Array(12).fill('mint'), 'rose', 'rose'], 480),
+            ticksToSteps('gate', 'state', [...Array(12).fill(true), false, false], 480),
             ticksToSteps('num', 'label', ['28', '28', '31', '31', '31', '34', '34', '34', '37', '37', '37', '40', '40', '40'], 480),
             ticksToSteps('term', 'lines', [[], ['28'], ['28'], ['28'], ['28', '31'], ['28', '31'], ['28', '31'], ['28', '31', '34'], ['28', '31', '34'], ['28', '31', '34'], ['28', '31', '34', '37'], ['28', '31', '34', '37'], ['28', '31', '34', '37'], ['28', '31', '34', '37']], 480),
           ],
@@ -373,7 +370,8 @@ const strBox = (id, text, at, extra = {}) => ({ id, type: 'box', at, w: Math.max
 
 const L2_LOOP = ['row = ""', 'i = 1', 'while i <= 4:', '    row += str(i)', '    i += 1', 'print(row)'];
 const L2_OBJS = ['""', '"1"', '"12"', '"123"', '"1234"'];
-const L2_X = (k) => -1.2 + k * 2.1;
+/** String objects in a row that runs straight right on screen (+x, −y), so no box hides another. */
+const L2_AT = (k) => [-2 + k * 1.5, 2.6 - k * 1.5];
 const L2_TICK = 1050;
 
 const buildingStrings = {
@@ -481,11 +479,11 @@ const buildingStrings = {
       ],
       scene: {
         items: [
-          { id: 'editor', type: 'code', at: [2.6, -3.6], title: 'digits.py', lines: L2_LOOP, highlight: 1 },
-          ...L2_OBJS.map((t, k) => strBox(`o${k}`, t, [L2_X(k), 1.4], { w: 1.5 })),
-          { id: 'n-row', type: 'tag', at: [-2.6, 3.6], name: 'row', to: 'o0' },
-          { id: 'i-box', type: 'box', at: [10.4, -2.6], w: 1, d: 1, h: 0.7, color: 'mint', label: '1', sub: 'int' },
-          { id: 'n-i', type: 'tag', at: [10.4, -0.6], name: 'i', to: 'i-box' },
+          { id: 'editor', type: 'code', at: [-3.2, -3.2], title: 'digits.py', lines: L2_LOOP, highlight: 1 },
+          ...L2_OBJS.map((t, k) => strBox(`o${k}`, t, L2_AT(k), { w: 1.5 })),
+          { id: 'n-row', type: 'tag', at: [-3.6, 4.0], name: 'row', to: 'o0' },
+          { id: 'i-box', type: 'box', at: [6.8, -5.2], w: 1, d: 1, h: 0.7, color: 'mint', label: '1', sub: 'int' },
+          { id: 'n-i', type: 'tag', at: [5.2, -6.6], name: 'i', to: 'i-box' },
         ],
         focus: ['n-row', 'o0', 'o1', 'o2', 'o3', 'o4'],
         timeline: {
@@ -519,8 +517,7 @@ const buildingStrings = {
         items: [
           strBox('s-ha', '"ha"', [-1, 0]),
           { id: 'times', type: 'chip', at: [1.1, 0, 0], text: '* 3', color: 'gray' },
-          { id: 'rep', type: 'cells', at: [5, 2.4], values: ['h', 'a', 'h', 'a', 'h', 'a'], color: 'butter', cellW: 0.9, indices: false, reveal: 0 },
-          { id: 'rep-l', type: 'label', at: [5, 3.5], text: '"ha" * 3  →  "hahaha"', face: 'top', size: 13, mono: true, anchor: 'middle' },
+          { id: 'rep', type: 'cells', at: [5, 2.4], values: ['h', 'a', 'h', 'a', 'h', 'a'], color: 'butter', cellW: 0.9, indices: false, reveal: 0, label: 'a new string' },
           { id: 'cp', type: 'chip', at: [-1, 0, 0.7], text: 'ha', color: 'butter', size: 'sm' },
           { id: 'cnt', type: 'chip', at: [1.1, -1.4, 0], text: 'copy 1', color: 'accent', size: 'sm' },
         ],
@@ -557,14 +554,17 @@ const buildingStrings = {
       ],
       scene: {
         items: [
-          strBox('s-old', '"pride"', [0, 0], { title: 'id …3024' }),
-          strBox('s-new', '"pride!"', [4.2, 2.2], { title: 'id …1712' }),
+          strBox('s-old', '"pride"', [0, 0]),
+          strBox('s-new', '"pride!"', [4.2, 2.2]),
+          { id: 'id-old', type: 'label', at: [1.3, 0], text: 'id …3024', face: 'top', size: 12.5, mono: true, anchor: 'start' },
+          { id: 'id-new', type: 'label', at: [5.6, 2.2], text: 'id …1712', face: 'top', size: 12.5, mono: true, anchor: 'start' },
           { id: 'n-words', type: 'tag', at: [-1.8, 3.2], name: 'words', to: 's-old', note: 'id …3024' },
         ],
         focus: ['s-new', 's-old', 'n-words'],
         timeline: {
           tracks: [
             { target: 's-new', do: 'show', at: 1200, dur: 500 },
+            { target: 'id-new', do: 'show', at: 1200, dur: 500 },
             { target: 'n-words', do: 'steps', prop: 'to', values: ['s-old', 's-new'], at: 0, dur: 3600 },
             { target: 'n-words', do: 'steps', prop: 'note', values: ['id …3024', 'id …1712'], at: 0, dur: 3600 },
             { target: 's-old', do: 'tween', prop: 'opacity', from: 1, to: 0.3, at: 2600, dur: 600 },
@@ -592,8 +592,8 @@ const buildingStrings = {
       ],
       scene: {
         items: [
-          ...L2_OBJS.map((t, k) => strBox(`o${k}`, t, [L2_X(k), 1.4], { opacity: k === 4 ? 1 : 0.28, w: 1.5 })),
-          { id: 'n-row', type: 'tag', at: [-2.6, 3.6], name: 'row', to: 'o4' },
+          ...L2_OBJS.map((t, k) => strBox(`o${k}`, t, L2_AT(k), { opacity: k === 4 ? 1 : 0.28, w: 1.5 })),
+          { id: 'n-row', type: 'tag', at: [-3.6, 4.0], name: 'row', to: 'o4' },
         ],
         timeline: {
           tracks: [
@@ -615,8 +615,6 @@ const L3_VALUES = [...L3_S].map((c) => (c === ' ' ? '␣' : c));
 const L3_ROW = [0, 0];
 const l3Cells = (extra = {}) => ({ id: 's', type: 'cells', at: L3_ROW, values: L3_VALUES, cellW: 0.9, color: 'butter', fontSize: 15, ...extra });
 const l3Tag = (extra = {}) => ({ id: 'n-s', type: 'tag', at: [-4.9, 0.3], name: 's', toPoint: [cx(0, L3_N) - 0.5, L3_ROW[1], 0.3], ...extra });
-const l3Neg = (opacity = 1) =>
-  [...L3_S].map((_, i) => ({ id: `neg${i}`, type: 'label', at: [cx(i, L3_N), L3_ROW[1] - 1.0], text: String(i - L3_N), face: 'top', size: 12, mono: true, anchor: 'middle', color: 'rose', opacity }));
 const CUR_Y = L3_ROW[1] - 2.0;
 const cur = (i, extra = {}) => ({ id: 'cur', type: 'chip', at: [cx(i, L3_N), CUR_Y, 0], text: `s[${i}]`, color: 'accent', size: 'sm', layer: 5, ...extra });
 const curPath = (from, to) => [[cx(from, L3_N), CUR_Y, 0], [cx(to, L3_N), CUR_Y, 0]];
@@ -726,11 +724,10 @@ const stringIndexing = {
       ],
       blocks: [{ type: 'terminal', title: 'Python shell', lines: ['>>> s[-1]', "'!'", '>>> s[-3]', "'d'", '>>> s[-7]', "'H'"] }],
       scene: {
-        items: [l3Cells({ highlight: 6 }), ...l3Neg(), l3Tag(), cur(6, { text: 's[-1]', color: 'rose' }), resultChip("'!'")],
-        focus: ['s', 'cur', 'res', ...[...L3_S].map((_, i) => `neg${i}`)],
+        items: [l3Cells({ highlight: 6, negIndices: true }), l3Tag(), cur(6, { text: 's[-1]', color: 'rose' }), resultChip("'!'")],
+        focus: ['s', 'cur', 'res'],
         timeline: {
           tracks: [
-            ...[...L3_S].map((_, i) => ({ target: `neg${i}`, do: 'show', at: 100 + (6 - i) * 120 })),
             ...[5, 4, 3, 2, 1, 0].map((i, k) => ({ target: 'cur', do: 'move', path: curPath(i + 1, i), at: 1000 + (k + 1) * 700, dur: 380 })),
             ticksToSteps('cur', 'text', [6, 5, 4, 3, 2, 1, 0].map((i) => `s[${i - L3_N}]`), 700, 1200),
             ticksToSteps('s', 'highlight', [6, 5, 4, 3, 2, 1, 0], 700, 1200),
@@ -787,8 +784,7 @@ const stringIndexing = {
       ],
       scene: {
         items: [
-          l3Cells({ highlight: 6 }),
-          ...l3Neg(0.55),
+          l3Cells({ highlight: 6, negIndices: true }),
           l3Tag(),
           { id: 'ghost', type: 'box', at: [cx(7, L3_N), L3_ROW[1]], w: 0.9, d: 0.9, h: 0.32, color: 'rose', label: '' },
           cur(6, { text: 's[6]' }),
@@ -823,7 +819,7 @@ const stringIndexing = {
         { type: 'checklist', items: ['Valid indices: `0 … len(s) - 1`', 'or `-len(s) … -1`', 'Loop with `while i < len(s)`'] },
       ],
       scene: {
-        items: [l3Cells({ highlight: [0, 6] }), ...l3Neg(), l3Tag(), resultChip('len(s) = 7', { color: 'mint' })],
+        items: [l3Cells({ highlight: [0, 6], negIndices: true }), l3Tag(), resultChip('len(s) = 7', { color: 'mint' })],
         timeline: {
           tracks: [{ target: 's', do: 'steps', prop: 'highlight', values: [[0, 6], [1, 5], [2, 4], [3], [0, 6]], at: 300, dur: 4000 }],
           duration: 5200,
@@ -836,21 +832,12 @@ const stringIndexing = {
 /* ═════════════════════════ 4. slices-search ═════════════════════════ */
 
 const L4_S = 'pineapple';
-const L4_N = L4_S.length;
-const bx = (k) => cx(k, L4_N) - 0.5; // x of boundary line k (between cell k-1 and cell k)
-const l4Cells = (extra = {}) => ({ id: 's', type: 'cells', at: [0, 0], values: [...L4_S], cellW: 0.9, color: 'butter', fontSize: 15, indices: false, ...extra });
-const l4Bounds = () =>
-  Array.from({ length: L4_N + 1 }, (_, k) => ({ id: `b${k}`, type: 'label', at: [bx(k), 0.95], text: String(k), face: 'top', size: 12, mono: true, anchor: 'middle' }));
-const l4Tag = () => ({ id: 'n-s', type: 'tag', at: [-6.4, 0.2], name: 's', toPoint: [bx(0), 0, 0.3] });
-/** The slice bracket: a flat zone covering boundary a … boundary b. */
-const winAt = (a, b) => [(bx(a) + bx(b)) / 2, 0, 0];
-const winW = (a, b) => Math.max(0.2, b - a + 0.1);
-const win = (a, b, extra = {}) => ({ id: 'win', type: 'zone', at: winAt(a, b), w: winW(a, b), d: 1.7, r: 0.25, color: 'accent', dashed: false, fill: 0.32, ...extra });
-/** Tracks that slide/stretch the bracket from slice (a0, b0) to (a1, b1). */
-const winMove = (a0, b0, a1, b1, at, dur = 600) => [
-  { target: 'win', do: 'tween', prop: 'at', from: winAt(a0, b0), to: winAt(a1, b1), at, dur },
-  { target: 'win', do: 'tween', prop: 'w', from: winW(a0, b0), to: winW(a1, b1), at, dur },
-];
+// `boundaries` puts the indices on the lines between characters; `span` draws the slice bracket.
+const l4Cells = (span, extra = {}) => ({ id: 's', type: 'cells', at: [0, 0], values: [...L4_S], cellW: 0.9, color: 'butter', fontSize: 15, boundaries: true, span, ...extra });
+const l4Tag = () => ({ id: 'n-s', type: 'tag', at: [-6.4, 0.2], name: 's', to: { id: 's', cell: 0 } });
+const sp = (from, to, label, color) => ({ from, to, label, ...(color ? { color } : {}) });
+/** A `set` track that moves the slice bracket (brackets jump between positions, they do not glide). */
+const spanAt = (at, from, to, label, color) => ({ target: 's', do: 'set', prop: 'span', value: sp(from, to, label, color), at });
 const range = (a, b, step = 1) => {
   const out = [];
   for (let i = a; step > 0 ? i < b : i > b; i += step) out.push(i);
@@ -879,11 +866,10 @@ const slicesSearch = {
       ],
       blocks: [{ type: 'terminal', title: 'Python shell', lines: ['>>> s = "pineapple"', '>>> s[0:4]', "'pine'"] }],
       scene: {
-        items: [l4Cells({ highlight: range(0, 4) }), ...l4Bounds(), l4Tag(), win(0, 4), l4Expr('s[0:4]'), l4Res(q('pine'))],
-        focus: ['win', 's', 'res', 'b0', 'b4'],
+        items: [l4Cells(sp(0, 4, 's[0:4]'), { highlight: range(0, 4) }), l4Tag(), l4Res(q('pine'))],
+        focus: ['s', 'res'],
         timeline: {
           tracks: [
-            ...winMove(0, 0, 0, 4, 400, 1400),
             { target: 's', do: 'steps', prop: 'highlight', values: [[], [0], [0, 1], [0, 1, 2], [0, 1, 2, 3]], at: 400, dur: 1500 },
             { target: 'res', do: 'steps', prop: 'text', values: ["''", "'p'", "'pi'", "'pin'", "'pine'"], at: 400, dur: 1500 },
             { target: 'res', do: 'pulse', at: 2200 },
@@ -907,19 +893,16 @@ const slicesSearch = {
         { type: 'formula', text: 'len(s[start:stop]) == stop - start' },
       ],
       scene: {
-        items: [l4Cells({ highlight: range(0, 4) }), ...l4Bounds(), l4Tag(), win(0, 4), l4Expr('s[0:4]'), l4Res(q('pine'))],
-        focus: ['win', 's', 'res', 'expr'],
+        items: [l4Cells(sp(0, 4, 's[0:4]'), { highlight: range(0, 4) }), l4Tag(), l4Res(q('pine'))],
+        focus: ['s', 'res'],
         timeline: {
           tracks: [
-            ...winMove(0, 4, 4, 9, 600),
-            ...winMove(4, 9, 2, 5, 3000),
-            { target: 's', do: 'steps', prop: 'highlight', values: [range(0, 4), range(4, 9), range(2, 5)], at: 0, dur: 4800 - 1200 + 600 },
-            { target: 'expr', do: 'steps', prop: 'text', values: ['s[0:4]', 's[4:9]', 's[2:5]'], at: 0, dur: 4200 },
+            spanAt(1400, 4, 9, 's[4:9]'),
+            spanAt(2800, 2, 5, 's[2:5]'),
+            { target: 's', do: 'steps', prop: 'highlight', values: [range(0, 4), range(4, 9), range(2, 5)], at: 0, dur: 4200 },
             { target: 'res', do: 'steps', prop: 'text', values: [q('pine'), q('apple'), q('nea')], at: 0, dur: 4200 },
-            { target: 'b4', do: 'pulse', at: 1300 },
-            { target: 'b9', do: 'pulse', at: 1300 },
-            { target: 'b2', do: 'pulse', at: 3700 },
-            { target: 'b5', do: 'pulse', at: 3700 },
+            { target: 'res', do: 'pulse', at: 1500 },
+            { target: 'res', do: 'pulse', at: 2900 },
           ],
           duration: 5600,
         },
@@ -938,15 +921,15 @@ const slicesSearch = {
       ],
       blocks: [{ type: 'table', head: ['Slice', 'Same as', 'Value'], rows: [['`s[:4]`', '`s[0:4]`', "`'pine'`"], ['`s[4:]`', '`s[4:len(s)]`', "`'apple'`"], ['`s[:]`', '`s[0:len(s)]`', "`'pineapple'`"]] }],
       scene: {
-        items: [l4Cells({ highlight: range(0, 4) }), ...l4Bounds(), l4Tag(), win(0, 4), l4Expr('s[:4]'), l4Res(q('pine'))],
-        focus: ['win', 's', 'res', 'expr'],
+        items: [l4Cells(sp(0, 9, 's[:]'), { highlight: range(0, 9) }), l4Tag(), l4Res(q('pineapple'))],
+        focus: ['s', 'res'],
         timeline: {
           tracks: [
-            ...winMove(0, 4, 4, 9, 1300),
-            ...winMove(4, 9, 0, 9, 2900),
-            { target: 's', do: 'steps', prop: 'highlight', values: [range(0, 4), range(4, 9), range(0, 9)], at: 700, dur: 4800 },
-            { target: 'expr', do: 'steps', prop: 'text', values: ['s[:4]', 's[4:]', 's[:]'], at: 700, dur: 4800 },
-            { target: 'res', do: 'steps', prop: 'text', values: [q('pine'), q('apple'), q('pineapple')], at: 700, dur: 4800 },
+            spanAt(0, 0, 4, 's[:4]'),
+            spanAt(1600, 4, 9, 's[4:]'),
+            spanAt(3200, 0, 9, 's[:]'),
+            { target: 's', do: 'steps', prop: 'highlight', values: [range(0, 4), range(4, 9), range(0, 9)], at: 0, dur: 4800 },
+            { target: 'res', do: 'steps', prop: 'text', values: [q('pine'), q('apple'), q('pineapple')], at: 0, dur: 4800 },
           ],
           duration: 6200,
         },
@@ -964,13 +947,14 @@ const slicesSearch = {
       ],
       blocks: [{ type: 'terminal', title: 'Python shell', lines: ['>>> s[::2]', "'pnape'", '>>> s[::-1]', "'elppaenip'"] }],
       scene: {
-        items: [l4Cells({ highlight: [] }), ...l4Bounds(), l4Tag(), win(0, 9, { fill: 0.08 }), l4Expr('s[::2]'), l4Res("''")],
-        focus: ['s', 'res', 'expr'],
+        items: [l4Cells(sp(0, 9, 's[::-1]'), { highlight: [] }), l4Tag(), l4Res(q('elppaenip'))],
+        focus: ['s', 'res'],
         timeline: {
           tracks: [
+            spanAt(0, 0, 9, 's[::2]'),
+            spanAt(3500, 0, 9, 's[::-1]'),
             { target: 's', do: 'steps', prop: 'highlight', values: [0, 2, 4, 6, 8].map((_, k) => [0, 2, 4, 6, 8].slice(0, k + 1)), at: 300, dur: 2500 },
             { target: 'res', do: 'steps', prop: 'text', values: ['p', 'pn', 'pna', 'pnap', 'pnape'].map(q), at: 300, dur: 2500 },
-            { target: 'expr', do: 'steps', prop: 'text', values: ['s[::2]', 's[::-1]'], at: 0, dur: 7000 },
             { target: 's', do: 'steps', prop: 'highlight', values: range(8, -1, -1).map((i) => i), at: 3800, dur: 3600 },
             { target: 'res', do: 'steps', prop: 'text', values: range(1, 10).map((k) => q([...L4_S].reverse().join('').slice(0, k))), at: 3800, dur: 3600 },
           ],
@@ -991,15 +975,15 @@ const slicesSearch = {
       ],
       blocks: [{ type: 'terminal', title: 'Python shell', lines: ['>>> "app" in s', 'True', '>>> "pa" in s', 'False', '>>> "P" in s', 'False   # case matters'] }],
       scene: {
-        items: [l4Cells({ highlight: [] }), ...l4Bounds(), l4Tag(), win(0, 3, { color: 'rose' }), l4Expr('"app" in s'), l4Res('…', { color: 'gray' })],
-        focus: ['win', 'res', 'expr'],
+        items: [l4Cells(sp(4, 7, '"app" ✓', 'mint'), { highlight: [4, 5, 6] }), l4Tag(), l4Expr('"app" in s'), l4Res('True', { color: 'mint' })],
+        focus: ['s', 'res', 'expr'],
         timeline: {
           tracks: [
-            ...[1, 2, 3, 4].flatMap((k) => winMove(k - 1, k + 2, k, k + 3, k * 650, 350)),
-            { target: 'win', do: 'tween', prop: 'color', from: 'rose', to: 'mint', at: 4 * 650 + 350, dur: 200 },
-            { target: 's', do: 'steps', prop: 'highlight', values: [[], [4, 5, 6]], at: 4 * 650 + 350, dur: 400 },
-            { target: 'res', do: 'steps', prop: 'text', values: ['…', 'True'], at: 4 * 650 + 350, dur: 400 },
-            { target: 'res', do: 'tween', prop: 'color', from: 'gray', to: 'mint', at: 4 * 650 + 350, dur: 200 },
+            ...[0, 1, 2, 3].map((k) => spanAt(k * 650, k, k + 3, '"app"?', 'rose')),
+            spanAt(4 * 650, 4, 7, '"app" ✓', 'mint'),
+            { target: 's', do: 'steps', prop: 'highlight', values: [[], [4, 5, 6]], at: 4 * 650 - 400, dur: 800 },
+            { target: 'res', do: 'steps', prop: 'text', values: ['…', 'True'], at: 4 * 650 - 400, dur: 800 },
+            { target: 'res', do: 'steps', prop: 'color', values: ['gray', 'mint'], at: 4 * 650 - 400, dur: 800 },
             { target: 'res', do: 'pulse', at: 3300 },
           ],
           duration: 5200,
@@ -1022,16 +1006,15 @@ const slicesSearch = {
         { type: 'callout', tone: 'warn', text: '`s[s.find("x")]` does not fail — it silently returns `s[-1]`, the last character.' },
       ],
       scene: {
-        items: [l4Cells({ highlight: [] }), ...l4Bounds(), l4Tag(), win(0, 5, { color: 'rose' }), l4Expr('s.find("apple")'), l4Res('…', { color: 'gray' })],
-        focus: ['win', 'res', 'expr', 'b4'],
+        items: [l4Cells(sp(4, 9, 'starts at 4', 'mint'), { highlight: [4] }), l4Tag(), l4Expr('s.find("apple")'), l4Res('4', { color: 'mint' })],
+        focus: ['s', 'res', 'expr'],
         timeline: {
           tracks: [
-            ...[1, 2, 3, 4].flatMap((k) => winMove(k - 1, k + 4, k, k + 5, k * 650, 350)),
-            { target: 'win', do: 'tween', prop: 'color', from: 'rose', to: 'mint', at: 3000, dur: 200 },
-            { target: 's', do: 'steps', prop: 'highlight', values: [[], [4]], at: 3000, dur: 400 },
-            { target: 'res', do: 'steps', prop: 'text', values: ['…', '4'], at: 3000, dur: 400 },
-            { target: 'res', do: 'tween', prop: 'color', from: 'gray', to: 'mint', at: 3000, dur: 200 },
-            { target: 'b4', do: 'pulse', at: 3300 },
+            ...[0, 1, 2, 3].map((k) => spanAt(k * 650, k, k + 5, '"apple"?', 'rose')),
+            spanAt(4 * 650, 4, 9, 'starts at 4', 'mint'),
+            { target: 's', do: 'steps', prop: 'highlight', values: [[], [4]], at: 4 * 650 - 400, dur: 800 },
+            { target: 'res', do: 'steps', prop: 'text', values: ['…', '4'], at: 4 * 650 - 400, dur: 800 },
+            { target: 'res', do: 'steps', prop: 'color', values: ['gray', 'mint'], at: 4 * 650 - 400, dur: 800 },
             { target: 'res', do: 'pulse', at: 3500 },
           ],
           duration: 5400,
@@ -1050,13 +1033,10 @@ const slicesSearch = {
         { type: 'checklist', items: ['`start` included, `stop` excluded', 'Omitted start → 0, omitted stop → end', '`find` returns -1 when there is no match'] },
       ],
       scene: {
-        items: [l4Cells({ highlight: range(4, 9) }), ...l4Bounds(), l4Tag(), win(4, 9), l4Expr('s[4:]'), l4Res(q('apple'))],
+        items: [l4Cells([sp(0, 4, 's[:4]', 'sky'), sp(4, 9, 's[4:]')], { highlight: range(4, 9) }), l4Tag(), l4Res(q('apple'))],
         timeline: {
           tracks: [
-            ...winMove(4, 9, 0, 4, 1200),
-            ...winMove(0, 4, 4, 9, 3200),
             { target: 's', do: 'steps', prop: 'highlight', values: [range(4, 9), range(0, 4), range(4, 9)], at: 0, dur: 5400 },
-            { target: 'expr', do: 'steps', prop: 'text', values: ['s[4:]', 's[:4]', 's[4:]'], at: 0, dur: 5400 },
             { target: 'res', do: 'steps', prop: 'text', values: [q('apple'), q('pine'), q('apple')], at: 0, dur: 5400 },
           ],
           duration: 6000,
@@ -1075,7 +1055,7 @@ const l5Total = (label = '0', extra = {}) => ({ id: 'total', type: 'box', at: [9
 const l5Tag = () => ({ id: 'n-total', type: 'tag', at: [9.6, 4.4], lift: 70, name: 'total', to: 'total' });
 const l5Screen = (lines = [], extra = {}) => ({ id: 'term', type: 'screen', at: [9.4, -2.4], w: 3.4, rows: 6, lineH: 0.44, lines, title: 'Terminal', ...extra });
 const breakLink = (extra = {}) => ({ id: 'l-break', from: [BODY[0] - 1.8, BODY[1] + 1.6], to: 'exit', kind: 'dashed', route: 'yx', arrow: true, color: 'accent', label: 'break', ...extra });
-const l5Gate = (extra = {}) => loopGate({ label: 'True', color: 'mint', title: 'while True', ...extra });
+const l5Gate = (extra = {}) => loopGate({ text: 'True', state: true, ...extra });
 
 /* trace of the break version: inputs 2, 4, -1 */
 const B_RUN = [
@@ -1139,7 +1119,7 @@ const breakContinue = {
       ],
       blocks: [{ type: 'code', code: 'while True:\n    ...\n    if <time to stop>:\n        break\n    ...' }],
       scene: {
-        items: [l5Gate({ topText: 'True' }), loopBody(), ...bodyChips(B_CHIPS), loopExit(), token('gate', 3)],
+        items: [l5Gate(), loopBody(), ...bodyChips(B_CHIPS), loopExit(), token('gate', 3)],
         links: [...loopLinks({ false: { kind: 'dashed', label: 'never', opacity: 0.5 } }), breakLink()],
         focus: ['gate', 'tok', 'stmt1', 'exit'],
         timeline: {
@@ -1168,7 +1148,7 @@ const breakContinue = {
         { type: 'terminal', lines: ['Number: 2', 'Number: 4', 'Number: -1', '6'] },
       ],
       scene: {
-        items: [l5Gate({ topText: 'True' }), loopBody(), ...bodyChips(B_CHIPS), loopExit({ label: 'print(total)' }), token('start', 3), l5Total('0'), l5Tag(), l5Screen([])],
+        items: [l5Gate(), loopBody(), ...bodyChips(B_CHIPS), loopExit({ label: 'print(total)' }), token('start', 3), l5Total('0'), l5Tag(), l5Screen([])],
         links: [...loopLinks({ false: { kind: 'dashed', label: 'never', opacity: 0.5 } }), breakLink()],
         focus: ['tok', 'total', 'term', 'stmt1'],
         timeline: {
@@ -1201,7 +1181,7 @@ const breakContinue = {
       ],
       scene: {
         items: [
-          loopGate({ label: 'n != -1', title: 'while n != -1', color: 'paper' }),
+          loopGate({ text: 'n != -1' }),
           loopBody(),
           ...bodyChips(['n = int(input())', 'if n != -1: total += n']),
           loopExit({ label: 'print(total)' }),
@@ -1214,8 +1194,8 @@ const breakContinue = {
         timeline: {
           tracks: [
             ...tokenTracks(['gate', 0, 1, 'gate', 0, 1, 'gate', 0, 1, 'gate', 'exit'], 2, 560),
-            ...colorTicks('gate', ['mint', 'mint', 'mint', 'mint', 'mint', 'mint', 'mint', 'mint', 'mint', 'rose', 'rose'], 560),
-            ticksToSteps('gate', 'topText', ['0', '0', '0', '2', '2', '2', '4', '4', '4', '-1', '-1'].map((v) => `n = ${v}`), 560),
+            ticksToSteps('gate', 'state', [...Array(9).fill(true), false, false], 560),
+            ticksToSteps('gate', 'text', ['0', '0', '0', '2', '2', '2', '4', '4', '4', '-1', '-1'].map((v) => `${v} != -1`), 560),
             ticksToSteps('total', 'label', ['0', '0', '2', '2', '2', '6', '6', '6', '6', '6', '6'], 560),
             { target: 'stmt1', do: 'pulse', at: 560 * 8 },
           ],
@@ -1240,7 +1220,7 @@ const breakContinue = {
       ],
       scene: {
         items: [
-          l5Gate({ topText: 'True' }),
+          l5Gate(),
           loopBody({ d: 4.8 }),
           ...bodyChips(C_CHIPS),
           loopExit({ label: 'print(total)' }),
@@ -1279,7 +1259,7 @@ const breakContinue = {
       blocks: [{ type: 'callout', tone: 'tip', title: 'Try it', text: 'Type the program into the Playground and test the inputs `15, 8, -1` and `-1` alone. What does each print?' }],
       scene: {
         items: [
-          l5Gate({ topText: 'True' }),
+          l5Gate(),
           loopBody({ d: 4.8 }),
           ...bodyChips(C_CHIPS),
           loopExit({ label: 'print(total)' }),
@@ -1315,7 +1295,7 @@ const breakContinue = {
         { type: 'checklist', items: ['`while True` + `break` = stop from inside the body', '`continue` skips the rest of one round', 'Both affect only the loop they are written in'] },
       ],
       scene: {
-        items: [l5Gate({ topText: 'True' }), loopBody({ d: 4.8 }), ...bodyChips(C_CHIPS), loopExit({ label: 'print(total)' }), token('gate', 4)],
+        items: [l5Gate(), loopBody({ d: 4.8 }), ...bodyChips(C_CHIPS), loopExit({ label: 'print(total)' }), token('gate', 4)],
         links: [...loopLinks({ false: { kind: 'dashed', label: 'never', opacity: 0.5 }, back: { label: 'continue' } }), breakLink({ from: [BODY[0] - 1.8, BODY[1] + 2.4] })],
         timeline: {
           tracks: [
@@ -1341,9 +1321,9 @@ const gridRow = (r, reveal = COLS, extra = {}) => ({
   id: `r${r}`, type: 'cells', at: [0, GY(r)], values: Array.from({ length: COLS }, (_, j) => String(r * (j + 1))), cellW: 0.9, color: 'mint', indices: false, fontSize: 14, reveal, ...extra,
 });
 const grid = (reveals = [COLS, COLS, COLS], extra = {}) => [1, 2, 3].map((r) => gridRow(r, reveals[r - 1], extra[r] || {}));
-const colHeads = () => [1, 2, 3, 4].map((c) => ({ id: `ch${c}`, type: 'label', at: [GX(c), -0.95], text: String(c), face: 'top', size: 12, mono: true, anchor: 'middle' }));
+const colHeads = () => [1, 2, 3, 4].map((c) => ({ id: `ch${c}`, type: 'label', at: [GX(c), -1.4], text: String(c), face: 'top', size: 12, mono: true, anchor: 'middle' }));
 const ROWCUR_X = -3.4;
-const COLCUR_Y = -1.9;
+const COLCUR_Y = -2.5;
 const rowCur = (r = 1, extra = {}) => ({ id: 'rowcur', type: 'chip', at: [ROWCUR_X, GY(r), 0], text: `row = ${r}`, color: 'sky', size: 'sm', title: 'outer', ...extra });
 const colCur = (c = 1, extra = {}) => ({ id: 'colcur', type: 'chip', at: [GX(c), COLCUR_Y, 0], text: `col = ${c}`, color: 'accent', size: 'sm', title: 'inner', ...extra });
 const l6Editor = (extra = {}) => ({ id: 'editor', type: 'code', at: [-2.6, -4.4], title: 'table.py', lines: L6_CODE, fontSize: 12, ...extra });
@@ -1470,14 +1450,15 @@ const nestedLoops = {
       ],
       scene: {
         items: [
-          ...grid([0, 0, 0], { 2: { color: 'rose' }, 3: { color: 'rose' } }),
+          gridRow(1, 0),
+          ...[2, 3].map((r) => gridRow(r, COLS, { dim: false, values: Array.from({ length: COLS }, () => ({ v: '', empty: true })) })),
           ...colHeads(),
           rowCur(1),
           colCur(1),
           l6Screen([]),
           { id: 'b-empty', type: 'bubble', at: [0, GY(2.5), 0.2], text: 'col is still 5:\ninner loop skipped', offset: [-150, 40], size: 13 },
         ],
-        focus: ['colcur', 'r2', 'r3', 'b-empty'],
+        focus: ['colcur', 'b-empty', 'term'],
         timeline: {
           tracks: (() => {
             const ticks = [];
@@ -1485,7 +1466,8 @@ const nestedLoops = {
             ticks.push({ r: 1, c: 5, reveals: [4, 0, 0], out: [rowText(1)], hl: 7 });
             ticks.push({ r: 2, c: 5, reveals: [4, 0, 0], out: [rowText(1), ''], hl: 7 });
             ticks.push({ r: 3, c: 5, reveals: [4, 0, 0], out: [rowText(1), '', ''], hl: 7 });
-            return [...nestedTracks(ticks, 650, 200, false), { target: 'b-empty', do: 'show', at: 200 + 5 * 650 }];
+            const tr = nestedTracks(ticks, 650, 200, false).filter((t) => t.target !== 'r2' && t.target !== 'r3');
+            return [...tr, { target: 'b-empty', do: 'show', at: 200 + 5 * 650 }];
           })(),
           duration: 200 + 7 * 650 + 1600,
         },
@@ -1931,10 +1913,12 @@ const functionsAndGlobals = {
         items: [
           globalsT([['greeting', "'Hi'"], ['shout', '<function>']]),
           localsT([], { title: 'locals of shout()' }),
+          { id: 'term', type: 'screen', at: [9.2, -3.6], w: 2.8, rows: 2, lines: ['HEY', 'Hi'], title: 'Output' },
         ],
-        focus: ['globals', 'locals'],
+        focus: ['globals', 'locals', 'term'],
         timeline: {
           tracks: [
+            { target: 'term', do: 'steps', prop: 'lines', values: [[], [], ['HEY'], ['HEY', 'Hi']], at: 200, dur: 4800 },
             { target: 'locals', do: 'steps', prop: 'rows', values: [[], [['greeting', "'HEY'"]], [['greeting', "'HEY'"]], []], at: 200, dur: 4800 },
             { target: 'locals', do: 'steps', prop: 'highlight', values: [-1, -1, 0, -1], at: 200, dur: 4800 },
             { target: 'globals', do: 'steps', prop: 'highlight', values: [-1, -1, -1, 0], at: 200, dur: 4800 },
