@@ -7,6 +7,7 @@ import { fileURLToPath } from 'node:url';
 import { dirname, join } from 'node:path';
 import { CHAPTERS } from '../src/content/index.js';
 import { KINDS, BLOCKS, CALLOUT_TONES } from '../src/content/schema.js';
+import { GLOSSARY } from '../src/reference/glossary.js';
 import { PRIMITIVES, ALIASES, COMMON_PROPS, LINK_KINDS, LINK_PROPS, TRACK_OPS, PALETTE, ANCHOR_KEYS } from '../src/scene/schema.js';
 
 const root = join(dirname(fileURLToPath(import.meta.url)), '..');
@@ -162,6 +163,15 @@ function checkScene(sw, scene) {
     if (tr.do === 'steps' && !(Array.isArray(tr.values) && tr.values.length)) err(tw, 'values must be a non-empty array');
     for (const k of ['at', 'dur']) if (tr[k] !== undefined && (typeof tr[k] !== 'number' || tr[k] < 0)) err(tw, `${k} must be a number of ms ≥ 0`);
   });
+}
+
+// glossary: every entry links to a real lesson (and step)
+const lessonSteps = new Map(CHAPTERS.flatMap((c) => c.lessons.map((l) => [l.id, l.steps?.length ?? 0])));
+for (const g of GLOSSARY) {
+  const gw = `glossary › ${g.term}`;
+  if (!isStr(g.term) || !isStr(g.text)) err(gw, 'needs term and text');
+  if (g.lesson && !lessonSteps.has(g.lesson)) err(gw, `lesson "${g.lesson}" does not exist`);
+  else if (g.step && g.step > lessonSteps.get(g.lesson)) err(gw, `step ${g.step} is past the end of ${g.lesson}`);
 }
 
 const fmt = (list) => list.map((l) => `  • ${l}`).join('\n');
