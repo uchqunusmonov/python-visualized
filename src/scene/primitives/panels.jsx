@@ -79,12 +79,14 @@ const rowKV = (row) => (Array.isArray(row) ? row : [row.k ?? row.key, row.v ?? r
 const tableH = (p) => (p.title ? p.titleH : 0.12) + Math.max(1, asArray(p.rows).length, p.minRows || 0) * p.rowH + 0.24;
 const tableGeom = (p) => {
   const rows = asArray(p.rows);
-  const cw = p.fontSize * 0.6;
   const keyLen = Math.max(4, ...rows.map((r) => String(rowKV(r)[0] ?? '').length));
   const valLen = Math.max(4, ...rows.map((r) => String(rowKV(r)[1] ?? '').length));
+  // with a fixed width, shrink the font so long rows fit instead of spilling off the panel
+  const fs = p.w ? Math.max(8.5, Math.min(p.fontSize, (p.w * U - 40) / ((keyLen + valLen) * 0.6))) : p.fontSize;
+  const cw = fs * 0.6;
   const keyW = keyLen * cw + 20;
   const w = p.w ?? Math.max(2.6, (keyW + valLen * cw + 18) / U, ((p.title || '').length * 9 + 30) / U);
-  return { rows, keyW, w };
+  return { rows, keyW, w, fs };
 };
 export const table = {
   defaults: { rowH: 0.46, titleH: 0.52, depth: 0.24, color: 'accent', body: 'paper', rows: [], fontSize: 12.5 },
@@ -112,7 +114,7 @@ export const table = {
   },
   render(p, ctx) {
     const [cx, cy, z] = xyz(p.at);
-    const { rows, keyW, w } = tableGeom(p);
+    const { rows, keyW, w, fs } = tableGeom(p);
     const head = p.color;
     const body = palOf(p.body, ctx.theme);
     const W = w * U, th = p.title ? p.titleH * U : 0.12 * U, rh = p.rowH * U;
@@ -138,10 +140,10 @@ export const table = {
             <g key={i} opacity={g} transform={g < 1 ? `translate(${fmt((1 - g) * -18)},0)` : undefined}>
               {i % 2 === 0 && !on && <rect x={4} y={y + 1} width={W - 8} height={rh - 2} rx={4} fill={body.right} opacity={0.55} />}
               {on && <rect x={3} y={y + 1} width={W - 6} height={rh - 2} rx={5} fill={accent.top} />}
-              <text x={11} y={y + rh / 2} fontFamily={MONO} fontSize={p.fontSize} fontWeight={700} fill={on ? '#fff' : '#8a5a40'} dominantBaseline="central">
+              <text x={11} y={y + rh / 2} fontFamily={MONO} fontSize={fs} fontWeight={700} fill={on ? '#fff' : '#8a5a40'} dominantBaseline="central">
                 {k}
               </text>
-              <text x={keyW} y={y + rh / 2} fontFamily={MONO} fontSize={p.fontSize} fontWeight={600} fill={on ? '#fff' : '#2a221d'} dominantBaseline="central" xmlSpace="preserve">
+              <text x={keyW} y={y + rh / 2} fontFamily={MONO} fontSize={fs} fontWeight={600} fill={on ? '#fff' : '#2a221d'} dominantBaseline="central" xmlSpace="preserve">
                 {v}
               </text>
             </g>
@@ -158,9 +160,12 @@ const codeGeom = (p) => {
   const lines = codeLines(p);
   const gutter = (p.lineNumbers ? 30 : 12) + (p.breakpoints ? 12 : 0);
   const maxLen = Math.max(8, ...lines.map((l) => l.length), (p.title || '').length + 6);
-  const w = p.w ?? Math.max(3, (maxLen * p.fontSize * 0.6 + gutter + 22 + (p.marks ? 16 : 0)) / U);
+  const extra = gutter + 22 + (p.marks ? 16 : 0);
+  const w = p.w ?? Math.max(3, (maxLen * p.fontSize * 0.6 + extra) / U);
+  const codeLen = Math.max(1, ...lines.map((l) => l.length));
+  const fs = p.w ? Math.max(8.5, Math.min(p.fontSize, (p.w * U - extra) / (codeLen * 0.6))) : p.fontSize;
   const H = p.titleH + lines.length * p.lineH + 0.24;
-  return { lines, gutter, w, H };
+  return { lines, gutter, w, H, fs };
 };
 export const code = {
   defaults: { title: 'hello.py', fontSize: 12.5, lineH: 0.5, titleH: 0.5, depth: 0.24, lineNumbers: true, color: 'paper' },
@@ -187,7 +192,7 @@ export const code = {
   },
   render(p, ctx) {
     const [cx, cy, z] = xyz(p.at);
-    const { lines, gutter, w, H } = codeGeom(p);
+    const { lines, gutter, w, H, fs } = codeGeom(p);
     const toks = tokenizeLines(lines.join('\n'));
     const W = w * U, th = p.titleH * U, lh = p.lineH * U;
     const hl = new Set(asArray(p.highlight));
@@ -227,11 +232,11 @@ export const code = {
               {on && <path d={`M5 ${fmt(y + lh / 2 - 5)}l7 5-7 5z`} fill={accent.deep} />}
               {bps.has(i + 1) && <circle cx={p.lineNumbers ? 10 : 8} cy={y + lh / 2} r={4.6} fill="#d9534f" stroke="#a8322e" strokeWidth={1} />}
               {p.lineNumbers && (
-                <text x={gutter - 9} y={y + lh / 2} fontFamily={MONO} fontSize={p.fontSize - 1.5} fill={on ? accent.deep : '#b3a69c'} fontWeight={on ? 750 : 500} textAnchor="end" dominantBaseline="central">
+                <text x={gutter - 9} y={y + lh / 2} fontFamily={MONO} fontSize={Math.min(fs, p.fontSize - 1.5)} fill={on ? accent.deep : '#b3a69c'} fontWeight={on ? 750 : 500} textAnchor="end" dominantBaseline="central">
                   {i + 1}
                 </text>
               )}
-              <text x={gutter} y={y + lh / 2} fontFamily={MONO} fontSize={p.fontSize} dominantBaseline="central" xmlSpace="preserve" fontWeight={on ? 650 : 500}>
+              <text x={gutter} y={y + lh / 2} fontFamily={MONO} fontSize={fs} dominantBaseline="central" xmlSpace="preserve" fontWeight={on ? 650 : 500}>
                 {line.map((t, j) => (
                   <tspan key={j} fill={CODE_COLORS[t.t] || CODE_COLORS.x} fontStyle={t.t === 'c' ? 'italic' : undefined}>
                     {t.v}
