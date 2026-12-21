@@ -33,7 +33,7 @@ export default function Scene({ scene, sceneKey, theme = 'light', paused = false
   const [size, setSize] = useState({ w: 800, h: 500 });
   const reduced = useReducedMotion();
   const [, setTick] = useState(0);
-  const eng = useRef({ cur: new Map(), from: null, target: null, tl: null, transStart: 0, tlStart: 0, view: null, fromView: null, key: null, pausedAt: null });
+  const eng = useRef({ cur: new Map(), from: null, target: null, tl: null, transStart: 0, tlStart: 0, view: null, fromView: null, key: null, pausedAt: paused ? 0 : null });
   const raf = useRef(0);
 
   useLayoutEffect(() => {
@@ -49,29 +49,35 @@ export default function Scene({ scene, sceneKey, theme = 'light', paused = false
 
   const target = useMemo(() => normalize(scene, theme), [scene, theme]);
 
-  // a new target → start a transition from whatever is on screen now
-  useEffect(() => {
+  // A new target (another step, a lesson whose content just loaded, a theme switch) starts its
+  // transition in this very render, from whatever is on screen now. (It used to start in an
+  // effect, so the commit that brought the new step card still painted the previous target — an
+  // empty one while a chapter loaded — and the scene only caught up on the next animation frame.)
+  {
     const E = eng.current;
-    const now = performance.now();
-    E.from = E.target ? new Map(E.cur) : null;
-    E.prevItems = E.target ? E.target.items : null;
-    E.fromView = E.view;
-    E.target = target;
-    E.tl = indexTimeline(target.timeline);
-    E.transStart = now;
-    if (E.key !== sceneKey) {
-      E.tlStart = now;
-      E.key = sceneKey;
+    if (E.target !== target || E.key !== sceneKey) {
+      const now = performance.now();
+      if (E.target !== target) {
+        E.from = E.target ? new Map(E.cur) : null;
+        E.prevItems = E.target ? E.target.items : null;
+        E.fromView = E.view;
+        E.target = target;
+        E.tl = indexTimeline(target.timeline);
+        E.transStart = now;
+      }
+      if (E.key !== sceneKey) {
+        E.tlStart = now;
+        E.key = sceneKey;
+        if (E.pausedAt !== null) E.pausedAt = now;
+      }
     }
-    kick();
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [target, sceneKey]);
+  }
 
   useEffect(() => {
     const E = eng.current;
     const now = performance.now();
     if (paused) E.pausedAt = now;
-    else if (E.pausedAt) {
+    else if (E.pausedAt !== null) {
       E.tlStart += now - E.pausedAt;
       E.pausedAt = null;
     }
@@ -79,22 +85,34 @@ export default function Scene({ scene, sceneKey, theme = 'light', paused = false
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [paused]);
 
-  useEffect(() => kick(), [size, reduced]); // eslint-disable-line react-hooks/exhaustive-deps
-  useEffect(() => () => cancelAnimationFrame(raf.current), []);
+  useEffect(() => kick(), [target, sceneKey, size, reduced]); // eslint-disable-line react-hooks/exhaustive-deps
+  useEffect(() => () => {
+    cancelAnimationFrame(raf.current);
+    raf.current = 0;
+  }, []);
+  // self-healing: whenever a render still needs frames (a transition, a glide, a running
+  // timeline) and no frame is scheduled, schedule one — the loop can never stall half-way
+  useEffect(() => {
+    if (!raf.current && animatingAt(performance.now())) kick();
+  });
 
   function kick() {
     cancelAnimationFrame(raf.current);
     raf.current = requestAnimationFrame(loop);
   }
 
-  function loop() {
+  /** Does the scene still change at time `now` (so it needs another frame)? */
+  function animatingAt(now) {
     const E = eng.current;
-    const now = performance.now();
     const transT = reduced ? 1 : Math.min(1, (now - E.transStart) / TRANSITION_MS);
     const tl = E.target?.timeline;
-    const animating = transT < 1 || now < (E.glideUntil || 0) || (tl && !reduced && !paused && (tl.loop || now - E.tlStart < tl.duration));
+    return transT < 1 || now < (E.glideUntil || 0) || !!(tl && !reduced && E.pausedAt === null && (tl.loop || now - E.tlStart < tl.duration));
+  }
+
+  function loop() {
+    raf.current = 0;
     setTick((t) => (t + 1) % 1e9);
-    if (animating) raf.current = requestAnimationFrame(loop);
+    if (animatingAt(performance.now())) raf.current = requestAnimationFrame(loop);
   }
 
   // ── compute this frame ──
@@ -200,7 +218,7 @@ export default function Scene({ scene, sceneKey, theme = 'light', paused = false
   const gridW = 2 * C * U, gridH = U;
 
   return (
-    <div ref={wrapRef} className={`pv-scene ${className}`}>
+    <div ref={wrapRef} className={`pv-scene ${className}`} data-scene={sceneKey} data-settled={e >= 1 ? 'true' : 'false'}>
       <svg className="pv-svg" viewBox={view.map(fmt).join(' ')} preserveAspectRatio="xMidYMid meet" role="img" aria-label={scene?.alt || 'Animated diagram'}>
         <defs>
           <pattern id="pv-grid" patternUnits="userSpaceOnUse" width={gridW} height={gridH} x={-gridW / 2} y={0}>
