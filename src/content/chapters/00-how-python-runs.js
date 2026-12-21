@@ -1,4 +1,6 @@
 // Chapter 00 — How Python Runs Your Code
+import groupA from "./parts/00a.js";
+import groupB from "./parts/00b.js";
 // The sample lesson below is the quality bar for every other lesson (see docs/AUTHORING.md).
 
 /* ───────── shared pieces of the "From Source to Output" world ───────── */
@@ -401,5 +403,5 @@ export default {
   icon: 'cpu',
   summary: 'The big picture first: what the Python interpreter does with the text you write.',
   source: 'Background',
-  lessons: [sourceToOutput],
+  lessons: [sourceToOutput, ...groupA, ...groupB],
 };
