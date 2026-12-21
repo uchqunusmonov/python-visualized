@@ -179,6 +179,11 @@
   .ref-list { grid-template-columns: minmax(0, 1fr); gap: 10px; }
 }
 
+/* short landscape screens (phones on their side): the stage fits between header and step bar */
+@media (width <= 1023.98px) and (height <= 520px) {
+  .stage { height: max(200px, calc(100svh - var(--header-h) - 92px)); }
+}
+
 /* touch screens: no hover tooltips, no keyboard hints */
 @media (hover: none) {
   .stepper__step::after { display: none; }
