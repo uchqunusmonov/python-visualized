@@ -19,25 +19,26 @@ const imMod = (rows, extra = {}) => ({ id: 'im-mod', type: 'table', at: [9, -12]
 const DIR = (i) => [i * 4.4, 1];
 const folder = (i, label, extra = {}) => ({ id: `im-dir${i}`, type: 'slab', at: DIR(i), w: 3.8, d: 2.6, h: 0.55, color: i === 0 ? 'sky' : 'sand', label, labelSize: 14, ...extra });
 const folders = () => [
-  folder(0, '[0] my-project/'),
-  folder(1, '[1] python3.12/'),
-  folder(2, '[2] site-packages/'),
+  folder(0, '1. my-project/'),
+  folder(1, '2. python3.12/'),
+  folder(2, '3. site-packages/'),
 ];
+const FX = 1.05; // files sit at ±FX inside a folder
 const inDir = (i, dx, z = 0) => [DIR(i)[0] + dx, DIR(i)[1] - 0.5, z + 0.55];
 const pyFile = (id, at, name, extra = {}) => ({ id, type: 'file', at, name, w: 0.9, h: 1.15, ...extra });
 const projectFiles = () => [
-  pyFile('im-f-main', inDir(0, -0.8), 'main.py'),
-  pyFile('im-f-greet', inDir(0, 0.8), 'greet.py'),
+  pyFile('im-f-main', inDir(0, -FX), 'main.py'),
+  pyFile('im-f-greet', inDir(0, FX), 'greet.py'),
 ];
 const stdFiles = () => [
-  pyFile('im-f-json', inDir(1, -0.8), 'json/', { kind: 'dir' }),
-  pyFile('im-f-rand', inDir(1, 0.8), 'random.py'),
+  pyFile('im-f-json', inDir(1, -FX), 'json/', { kind: 'dir' }),
+  pyFile('im-f-rand', inDir(1, FX), 'random.py'),
 ];
 const HOP = 2.1; // height a search chip travels at
 const searchPath = (lastDir, lastDx) => {
   const pts = [[DIR(0)[0] - 2.8, DIR(0)[1] - 0.5, HOP]];
   for (let i = 0; i <= lastDir; i++) {
-    for (const dx of [-0.8, 0.8]) {
+    for (const dx of [-FX, FX]) {
       pts.push(inDir(i, dx, HOP));
       if (i === lastDir && dx === lastDx) return pts;
     }
@@ -109,7 +110,7 @@ const modulesAndImports = {
         items: [
           imMain({ highlight: 1 }),
           imMods(MODS),
-          { id: 'im-q', type: 'chip', at: [6.8, -5.4, 0.02], text: "'greet' ?", color: 'accent', size: 'sm' },
+          { id: 'im-q', type: 'chip', at: [6.8, -5.4, 0.02], text: "'greet' ?", color: 'accent', size: 'sm', upright: true },
         ],
         links: [{ id: 'im-l-ask', from: { id: 'im-main', line: 1 }, to: 'im-mods', kind: 'flow', arrow: true, label: 'look up' }],
         focus: ['im-mods', 'im-q'],
@@ -136,8 +137,8 @@ const modulesAndImports = {
         'In each folder it looks for `greet.py` (or a package folder `greet/`). The **first match wins**; the search stops there.',
       ],
       blocks: [
-        { type: 'terminal', title: 'Python shell (Linux, Python 3.12)', lines: ['>>> import sys', '>>> for p in sys.path: print(repr(p))', "''", "'/usr/local/lib/python312.zip'", "'/usr/local/lib/python3.12'", "'/usr/local/lib/python3.12/lib-dynload'", "'/usr/local/lib/python3.12/site-packages'"] },
-        { type: 'callout', tone: 'info', text: 'In the shell, `\'\'` means the current folder; for a script, the first entry is the script’s folder. Found nowhere? `ModuleNotFoundError: No module named \'greet\'`.' },
+        { type: 'terminal', title: 'Python 3.12 on Linux (paths vary by machine)', lines: ['>>> import sys', '>>> for p in sys.path: print(repr(p))', '... ', "''", "'/usr/local/lib/python312.zip'", "'/usr/local/lib/python3.12'", "'/usr/local/lib/python3.12/lib-dynload'", "'/usr/local/lib/python3.12/site-packages'"] },
+        { type: 'callout', tone: 'info', text: '`\'\'` is the shell’s current folder; for a script it is the script’s folder. The scene keeps three of these. Found nowhere? `ModuleNotFoundError: No module named \'greet\'`.' },
       ],
       scene: {
         items: [
@@ -145,18 +146,18 @@ const modulesAndImports = {
           ...folders(),
           ...projectFiles(),
           ...stdFiles(),
-          { id: 'im-q', type: 'chip', at: inDir(0, 0.8, HOP), text: 'greet.py ✓', color: 'mint', size: 'sm' },
-          { id: 'im-q2', type: 'chip', at: inDir(1, -0.8, HOP), text: 'json/ ✓', color: 'mint', size: 'sm', opacity: 0 },
+          { id: 'im-q', type: 'chip', at: inDir(0, FX, HOP), text: 'greet.py ✓', color: 'mint', size: 'sm', upright: true },
+          { id: 'im-q2', type: 'chip', at: inDir(1, -FX, HOP), text: 'json/ ✓', color: 'mint', size: 'sm', opacity: 0, upright: true },
         ],
         focus: ['im-q', 'im-f-greet', 'im-q2', 'im-f-json', 'im-dir0', 'im-dir1'],
         timeline: {
           tracks: [
-            { target: 'im-q', do: 'move', path: searchPath(0, 0.8), at: 200, dur: 1600 },
+            { target: 'im-q', do: 'move', path: searchPath(0, FX), at: 200, dur: 1600 },
             { target: 'im-q', do: 'steps', prop: 'text', values: ["'greet' ?", 'greet.py ✓'], at: 200, dur: 3200 },
             { target: 'im-q', do: 'steps', prop: 'color', values: ['accent', 'mint'], at: 200, dur: 3200 },
             { target: 'im-f-greet', do: 'pulse', at: 1800 },
             { target: 'im-q2', do: 'show', at: 2600 },
-            { target: 'im-q2', do: 'move', path: searchPath(1, -0.8), at: 2600, dur: 2000 },
+            { target: 'im-q2', do: 'move', path: searchPath(1, -FX), at: 2600, dur: 2000 },
             { target: 'im-q2', do: 'steps', prop: 'text', values: ["'json' ?", 'json/ ✓'], at: 2600, dur: 4000 },
             { target: 'im-q2', do: 'steps', prop: 'color', values: ['accent', 'mint'], at: 2600, dur: 4000 },
             { target: 'im-f-json', do: 'pulse', at: 4600 },
@@ -224,7 +225,7 @@ const modulesAndImports = {
           imMod(GREET_NS, { highlight: 'hello' }),
           { id: 'im-n-greet', type: 'tag', at: [11.4, -9.4], name: 'greet', note: 'in main.py', to: { id: 'im-mod', row: 0 }, color: 'sky' },
           { id: 'im-term', type: 'screen', at: [3.4, 1.2], w: 4.2, rows: 3, lines: ['$ python3 main.py', 'loading greet', 'Hello, Ada!'] },
-          { id: 'im-q', type: 'chip', at: [6.8, -5.4, 0.02], text: 'hit: same object', color: 'mint', size: 'sm' },
+          { id: 'im-q', type: 'chip', at: [6.8, -5.4, 0.02], text: 'hit: same object', color: 'mint', size: 'sm', upright: true },
         ],
         links: [
           { id: 'im-l-ask', from: { id: 'im-main', line: 2 }, to: 'im-mods', kind: 'flow', arrow: true, label: 'look up' },
@@ -295,24 +296,24 @@ const modulesAndImports = {
       blocks: [
         { type: 'code', title: 'game.py', code: 'import random\nprint(random.randint(1, 6))', runnable: false },
         { type: 'terminal', lines: ['$ python3 game.py', 'Traceback (most recent call last):', '  ...', "AttributeError: module 'random' has no attribute 'randint'"] },
-        { type: 'callout', tone: 'tip', text: 'Python 3.13 and later add a hint to this error: *consider renaming random.py*.' },
+        { type: 'callout', tone: 'tip', text: 'This is the Python 3.12 message. From 3.13 on, it ends with a hint: *(consider renaming \'…/random.py\' since it has the same name as the standard library module named \'random\' …)*.' },
       ],
       scene: {
         items: [
           { id: 'im-main', type: 'code', at: [4.4, -4.4], title: 'game.py', lines: ['import random', 'print(random.randint(1, 6))'], w: 4.2, highlight: 2, marks: { 1: 'run', 2: 'error' } },
           ...folders(),
-          pyFile('im-f-main', inDir(0, -0.8), 'game.py'),
-          pyFile('im-f-greet', inDir(0, 0.8), 'random.py', { text: ['# my notes', '# on luck'] }),
+          pyFile('im-f-main', inDir(0, -FX), 'game.py'),
+          pyFile('im-f-greet', inDir(0, FX), 'random.py', { text: ['# my notes', '# on luck'] }),
           ...stdFiles(),
-          { id: 'im-q', type: 'chip', at: inDir(0, 0.8, HOP), text: 'wrong file!', color: 'rose', size: 'sm' },
-          { id: 'im-b', type: 'bubble', at: inDir(1, 0.8, 1.15), text: 'the real random.py:\nnever reached', offset: [120, 10], size: 13 },
+          { id: 'im-q', type: 'chip', at: inDir(0, FX, HOP), text: 'wrong file!', color: 'rose', size: 'sm', upright: true },
+          { id: 'im-b', type: 'bubble', at: inDir(1, FX, 1.15), text: 'the real random.py:\nnever reached', offset: [120, 10], size: 13 },
         ],
         focus: ['im-q', 'im-f-greet', 'im-main', 'im-dir0'],
         timeline: {
           tracks: [
             { target: 'im-main', do: 'steps', prop: 'highlight', values: [1, 2], at: 0, dur: 4400 },
             { target: 'im-main', do: 'steps', prop: 'marks', values: [{}, { 1: 'run', 2: 'error' }], at: 0, dur: 4400 },
-            { target: 'im-q', do: 'move', path: searchPath(0, 0.8), at: 200, dur: 1600 },
+            { target: 'im-q', do: 'move', path: searchPath(0, FX), at: 200, dur: 1600 },
             { target: 'im-q', do: 'steps', prop: 'text', values: ["'random' ?", 'random.py ✓', 'wrong file!'], at: 200, dur: 4400 },
             { target: 'im-q', do: 'steps', prop: 'color', values: ['accent', 'mint', 'rose'], at: 200, dur: 4400 },
             { target: 'im-f-greet', do: 'pulse', at: 1800 },
@@ -342,12 +343,12 @@ const modulesAndImports = {
           ...projectFiles(),
           imMod(GREET_NS),
           { id: 'im-n-greet', type: 'tag', at: [11.4, -9.4], name: 'greet', to: { id: 'im-mod', row: 0 }, color: 'sky' },
-          { id: 'im-q', type: 'chip', at: [9.4, -8.6, 0.6], text: 'module', color: 'accent', size: 'sm' },
+          { id: 'im-q', type: 'chip', at: [9.4, -8.6, 0.6], text: 'module', color: 'accent', size: 'sm', upright: true },
         ],
         links: [{ id: 'im-l-reg', from: { id: 'im-mods', row: 3 }, to: 'im-mod', kind: 'dashed', arrow: true }],
         timeline: {
           tracks: [
-            { target: 'im-q', do: 'move', path: [[6.4, -5.8, 0.6], inDir(0, 0.8, HOP), [9.4, -8.6, 0.6]], at: 300, dur: 3000 },
+            { target: 'im-q', do: 'move', path: [[6.4, -5.8, 0.6], inDir(0, FX, HOP), [9.4, -8.6, 0.6]], at: 300, dur: 3000 },
             { target: 'im-q', do: 'steps', prop: 'text', values: ["'greet' ?", 'greet.py', 'module'], at: 300, dur: 3600 },
             { target: 'im-mod', do: 'pulse', at: 3400 },
             { target: 'im-n-greet', do: 'pulse', at: 3900 },
@@ -439,7 +440,7 @@ const randomness = {
         items: [
           rnMachine({ at: [0, 0] }),
           { id: 'rn-nums', type: 'cells', at: [6, -1.6], values: ['1', '2', '3', '4', '5', '6', '7', '8', '9', '10'], cellW: 0.7, color: 'mint', label: 'numbers', highlight: [0, 1, 8] },
-          { id: 'rn-pick', type: 'cells', at: [7, 2.6], values: ['1', '2', '9'], cellW: 0.9, color: 'accent', label: 'sample(numbers, 3) → new list' },
+          { id: 'rn-pick', type: 'cells', at: [7, 2.6], values: ['1', '2', '9'], cellW: 0.9, color: 'accent', indices: false, label: 'sample → new list' },
           { id: 'rn-n-nums', type: 'tag', at: [2.4, -4.4], name: 'numbers', to: { id: 'rn-nums', cell: 0 }, color: 'sky' },
         ],
         links: [
@@ -451,7 +452,7 @@ const randomness = {
             { target: 'rn-nums', do: 'steps', prop: 'highlight', values: [-1, [0], [0, 1], [0, 1, 8]], at: 0, dur: 3200 },
             { target: 'rn-l-pick', do: 'steps', prop: 'to', values: [{ id: 'rn-nums', cell: 4 }, { id: 'rn-nums', cell: 0 }, { id: 'rn-nums', cell: 1 }, { id: 'rn-nums', cell: 8 }], at: 0, dur: 3200 },
             { target: 'rn-pick', do: 'steps', prop: 'reveal', values: [0, 1, 2, 3], at: 0, dur: 3200 },
-                        { target: 'rn-pick', do: 'pulse', at: 3600 },
+            { target: 'rn-pick', do: 'pulse', at: 3600 },
           ],
           duration: 5200,
         },
@@ -547,7 +548,7 @@ const randomness = {
           { id: 'rn-states', type: 'cells', at: [5.2, -3], values: STATES, cellW: 0.9, color: 'lilac', label: 'hidden state', indices: false, highlight: 5 },
           rnOut(ROLLS, { label: 'run 1 · seed(42)', indices: false }),
           { id: 'rn-out2', type: 'cells', at: [5.6, 3.6], values: ROLLS, cellW: 0.9, color: 'mint', label: 'run 2 · seed(42)', indices: false },
-          { id: 'rn-seed', type: 'chip', at: [-3, 1.6, 0.02], text: 'seed(42)', color: 'accent', size: 'md' },
+          { id: 'rn-seed', type: 'chip', at: [-3, 1.6, 0.02], text: 'seed(42)', color: 'accent', size: 'md', upright: true },
         ],
         focus: ['rn-out', 'rn-out2', 'rn-seed'],
         timeline: {
@@ -582,8 +583,8 @@ const randomness = {
         items: [
           rnMachine({ at: [0, 0], w: 2.8, d: 2.8 }),
           { id: 'rn-sec', type: 'machine', at: [7.6, -1.6], w: 2.8, d: 2.8, label: 'secrets', chipLabel: 'OS', chipColor: 'dark', busy: true },
-          { id: 'rn-pred', type: 'chip', at: [0, 3.6, 0.02], text: 'next: predictable', color: 'rose', size: 'sm' },
-          { id: 'rn-tok', type: 'chip', at: [7.6, 2, 0.02], text: "'bcd285ef0e3d7b4f'", color: 'butter', size: 'sm' },
+          { id: 'rn-pred', type: 'chip', at: [0, 3.6, 0.02], text: 'next: predictable', color: 'rose', size: 'sm', upright: true },
+          { id: 'rn-tok', type: 'chip', at: [7.6, 2, 0.02], text: "'bcd285ef0e3d7b4f'", color: 'butter', size: 'sm', upright: true, title: 'secrets.token_hex(8)' },
         ],
         focus: ['rn-sec', 'rn-tok', 'rn-pred'],
         timeline: {
@@ -611,7 +612,7 @@ const randomness = {
       ],
       scene: {
         items: [
-          { id: 'rn-seed', type: 'chip', at: [-3, 1.6, 0.02], text: 'seed(42)', color: 'accent', size: 'md' },
+          { id: 'rn-seed', type: 'chip', at: [-3, 1.6, 0.02], text: 'seed(42)', color: 'accent', size: 'md', upright: true },
           rnMachine(),
           { id: 'rn-states', type: 'cells', at: [5.2, -3], values: STATES, cellW: 0.9, color: 'lilac', label: 'hidden state', indices: false, highlight: 5 },
           rnOut(ROLLS),
@@ -709,7 +710,7 @@ const datesAndTimes = {
           dtDays(5),
           dtTag('dt-n-now', 'now', 0, 5),
           dtTag('dt-n-eve', 'eve', 3, 5),
-          { id: 'dt-cmp', type: 'chip', at: [9.4, -0.6, 0.02], text: 'eve > now  →  True', color: 'mint', size: 'sm' },
+          { id: 'dt-cmp', type: 'chip', at: [9.4, -0.6, 0.02], text: 'eve > now  →  True', color: 'mint', size: 'md', upright: true },
         ],
         focus: ['dt-days', 'dt-cmp'],
         timeline: {
@@ -744,7 +745,7 @@ const datesAndTimes = {
           dtTag('dt-n-now', 'now', 0, 5),
           dtTag('dt-n-eve', 'eve', 3, 5),
           { id: 'dt-gap', type: 'table', at: [9.8, -2.4], title: 'timedelta object', color: 'mint', rows: [['days', '3'], ['seconds', '34200'], ['microseconds', '0']], w: 3.6 },
-          { id: 'dt-n-gap', type: 'tag', at: [10.6, 0.8], name: 'gap', to: 'dt-gap', color: 'sky' },
+          { id: 'dt-n-gap', type: 'tag', at: [10.6, 0.8], name: 'gap', to: { id: 'dt-gap', row: 0, side: 'left' }, color: 'sky' },
         ],
         focus: ['dt-gap', 'dt-days'],
         timeline: {
@@ -876,7 +877,7 @@ const datesAndTimes = {
       ],
       scene: {
         items: [
-          dtDays(11, { span: [{ from: 0, to: 4, label: 'eve − now' }, { from: 0, to: 10, label: '+10 days', level: 1 }] }),
+          dtDays(11, { span: [{ from: 0, to: 4, label: 'eve − now' }, { from: 0, to: 10, label: '+10 days', level: 2 }] }),
           dtTag('dt-n-now', 'now', 0, 11),
           dtTag('dt-n-eve', 'eve', 3, 11),
           dtTag('dt-n-due', 'due', 10, 11),
@@ -973,7 +974,7 @@ const jsonData = {
           jsText({ highlight: 0 }),
           { id: 'js-m', type: 'machine', at: [3.4, 2.4], w: 2.6, d: 2.6, label: 'json', chipLabel: 'loads', busy: true },
           jsTree(),
-          { id: 'js-n-data', type: 'tag', at: [6.2, -2.2], name: 'data', to: { id: 'js-tree', node: 'root' }, color: 'sky' },
+          { id: 'js-n-data', type: 'tag', at: [5.4, -1.4], lift: 34, name: 'data', to: { id: 'js-tree', node: 'root' }, color: 'sky' },
         ],
         links: [
           { id: 'js-l-in', from: 'js-text', to: 'js-m', kind: 'flow', route: 'yx', arrow: true },
@@ -1007,7 +1008,7 @@ const jsonData = {
       scene: {
         items: [
           jsTree({ highlight: ['root', 'langs', 'l0'] }),
-          { id: 'js-n-data', type: 'tag', at: [6.2, -2.2], name: 'data', to: { id: 'js-tree', node: 'root' }, color: 'sky' },
+          { id: 'js-n-data', type: 'tag', at: [5.4, -1.4], lift: 34, name: 'data', to: { id: 'js-tree', node: 'root' }, color: 'sky' },
           { id: 'js-expr', type: 'bubble', at: [9.4, -1.4, 0.6], to: { id: 'js-tree', node: 'l0' }, text: 'data["langs"][0]  →  \'Python\'', tone: 'accent', offset: [-150, 70], size: 14 },
         ],
         focus: ['js-tree', 'js-expr'],
@@ -1115,7 +1116,7 @@ const jsonData = {
         items: [
           { id: 'js-text', type: 'code', at: [-0.6, -3], title: 'bad.json', lines: ["{'name': 'Ada'}"], w: 4.4, lineNumbers: false, marks: { 1: 'error' } },
           { id: 'js-m', type: 'machine', at: [3.4, 2.4], w: 2.6, d: 2.6, label: 'json', chipLabel: 'loads', busy: true },
-          { id: 'js-err', type: 'chip', at: [8.4, 2.4, 0.02], text: 'JSONDecodeError', color: 'rose', size: 'md' },
+          { id: 'js-err', type: 'chip', at: [8.4, 2.4, 0.02], text: 'JSONDecodeError', color: 'rose', size: 'md', upright: true },
           { id: 'js-hint', type: 'bubble', at: [-0.6, -3, 1.4], text: 'single quotes: not JSON', offset: [-40, -70], size: 13 },
         ],
         links: [
@@ -1151,7 +1152,7 @@ const jsonData = {
           jsText({ highlight: 0 }),
           { id: 'js-m', type: 'machine', at: [3.4, 2.4], w: 2.6, d: 2.6, label: 'json', chipLabel: '⇄', busy: true },
           jsTree(),
-          { id: 'js-n-data', type: 'tag', at: [6.2, -2.2], name: 'data', to: { id: 'js-tree', node: 'root' }, color: 'sky' },
+          { id: 'js-n-data', type: 'tag', at: [5.4, -1.4], lift: 34, name: 'data', to: { id: 'js-tree', node: 'root' }, color: 'sky' },
         ],
         links: [
           { id: 'js-l-in', from: 'js-text', to: 'js-m', kind: 'flow', route: 'yx' },
@@ -1250,8 +1251,8 @@ const writingModules = {
           wmWords(WORDS_SRC.slice(0, 5), { highlight: 1 }),
           { id: 'wm-fn', type: 'box', at: [7, 0.4], w: 2, d: 1.6, h: 0.9, color: 'lilac', label: 'first_word', sub: 'function', labelSize: 12 },
           { id: 'wm-ann', type: 'table', at: [8.6, -4.4], title: '__annotations__', color: 'lilac', rows: [['text', 'str'], ['return', 'str']], w: 3.2 },
-          { id: 'wm-in', type: 'chip', at: [7, 0.4, 1.2], text: '5', color: 'mint', size: 'sm' },
-          { id: 'wm-res', type: 'chip', at: [10.6, 2.2, 0.02], text: 'AttributeError', color: 'rose', size: 'sm' },
+          { id: 'wm-in', type: 'chip', at: [7, 0.4, 1.2], text: '5', color: 'mint', size: 'sm', upright: true },
+          { id: 'wm-res', type: 'chip', at: [10.6, 2.2, 0.02], text: 'AttributeError', color: 'rose', size: 'md', upright: true },
         ],
         links: [{ id: 'wm-l-ann', from: 'wm-fn', to: 'wm-ann', kind: 'dashed', label: 'stored, not enforced' }],
         focus: ['wm-fn', 'wm-ann', 'wm-res'],
@@ -1291,7 +1292,6 @@ const writingModules = {
           wmMod(WORDS_NS),
           wmTerm(['$ python3 main.py', 'hello', 'files'], { highlight: [2] }),
         ],
-        links: [{ id: 'wm-l-out', from: { id: 'wm-words', line: 7 }, to: 'wm-term', kind: 'flow', arrow: true }],
         focus: ['wm-words', 'wm-term'],
         timeline: {
           tracks: [
@@ -1323,7 +1323,7 @@ const writingModules = {
           wmWords(WORDS_SRC.slice(0, 5)),
           { id: 'wm-term', type: 'screen', at: [3.4, 1.4], w: 4.4, rows: 2, lines: ['$ python3 main.py'] },
           wmMod([['__name__', "'words'"], ['first_word', '→ function'], ['last_word', '→ function']], { highlight: 0 }),
-          { id: 'wm-name', type: 'chip', at: [9.6, 0.2, 0.02], text: "imported → 'words'", color: 'accent', size: 'sm' },
+          { id: 'wm-name', type: 'chip', at: [9.6, 0.2, 0.02], text: "imported → 'words'", color: 'accent', size: 'md', upright: true },
         ],
         focus: ['wm-mod', 'wm-name', 'wm-term'],
         timeline: {
@@ -1452,10 +1452,10 @@ const moreFeatures = {
       ],
       scene: {
         items: [
-          { id: 'mf-x', type: 'chip', at: [3.2, -2.4, 0.02], text: 'x = 7', color: 'mint', size: 'md' },
+          { id: 'mf-x', type: 'chip', at: [3.2, -2.4, 0.02], text: 'x = 7', color: 'mint', size: 'md', upright: true },
           { id: 'mf-gate', type: 'diamond', at: [5.4, 0.6], text: 'x % 2 == 0', yes: 'True', no: 'False', state: false },
-          { id: 'mf-even', type: 'chip', at: [9.4, 0.6, 0.02], text: '"even"', color: 'butter', size: 'md' },
-          { id: 'mf-odd', type: 'chip', at: [5.4, 4.2, 0.02], text: '"odd"', color: 'butter', size: 'md' },
+          { id: 'mf-even', type: 'chip', at: [9.4, 0.6, 0.02], text: '"even"', color: 'butter', size: 'md', upright: true },
+          { id: 'mf-odd', type: 'chip', at: [5.4, 4.2, 0.02], text: '"odd"', color: 'butter', size: 'md', upright: true },
           { id: 'mf-n-label', type: 'tag', at: [2.6, 4.6], name: 'label', to: 'mf-odd', color: 'sky' },
         ],
         links: [
@@ -1494,7 +1494,7 @@ const moreFeatures = {
           mfCode('mf-code', 'todo.py', ['def todo():', '    pass  # write this later', '', 'print(todo())'], { highlight: 4 }),
           mfFn('todo'),
           { id: 'mf-calls', type: 'stack', at: [6.4, 1.6], w: 3, d: 1.5, layerH: 0.55, title: 'call stack', layers: [{ label: '<module>', color: 'sand' }], minLayers: 2, mono: true, labelSize: 13 },
-          { id: 'mf-ret', type: 'chip', at: [10, 1.6, 0.02], text: 'None', color: 'gray', size: 'md' },
+          { id: 'mf-ret', type: 'chip', at: [10, 1.6, 0.02], text: 'None', color: 'gray', size: 'md', upright: true, title: 'returned' },
         ],
         focus: ['mf-fn', 'mf-calls', 'mf-ret', 'mf-code'],
         timeline: {
@@ -1675,7 +1675,7 @@ const moreFeatures = {
       learn: 3,
       body: [
         'A parameter written `*args` collects every extra **positional** argument into a **tuple**. A parameter written `**kwargs` collects every extra **keyword** argument into a **dict**.',
-        'The names are a convention; the stars do the work. This is how `print` accepts any number of values plus `sep=` and `end=`.',
+        'The names are a convention; the stars do the work. `print` uses the same idea: its signature starts `print(*objects, sep=\' \', …)`, so it takes any number of values.',
       ],
       blocks: [
         { type: 'code', title: 'report.py', code: 'def report(*args, **kwargs):\n    print(args)\n    print(kwargs)\n\nreport(1, 2, 3, sep="-", end="!")' },
@@ -1683,7 +1683,8 @@ const moreFeatures = {
       ],
       scene: {
         items: [
-          { id: 'mf-call', type: 'cells', at: [2.4, 0.4], values: ['1', '2', '3', { v: 'sep="-"', color: 'butter' }, { v: 'end="!"', color: 'butter' }], color: 'mint', indices: false, label: 'report(1, 2, 3, sep="-", end="!")' },
+          { id: 'mf-call', type: 'cells', at: [2.4, 0.4], values: ['1', '2', '3', { v: 'sep="-"', color: 'butter' }, { v: 'end="!"', color: 'butter' }], color: 'mint', indices: false },
+          { id: 'mf-call-cap', type: 'caption', at: [0.6, -2.4, 0.6], text: 'report(1, 2, 3, sep="-", end="!")', plate: true, size: 14 },
           { id: 'mf-args', type: 'cells', at: [9.4, 2.8], values: ['1', '2', '3'], cellW: 0.9, color: 'mint', label: 'args: tuple' },
           { id: 'mf-kw', type: 'table', at: [9.6, -3.2], title: 'kwargs: dict', color: 'butter', rows: [["'sep'", "'-'"], ["'end'", "'!'"]], w: 3 },
         ],
@@ -1691,7 +1692,7 @@ const moreFeatures = {
           { id: 'mf-l-args', from: { id: 'mf-call', cell: 1 }, to: 'mf-args', kind: 'flow', arrow: true, label: '*' },
           { id: 'mf-l-kw', from: { id: 'mf-call', cell: 4 }, to: 'mf-kw', kind: 'flow', arrow: true, label: '**' },
         ],
-        focus: ['mf-args', 'mf-kw'],
+        focus: ['mf-call', 'mf-args', 'mf-kw'],
         timeline: {
           tracks: [
             { target: 'mf-call', do: 'tween', prop: 'reveal', from: 0, to: 5, at: 0, dur: 1200, ease: 'linear' },

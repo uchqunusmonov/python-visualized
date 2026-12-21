@@ -36,8 +36,8 @@ const stackL = (labels, at = [9.6, -3], extra = {}) => ({
   layers: labels.map((l) => (l === '<module>' ? { label: l, color: 'sand' } : { label: l, color: 'lilac' })), ...extra,
 });
 
-// Results and errors are small boxes with the text on their front face (reads well in both themes).
-const resBox = (id, text, at, color, extra = {}) => ({ id, type: 'box', at, w: Math.max(1.4, text.length * 0.2 + 0.6), d: 0.9, h: 0.8, color, label: text, mono: true, labelSize: 15, ...extra });
+// Results and errors are upright pills: readable on every color, in both themes.
+const resBox = (id, text, at, color, extra = {}) => ({ id, type: 'chip', at, text, color, size: 'md', upright: true, ...extra });
 const errChip = (text, at, extra = {}) => resBox('err', text, at, 'rose', extra);
 
 /* ═════════════════════════ 1 · objects-and-methods ═════════════════════════ */
@@ -140,7 +140,7 @@ const objectsAndMethods = {
           strBoxO('o-s', [5.6, 1], '"hello"'),
           strBoxO('o-t', [9.6, -1.4], '"HELLO"'),
           tagN('t-s', [3.4, 4], 's', 'o-s'),
-          tagN('t-t', [8.6, 1.8], 't', 'o-t'),
+          tagN('t-t', [12.8, 0.4], 't', 'o-t', { lift: 40 }),
         ],
         links: [
           { id: 'l-cls-s', from: 'o-s', to: 'cls-box', kind: 'dashed', color: 'gray', label: '__class__' },
@@ -519,8 +519,8 @@ const personClass = (opts) => klass('cls', CLS_AT, 'Person', PERSON_ROWS, opts);
 const INST_AT = [5.8, 1];
 const ADA_ROWS = [['name', "'Ada'"], ['age', '36']];
 const ARGS = [
-  { id: 'a-name', type: 'chip', at: [6.2, 4.6, 0], text: '"Ada"', color: 'butter', size: 'md', upright: true },
-  { id: 'a-age', type: 'chip', at: [6.2, 5.8, 0], text: '36', color: 'mint', size: 'md', upright: true },
+  { id: 'a-name', type: 'chip', at: [6.6, 4.2, 0], text: '"Ada"', color: 'butter', size: 'md', upright: true },
+  { id: 'a-age', type: 'chip', at: [5.0, 6.6, 0], text: '36', color: 'mint', size: 'md', upright: true },
 ];
 
 const constructors = {
@@ -674,7 +674,7 @@ const constructors = {
       ],
       blocks: [
         { type: 'sequence', items: ['Make an empty instance', 'Call `__init__(instance, "Ada", 36)`', 'Store attributes in the instance', 'Return the instance; bind `ada`'] },
-        { type: 'callout', tone: 'warn', text: '`__init__` must not return a value. `return 1` inside it raises `TypeError: __init__() should return None`.' },
+        { type: 'callout', tone: 'warn', text: '`__init__` must not return a value. `return 1` inside it raises `TypeError: __init__() should return None, not \'int\'`.' },
       ],
       scene: {
         items: [
@@ -1027,17 +1027,23 @@ const definingMethods = {
           ...methClass(),
           ...ada(36),
           adaTag(),
-          { id: 'args', type: 'cells', at: [3.6, 6.4], values: [{ v: 'ada', color: 'peach' }, { v: '2', color: 'mint' }], indices: false, label: 'arguments passed', fontSize: 14 },
-          { id: 'params', type: 'cells', at: [3.6, 9], values: [{ v: 'years', color: 'sky' }, { v: '?', empty: true }], indices: false, label: 'parameters', fontSize: 14 },
-          errChip('TypeError', [9.4, 6.6]),
+          { id: 'args', type: 'cells', at: [2.4, 5.4], labelSide: 'left', values: [{ v: 'ada', color: 'peach' }, { v: '2', color: 'mint' }], cellW: 1.5, indices: false, label: 'arguments passed', fontSize: 16 },
+          { id: 'params', type: 'cells', at: [5.6, 8.6], labelSide: 'left', values: [{ v: 'years', color: 'sky' }, { v: '', empty: true }], cellW: 1.5, indices: false, label: 'parameters', fontSize: 16 },
+          errChip('TypeError', [10.6, 6.4]),
         ],
-        links: [classLink('ada', 'cls')],
+        links: [
+          classLink('ada', 'cls'),
+          { id: 'l-a0', from: { id: 'args', cell: 0 }, to: { id: 'params', cell: 0 }, kind: 'flow', arrow: true, color: 'accent' },
+          { id: 'l-a1', from: { id: 'args', cell: 1 }, to: { id: 'params', cell: 1 }, kind: 'dashed', arrow: true, color: 'rose', label: 'no slot' },
+        ],
         focus: ['args', 'params', 'err'],
         timeline: {
           tracks: [
             { target: 'args', do: 'tween', prop: 'reveal', from: 0, to: 2, at: 300, dur: 1200, ease: 'linear' },
             { target: 'params', do: 'show', at: 1700 },
-            { target: 'args', do: 'steps', prop: 'highlight', values: [0], at: 2400, dur: 400 },
+            { target: 'l-a0', do: 'show', at: 1900 },
+            { target: 'l-a1', do: 'show', at: 2500 },
+            { target: 'args', do: 'steps', prop: 'highlight', values: [1], at: 2500, dur: 400 },
             { target: 'err', do: 'show', at: 3000 },
           ],
           duration: 5000,
@@ -1276,8 +1282,8 @@ const encapsulationBasics = {
           ...bankClass(),
           ...acct(70),
           gate({ state: true }),
-          yesChip('return False', { at: [7.2, 4.2] }),
-          errChip('raise ValueError', [7.6, 8.2]),
+          yesChip('return False', { at: [9.2, 3.8] }),
+          errChip('raise ValueError', [6.6, 10.4]),
         ],
         links: [
           classLink('acct', 'cls'),
@@ -1324,7 +1330,7 @@ const objectClass = (opts = {}) => klass('ocls', OBJ_AT, 'object', [['__str__', 
 const baseLink = { id: 'l-base', from: 'cls-box', to: 'ocls-box', kind: 'line', color: 'gray', arrow: true, label: 'built on' };
 const prPerson = (rows, opts) => klass('cls', CLS_AT, 'Person', rows, opts);
 const ADDR = '<__main__.Person object at 0x1046f0980>';
-const prScreen = (lines, extra = {}) => ({ id: 'term', type: 'screen', at: [11, -2.4], w: 5, rows: 4, wrap: true, lines, title: 'Output', fontSize: 12.5, ...extra });
+const prScreen = (lines, extra = {}) => ({ id: 'term', type: 'screen', at: [11.4, -2.8], w: 6, rows: 3, lines, title: 'Output', fontSize: 12.5, ...extra });
 const prAda = () => inst('ada', INST_AT, 'Person', ADA_ROWS);
 const STR_DEF = ['def __str__(self):', '    return f"{self.name} ({self.age})"'];
 const REPR_DEF = ['def __repr__(self):', '    return f"Person({self.name!r}, {self.age})"'];
@@ -1353,7 +1359,7 @@ const printingObjects = {
         focus: ['term', 'ada'],
         timeline: {
           tracks: [
-            { target: 'term', do: 'type', text: ADDR, at: 600, dur: 1400 },
+            { target: 'term', do: 'steps', prop: 'lines', values: [[], [ADDR]], at: 0, dur: 1600 },
             { target: 'ada', do: 'pulse', at: 2400 },
           ],
           duration: 4400,
@@ -1369,7 +1375,7 @@ const printingObjects = {
       learn: 1,
       body: [
         '`print(ada)` calls `str(ada)`, which looks up a **special method** named `__str__` on the object’s class. `Person` has none.',
-        'Every class is quietly built on the class `object`, which supplies a **default** `__str__`. That default produces the address text.',
+        'Every class is quietly built on the class `object`, which supplies a **default** `__str__`. It calls `__repr__`, whose default produces the address text.',
       ],
       blocks: [{ type: 'sequence', items: ['`print(ada)` → `str(ada)`', 'Look for `__str__` in `Person` → not there', 'Use `object`’s default → `<__main__.Person object at …>`'] }],
       scene: {
