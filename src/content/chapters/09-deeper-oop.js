@@ -14,14 +14,18 @@ import { walk } from '../../scene/recipes.js';
 
 const TBL = { fontSize: 13, rowH: 0.5, titleH: 0.55 };
 // A class object: a large lilac box with its namespace table standing on its back edge (as in chapter 08).
+// Panel width that keeps the rows at full font size (a fixed `w` shrinks the font of long rows);
+// `min` is the narrowest the table may be.
+const len = (rows, i) => Math.max(4, ...rows.map((r) => String(r[i]).length));
+const rowsW = (rows, min) => Math.max(min, ((len(rows, 0) + len(rows, 1)) * TBL.fontSize * 0.6 + 41) / 40);
 const classObj = (id, at, name, rows, extra = {}) => [
   { id: `${id}-base`, type: 'box', at, w: 3.4, d: 1.8, h: 0.8, color: 'lilac', label: name, sub: 'class', mono: true, labelSize: 15 },
-  { id, type: 'table', at: [at[0], at[1] - 0.75, 0.8], title: `class ${name}`, titleCase: 'none', color: 'lilac', rows, w: 3.6, ...TBL, ...extra },
+  { id, type: 'table', at: [at[0], at[1] - 0.75, 0.8], title: `class ${name}`, titleCase: 'none', color: 'lilac', rows, ...TBL, ...extra, w: rowsW(rows, extra.w ?? 3.6) },
 ];
 // An instance: a smaller peach box with its own __dict__ table standing on its back edge.
 const instObj = (id, at, cls, rows, extra = {}) => [
   { id: `${id}-base`, type: 'box', at, w: 2.4, d: 1.4, h: 0.6, color: 'peach', label: cls, sub: 'instance', mono: true, labelSize: 13 },
-  { id, type: 'table', at: [at[0], at[1] - 0.55, 0.6], title: '__dict__', color: 'peach', rows, minRows: 2, w: 2.8, ...TBL, ...extra },
+  { id, type: 'table', at: [at[0], at[1] - 0.55, 0.6], title: '__dict__', color: 'peach', rows, minRows: 2, ...TBL, ...extra, w: rowsW(rows, extra.w ?? 2.6) },
 ];
 // The pointer every instance keeps to its class: a dashed gray line, box to box. During a lookup it
 // becomes an accent `flow` (rose when the search fails).
@@ -44,24 +48,24 @@ const resBox = (id, text, at, color = 'mint', extra = {}) => ({ id, type: 'box',
 // Where a lookup chip "lands": on the floor just in front of an object's box.
 const dock = (at, dx = 0) => [at[0] + dx + 0.4, at[1] + 1.35, 0];
 const cdock = (at, dx = 0) => [at[0] + dx + 0.4, at[1] + 1.85, 0]; // in front of a class box
-const STACK = [10.6, 0.4];
-const frames = (layers, _at, extra = {}) => ({ id: 'stack', type: 'stack', at: STACK, title: 'call stack', w: 3, d: 1.4, layerH: 0.55, minLayers: 2, mono: true, labelSize: 13, layers, ...extra });
+const STACK = [10.0, 0.4];
+const frames = (layers, at = STACK, extra = {}) => ({ id: 'stack', type: 'stack', at, title: 'call stack', w: 3, d: 1.4, layerH: 0.55, minLayers: 2, mono: true, labelSize: 13, layers, ...extra });
 const MOD = { label: '<module>', color: 'sand' };
 const fr = (label) => ({ label, color: 'lilac' });
 // A method call's frame: a lilac zone on the floor; the parameter tags stand inside it.
-const FRAME = [2.4, 6.4];
+const FRAME = [2.4, 6.0];
 const frameZ = (label, extra = {}) => ({ id: 'frame', type: 'zone', at: FRAME, w: 3.8, d: 3.2, color: 'lilac', label, fill: 0.22, ...extra });
-const F1 = [1.4, 5.6];
-const F2 = [2.8, 7.2];
+const F1 = [1.4, 6.0];
+const F2 = [3.0, 6.8];
 
 // One stage for the whole chapter: the class on the left, instance A to its right, instance B behind A.
 const CLS = [0, 1];
-const A = [5.8, 1];
-const B = [5.4, -3.8];
-const START = [-2.6, 5.2, 0]; // where lookup chips set off from
-const TAG_A = [9.4, 2.4];
-const TAG_B = [8.8, -5.6];
-const TAG_C = [-2.4, 3.4];
+const A = [4.6, 1];
+const B = [5.6, -3.6];
+const START = [-1.8, 4.4, 0]; // where lookup chips set off from
+const TAG_A = [8.0, 2.2];
+const TAG_B = [8.2, -4.0];
+const TAG_C = [-2.2, 3.0];
 const STACK_R = STACK;
 const STACK_TL = STACK;
 
@@ -73,7 +77,7 @@ const adaObj = (rows = ADA_ROWS, extra = {}) => instObj('ada', A, 'Person', rows
 const adaTag = nameTag('n-ada', TAG_A, 'ada', 'ada-base');
 const RIDE_ROWS = [['name', "'Coaster'"], ['min_height', '140'], ['riders', '0']];
 const RIDE_ROWS_1 = [['name', "'Coaster'"], ['min_height', '140'], ['riders', '1']];
-const cmp = (text, extra = {}) => resBox('cmp', 'True', [4.4, 6.6], 'mint', { title: text, ...extra });
+const cmp = (text, extra = {}) => resBox('cmp', 'True', [5.4, 5.4], 'mint', { title: text, ...extra });
 
 const objectsAsArguments = {
   id: 'objects-as-arguments',
@@ -358,16 +362,21 @@ const objectsAsArguments = {
 
 const COMP_CODE = 'class Student:\n    def __init__(self, name):\n        self.name = name\n\nclass Course:\n    def __init__(self, title, credits):\n        self.title = title\n        self.credits = credits\n\nclass Completion:\n    def __init__(self, student, course, grade):\n        self.student = student\n        self.course = course\n        self.grade = grade';
 const DONE_ROWS = [['student', '→ Student'], ['course', '→ Course'], ['grade', '5']];
-const doneObj = (extra = {}) => instObj('done', A, 'Completion', DONE_ROWS, extra);
+// The Completion stands in front, between the Student / Course on the left and the one behind it.
+const A_C = [5.4, 2.6];
+const B_C = [5.8, -3.6];
+const TAG_DONE = [8.6, 2.2];
+const TAG_BC = [8.6, -3.2];
+const doneObj = (extra = {}) => instObj('done', A_C, 'Completion', DONE_ROWS, extra);
 const stuObj = (extra = {}) => instObj('stu', CLS, 'Student', [['name', "'Ada'"]], { minRows: 2, ...extra });
 const crsObj = (at, rows = [['title', "'Intro'"], ['credits', '5']], extra = {}) => instObj('crs', at, 'Course', rows, extra);
 const ref = (id, from, to, extra = {}) => ({ id, from, to, arrow: true, color: 'accent', ...extra });
-const AT_DONE = dock(A);
+const AT_DONE = dock(A_C);
 const AT_TOP = dock(CLS);
-const AT_B = dock(B);
+const AT_B = dock(B_C);
 
-const PL_AT = [5.6, 1.4];
-const PL_BOX = [[4.6, -2.6], [5.9, -3.9], [7.2, -5.2]];
+const PL_AT = [4.0, 1.6];
+const PL_BOX = [[3.2, -2.0], [4.4, -3.2], [5.6, -4.4]];
 const PLAYERS = ['Eric', 'Amy', 'Andy'];
 const plBox = (i, extra = {}) => ({ id: `pl${i}`, type: 'box', at: PL_BOX[i], w: 1.3, d: 1, h: 0.8, color: 'peach', label: PLAYERS[i], sub: 'Player', ...extra });
 const plList = (n = 3, extra = {}) => ({ id: 'plist', type: 'cells', at: PL_AT, values: Array.from({ length: n }, () => '•'), label: 'list', size: 1.05, fontSize: 16, ...extra });
@@ -375,7 +384,7 @@ const plLinks = (n = 3) => Array.from({ length: n }, (_, i) => ref(`l-pl${i}`, {
 const teamObj = (extra = {}) => instObj('team', CLS, 'Team', [['name', "'Owls'"], ['players', '→ list']], { minRows: 2, ...extra });
 const teamItems = (n = 3) => [...teamObj(), nameTag('n-owls', TAG_C, 'owls', 'team-base'), plList(n), ...Array.from({ length: n }, (_, i) => plBox(i))];
 const teamLinks = (n = 3) => [ref('l-team', { id: 'team', row: 'players' }, 'plist'), ...plLinks(n)];
-const NONE_AT = [3.4, 6.2];
+const NONE_AT = [3.0, 6.0];
 const noneBox = { id: 'none', type: 'box', at: NONE_AT, w: 1.4, d: 1, h: 0.8, color: 'gray', label: 'None', sub: 'NoneType' };
 
 const composition = {
@@ -409,10 +418,10 @@ const composition = {
         items: [
           ...stuObj(),
           nameTag('n-ada', TAG_C, 'ada', 'stu-base'),
-          ...crsObj(B),
-          nameTag('n-itp', TAG_B, 'itp', 'crs-base'),
+          ...crsObj(B_C),
+          nameTag('n-itp', TAG_BC, 'itp', 'crs-base'),
           ...doneObj(),
-          nameTag('n-done', TAG_A, 'done', 'done-base'),
+          nameTag('n-done', TAG_DONE, 'done', 'done-base'),
         ],
         links: [ref('l-stu', { id: 'done', row: 'student', side: 'left' }, 'stu-base'), ref('l-crs', { id: 'done', row: 'course' }, 'crs-base')],
         focus: ['done', 'stu', 'crs'],
@@ -453,10 +462,10 @@ const composition = {
         items: [
           ...stuObj(),
           nameTag('n-ada', TAG_C, 'ada', 'stu-base'),
-          ...crsObj(B),
-          nameTag('n-itp', TAG_B, 'itp', 'crs-base'),
+          ...crsObj(B_C),
+          nameTag('n-itp', TAG_BC, 'itp', 'crs-base'),
           ...doneObj(),
-          nameTag('n-done', TAG_A, 'done', 'done-base'),
+          nameTag('n-done', TAG_DONE, 'done', 'done-base'),
           look("'Ada'", AT_TOP, { color: 'mint' }),
         ],
         links: [ref('l-stu', { id: 'done', row: 'student', side: 'left' }, 'stu-base'), ref('l-crs', { id: 'done', row: 'course' }, 'crs-base')],
@@ -492,9 +501,9 @@ const composition = {
           ...crsObj(CLS, [['title', "'Intro'"], ['credits', '6']], { highlight: 1 }),
           nameTag('n-itp', TAG_C, 'itp', 'crs-base'),
           ...doneObj(),
-          nameTag('n-done', TAG_A, 'done', 'done-base'),
-          ...instObj('done2', B, 'Completion', [['student', '→ Student'], ['course', '→ Course'], ['grade', '4']]),
-          nameTag('n-done2', TAG_B, 'done2', 'done2-base'),
+          nameTag('n-done', TAG_DONE, 'done', 'done-base'),
+          ...instObj('done2', B_C, 'Completion', [['student', '→ Student'], ['course', '→ Course'], ['grade', '4']]),
+          nameTag('n-done2', TAG_BC, 'done2', 'done2-base'),
           look('6', AT_TOP, { color: 'mint' }),
         ],
         links: [ref('l-crs', { id: 'done', row: 'course' }, 'crs-base'), ref('l-crs2', { id: 'done2', row: 'course' }, 'crs-base')],
@@ -564,9 +573,9 @@ const composition = {
       scene: {
         items: [
           ...teamItems(3),
-          nameTag('t-player', [10, -2.6], 'player', 'pl2', { note: 'in find_player()' }),
+          nameTag('t-player', [8.6, -3.2], 'player', 'pl2', { note: 'in find_player()' }),
           noneBox,
-          nameTag('n-found', [0.6, 8], 'found', 'none'),
+          nameTag('n-found', [0.0, 6.2], 'found', 'none'),
           { ...look("name == 'Zoe'?", [PL_BOX[2][0] + 0.2, PL_BOX[2][1] + 1.5, 0], { color: 'rose' }), id: 'q' },
         ],
         links: teamLinks(3),
@@ -602,9 +611,9 @@ const composition = {
         items: [
           ...teamItems(3),
           noneBox,
-          nameTag('n-found', [0.6, 8], 'found', 'none'),
+          nameTag('n-found', [0.0, 6.2], 'found', 'none'),
           look('found.name', [NONE_AT[0] + 1.7, NONE_AT[1] + 0.3, 0], { color: 'rose' }),
-          { id: 'b-err', type: 'bubble', at: [NONE_AT[0], NONE_AT[1], 0.8], text: "AttributeError: 'name'", tone: 'dark', offset: [40, -90], size: 13 },
+          { id: 'b-err', type: 'bubble', at: [NONE_AT[0], NONE_AT[1], 0.8], text: "AttributeError: 'name'", tone: 'dark', offset: [30, -84], size: 13 },
         ],
         links: teamLinks(3),
         focus: ['none', 'look', 'n-found'],
@@ -630,7 +639,7 @@ const composition = {
         { type: 'checklist', items: ['An attribute may refer to any object, including your own classes', '`a.b.c` is a chain of lookups, one hop per dot', 'Several objects can share one object; a change is seen by all', 'A list attribute holds references to many objects', '`None` means "no object"; test with `is None` before using it'] },
       ],
       scene: {
-        items: [...teamItems(3), noneBox, nameTag('n-found', [0.6, 8], 'found', 'none')],
+        items: [...teamItems(3), noneBox, nameTag('n-found', [0.0, 6.2], 'found', 'none')],
         links: teamLinks(3),
         timeline: {
           tracks: [
@@ -807,7 +816,7 @@ const attributeLookup = {
           look('rex.sound', AT_DOG, { color: 'mint' }),
           { ...look('fido.sound', dock(L3_FIDO), { color: 'mint' }), id: 'look2' },
         ],
-        links: [classLink('rex', 'dog'), classLink('fido', 'dog')],
+        links: [classLink('rex', 'dog'), classLink('fido', 'dog', { labelAt: 0.2 })],
         focus: ['fido', 'look', 'look2', 'dog'],
         timeline: {
           tracks: [
@@ -942,10 +951,12 @@ const attributeLookup = {
 /* ═════════════════════════ 4 · Private attributes and properties ═════════════════════════ */
 
 const ACC_W = { w: 4.4 };
-const A4 = A;
+// The account's table is wide (`_Account__balance`), so the instance stands a little further right.
+const A4 = [5.8, 1];
+const STACK_4 = [10.8, -0.2];
 const accObj = (rows, extra = {}) => instObj('acc', A4, 'Account', rows, { minRows: 2, ...ACC_W, ...extra });
 const accCls = (rows, extra = {}) => classObj('account', CLS, 'Account', rows, { minRows: 2, ...extra });
-const accTag = nameTag('n-acc', TAG_A, 'acc', 'acc-base');
+const accTag = nameTag('n-acc', [9.0, 2.6], 'acc', 'acc-base');
 const AT_ACC = dock(A4);
 const AT_ACCOUNT = cdock(CLS);
 const MANGLED = (v) => [['owner', "'Ada'"], ['_Account__balance', v]];
@@ -1099,7 +1110,7 @@ const privateAndProperties = {
           ...accCls(PROP_ROWS, { highlight: 1 }),
           ...accObj(MANGLED('100'), { highlight: 1 }),
           accTag,
-          frames([MOD, fr('balance()')], STACK_R),
+          frames([MOD, fr('balance()')], STACK_4),
           frameZ('balance() frame'),
           selfTag('t-self', F1, 'self', 'acc-base'),
           look('100', AT_ACCOUNT, { color: 'mint' }),
@@ -1142,7 +1153,7 @@ const privateAndProperties = {
           ...accCls(PROP_ROWS, { highlight: 1 }),
           ...accObj(MANGLED('50'), { highlight: 1 }),
           accTag,
-          frames([MOD], STACK_R),
+          frames([MOD], STACK_4),
           look('ValueError', AT_ACCOUNT, { color: 'rose' }),
         ],
         links: [classLink('acc', 'account')],
@@ -1430,10 +1441,10 @@ const classAttributes = {
           ...a1Obj(), a1Tag,
           frames([MOD, fr('valid_rate()')], STACK_TL),
           frameZ('valid_rate() frame'),
-          resBox('rv', '0.05', F2, 'mint'),
+          resBox('rv', '0.05', [3.2, 5.2], 'mint'),
           nameTag('t-rate', F1, 'rate', 'rv'),
-          resBox('res', 'True', [5.6, 6.4], 'mint', { title: 'returns' }),
-          { id: 'b-none', type: 'bubble', at: [FRAME[0] - 1.6, FRAME[1], 0.2], text: 'no self, no cls', offset: [-80, 50], size: 13 },
+          resBox('res', 'True', [5.6, 5.4], 'mint', { title: 'returns' }),
+          { id: 'b-none', type: 'bubble', at: [FRAME[0] - 1.6, FRAME[1], 0.2], text: 'no self, no cls', offset: [-120, 20], size: 13 },
         ],
         links: [classLink('a1', 'sav')],
         focus: ['frame', 't-rate', 'rv', 'sav', 'res'],
@@ -1470,7 +1481,7 @@ const classAttributes = {
           ...savCls(KINDS, { highlight: 2 }),
           ...a1Obj(), a1Tag,
           selfTag('t-self', [3.2, 5.4], 'self', 'a1-base', { note: 'add_interest()' }),
-          selfTag('t-cls', TAG_C, 'cls', 'sav-base', { note: 'from_text()' }),
+          selfTag('t-cls', [-1.6, 4.4], 'cls', 'sav-base', { note: 'from_text()' }),
           { id: 'b-none', type: 'bubble', at: [CLS[0], CLS[1] - 0.75, 2.2], to: { id: 'sav', row: 2 }, text: 'valid_rate(): nothing passed', offset: [110, -40], size: 13 },
         ],
         links: [classLink('a1', 'sav')],
@@ -1503,7 +1514,7 @@ const classAttributes = {
           look('a1.rate', AT_SAV_L, { color: 'mint' }),
           { ...look('a2.rate', AT_SAV_R, { color: 'mint' }), id: 'look2' },
         ],
-        links: [classLink('a1', 'sav'), classLink('a2', 'sav')],
+        links: [classLink('a1', 'sav', { labelAt: 0.6, labelOffset: [0, 34] }), classLink('a2', 'sav')],
         timeline: {
           tracks: [
             { target: 'look', do: 'move', path: [dock(A), AT_SAV_L], at: 600, dur: 800 },
