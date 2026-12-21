@@ -86,3 +86,24 @@ export function growOf(arr, i) {
 }
 
 export const asArray = (v) => (v === undefined || v === null ? [] : Array.isArray(v) ? v : [v]);
+
+/**
+ * The set of highlighted indices / keys. Everywhere in the scene API, `-1`, `null`, `[]` (and any
+ * negative number) mean "nothing highlighted" — negatives never count from the end.
+ */
+export const highlightSet = (v) => new Set(asArray(v).filter((x) => !(typeof x === 'number' && x < 0)));
+
+/**
+ * How a panel title is lettered. Plain words ("call stack", "globals") get the small-caps look
+ * (uppercase + letter-spacing); anything code-like (`greet()`, `x = 1`, `sum_squares`, digits…)
+ * is kept exactly as written, in monospace. `titleCase: 'upper' | 'none'` overrides the guess.
+ */
+export function titleLook(title, titleCase) {
+  const s = String(title ?? '');
+  // words, optionally with a parenthesised aside: "grammar (simplified)" — but not "greet()"
+  const plain = /^[\p{L}][\p{L}\s'’,:·&-]*(\s\([\p{L}\s]+\))?$/u.test(s);
+  const upper = titleCase === 'upper' || (titleCase !== 'none' && plain);
+  return upper
+    ? { style: { textTransform: 'uppercase' }, letterSpacing: '0.14em', mono: false }
+    : { style: undefined, letterSpacing: '0.02em', mono: !plain, fontFamily: !plain ? MONO : undefined };
+}

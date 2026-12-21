@@ -229,6 +229,15 @@ across the course:
 | `layer`   | painting layer override                                           |
 | `dim`     | `false` → never dimmed by `focus`                                 |
 
+**`highlight` is the same everywhere:** an index / key, or an array of them; `-1` (any negative
+number), `null` and `[]` all mean **nothing highlighted**. Negative numbers never count from the end
+(use the real index of the last row / cell / layer).
+
+**Panel titles** (`table`, `grid`, `tree`, `screen`): plain words (`'call stack'`, `'globals'`)
+get small caps (uppercase, spaced out); code-like titles (`'locals of greet()'`, `'x = 5'`,
+`'frame · sum_squares'` — anything with brackets, `=`, `_`, `.`, digits…) are shown exactly as
+written, in monospace. Force either with `titleCase: 'upper' | 'none'`.
+
 ### 3.4 Primitive reference
 
 Defaults are shown after `=`. All sizes in grid cells unless noted.
@@ -249,9 +258,11 @@ mono) `title` (floating text above) `mono labelSize=15`
 
 #### `stack` — stacked layers (call stack frames, value stack, a pile)
 `layers: [{ label, color?, sub?, highlight? } | 'label']` (bottom → top), `w=2.6 d=1.6 layerH=0.5 gap=0.08
-color='peach' title base=true reveal mono labelSize=15 minLayers highlight` (layer index/indices; negatives
-count from the top → glowing outline, and `highlightColor='accent'` fill unless the layer has its own `color`).
-Labels shrink to fit the layer width.
+color='peach' title base=true reveal mono labelSize=16 minLayers highlight` (layer index/indices → glowing
+outline, and `highlightColor='accent'` fill unless the layer has its own `color`).
+Labels are centred on each layer's front face, as large as the layer height allows, and shrink to fit
+its width. `minLayers` reserves room (for the camera) but the `title` always sits just above the
+layers actually drawn.
 Layers added between steps (or by a `steps` track) drop in; removed ones fly up and fade.
 ```js
 { id: 'calls', type: 'stack', at: [6, 2], title: 'call stack',
@@ -259,8 +270,10 @@ Layers added between steps (or by a `steps` track) drop in; removed ones fly up 
 ```
 
 #### `chip` — small rounded tile with text (tokens, values, packets)
-`text` (required) `color='peach' face='top'|'front' size='sm'|'md'|'lg' mono=true w d h title`.
-Width fits the text automatically.
+`text` (required) `color='peach' face='top'|'front' size='sm'|'md'|'lg' mono=true w d h title upright`.
+Width fits the text automatically. `upright: true` stands the text up facing the viewer instead of
+painting it flat on the top face; it is automatic for 1–2 operator characters (`+`, `*`, `**`, `==`…),
+which read wrongly when skewed (`+` looks like `×`). `upright: false` turns that off.
 ```js
 { id: 'tok', type: 'chip', at: [1, 4, 0.5], text: '"Hello"', color: 'butter' }
 ```
@@ -276,13 +289,14 @@ Draw names with `tag` and objects with `box`/`chip`/`cells`: that picture *is* P
 
 #### `cells` — a row of cells with indices (lists, strings, tuples, bytecode strips)
 `values: (string | { v, color?, index?, dim?, empty? })[]` (required) `size=0.9 cellW` (fixed width; otherwise each
-cell fits its text) `gap=0.1 h=0.32 color='paper' highlight` (index or indices, negatives count from the
-end → `highlightColor='accent'`) `indices=true` (or an array of custom labels) `negIndices` (a second
+cell fits its text) `gap=0.1 h=0.32 color='paper' highlight` (index or indices → `highlightColor='accent'`) `indices=true` (or an array of custom labels) `negIndices` (a second
 row: −n … −1) `boundaries` (indices sit on the edges between cells, 0…n — for slices) `span`
 (`{ from, to, label?, color?, level? }` or an array: a bracket above cells `from`…`to−1`, Python-slice
-style; `level: 1` stacks a second bracket higher) `label` (floor caption) `labelSide='front'|'left'|'back'`
+style; `level: 1` stacks a second bracket higher; changing `from` / `to` between steps or with a `tween`
+makes the bracket glide) `label` (floor caption) `labelSide='front'|'left'|'back'`
 `reveal mono=true fontSize=13`.
 Per cell: `dim: true` greys it out; `empty: true` draws a dashed empty slot (spare capacity).
+A cell holding only 1–2 operator characters (`+`, `**`, `==`…) stands its text upright, like `chip`.
 The row runs along `x`, centred on `at`. Floor text in front of it, top to bottom: indices,
 negative indices, label.
 ```js
@@ -295,7 +309,7 @@ negative indices, label.
 
 #### `table` — key → value rows on an upright panel (dicts, namespaces, frames)
 `rows: [k, v][]` (required) `title color='accent'` (header color) `body='paper' w` (auto)
-`rowH=0.46 titleH=0.52 highlight` (row index/indices or key) `reveal minRows fontSize=12.5 depth=0.24`.
+`rowH=0.46 titleH=0.52 highlight` (row index/indices or key) `reveal minRows fontSize=12.5 depth=0.24 titleCase`.
 Anchor a row with `{ id, row: 1 }` or `{ id, row: 'x' }` (by key).
 ```js
 { id: 'globals', type: 'table', at: [2, -2], title: 'globals', rows: [['x', '42'], ['name', "'Ada'"]], highlight: 'x' }
@@ -305,7 +319,7 @@ Anchor a row with `{ id, row: 1 }` or `{ id, row: 'x' }` (by key).
 `rows: string[][]` (required) `head: string[]` `title color='accent'` (title bar) `body='paper'`
 `w colW` (array of column widths in cells; otherwise auto) `rowH=0.46 headH=0.46 titleH=0.5`
 `highlight` (row index/indices) `highlightCol` (column index/indices, a soft band) `mark` (`[[row, col], …]`
-outlined cells) `reveal` (rows shown) `minRows fontSize=12.5 depth=0.24`.
+outlined cells) `reveal` (rows shown) `minRows fontSize=12.5 depth=0.24 titleCase`.
 Anchor a cell with `{ id, row, col }` (`row` alone → right edge of that row).
 ```js
 { id: 'trace', type: 'grid', at: [0, -2], title: 'trace', head: ['step', 'i', 'total'],
@@ -316,8 +330,9 @@ Build a trace row by row with a `steps` track on `rows` (or tween `reveal`).
 #### `diamond` — a decision gate (if / while)
 `text` (required, the condition) `w=2.6` (min width) `h=0.75` (float height) `yes` / `no` (pill labels at
 the right / left corners, e.g. `'True'` / `'False'`) `state` (`true` lights `yes`, `false` lights `no`,
-omit for undecided) `color='butter' fontSize=13.5`. Faces the viewer like `tree`.
-Anchors: `{ id, side: 'left' | 'right' | 'top' | 'bottom' }` — route the branches from there.
+omit for undecided) `color='butter' fontSize=13.5 title` (floating text above, e.g. `'while'`). Faces the viewer like `tree`.
+Anchors: `{ id, side: 'left' | 'right' | 'top' | 'bottom' }` — route the branches from there
+(`left` / `right` sit just outside the `no` / `yes` pills, so branch links never run under them).
 ```js
 { id: 'gate', type: 'diamond', at: [4, 1], text: 'age >= 18', yes: 'True', no: 'False', state: true }
 ```
@@ -335,7 +350,8 @@ Anchor a line with `{ id, line: 2 }` (right edge; `side: 'left'` for the left ed
 #### `screen` — a terminal/monitor showing program output
 `lines: string[] typing` (a partial line with a caret, for the `type` track) `title='Terminal'
 w=4.2 rows` (auto: lines + 1) `lineH=0.5 fontSize=12 caret=true reveal highlight` (1-based line numbers of
-`lines` to tint) `wrap` (long lines wrap at the screen width).
+`lines` to tint) `wrap` (long lines wrap at the screen width; without it, the font shrinks so the
+longest line fits) `titleCase`.
 With a fixed `rows`, the screen **scrolls**: only the last `rows` display lines show, like a real terminal.
 `$ `, `>>> `, `... ` prefixes are colored as prompts; `Traceback…`/`…Error` lines turn red.
 ```js
@@ -346,8 +362,9 @@ With a fixed `rows`, the screen **scrolls**: only the last `rows` display lines 
 #### `tree` — nodes and edges (ASTs, class hierarchies, recursion trees)
 `root: { label, color?, id?, dim?, children?: [...] }` (required; `dim: true` fades a node and its edge) `gapX=1.2` (min leaf spacing)
 `gapZ=1.15` (level height) `highlight` (node ids or labels) `highlightColor='accent' reveal`
-(nodes shown, breadth-first) `title fontSize=12.5`.
+(nodes shown, breadth-first) `title titleCase fontSize=12.5`.
 The tree faces the viewer and floats above `at` (its floor shadow). Leaves are packed by width.
+A link to the tree's plain id ends at the edge of the node nearest the link's other end (not on the floor).
 Anchor a node with `{ id, node: 'nodeId' }`, by label, or by child-index path (`'0'`, `'1.0'`, `'root'`).
 ```js
 { id: 'ast', type: 'tree', at: [4, 0], title: 'syntax tree',
@@ -357,6 +374,7 @@ Anchor a node with `{ id, node: 'nodeId' }`, by label, or by child-index path (`
 #### `machine` (aliases `cpu`, `pvm`) — the interpreter / an engine block
 `w=3.2 d=3.2 h=0.7 color='sand' label` (front face) `chipLabel='PVM'` (on the dark chip)
 `chipColor='dark' busy` (spinning ring + blinking LED) `sub` (small top-face caption) `labelSize=18`
+(the label shrinks to fit between the left edge and the LED on narrow machines)
 ```js
 { id: 'cpython', type: 'machine', at: [4, 1], label: 'CPython', chipLabel: 'PVM', busy: true }
 ```
@@ -424,7 +442,7 @@ Give links an `id` when they persist across steps so they fade smoothly.
 | `grid`    | `{ id, row?, col?, side? }`              | centre of a cell / edge of a row              |
 | `stack`   | `{ id, layer: n }` (negative = from top) | right end of that layer's front face          |
 | `tree`    | `{ id, node: 'id' \| 'label' \| '1.0' }` | top of that node                              |
-| `diamond` | `{ id, side: 'left'\|'right'\|'top'\|'bottom' }` | that corner                        |
+| `diamond` | `{ id, side: 'left'\|'right'\|'top'\|'bottom' }` | that corner (outside the yes / no pill) |
 
 ```js
 links: [{ id: 'l', from: { id: 'editor', line: 2 }, to: { id: 'nums', cell: 0 }, arrow: true, via: [[3, 1]] }],

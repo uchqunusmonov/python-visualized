@@ -1,10 +1,12 @@
 // Solid isometric primitives: slab, box, stack, chip, cells, machine, disk, zone.
 import { P, U, C, S, rrect, pathOf, textWidth, fmt } from '../iso.js';
 import { pal as palOf } from '../palette.js';
-import { Prism, Block, FaceText, Billboard, revealOf, growOf, asArray, MONO } from './common.jsx';
+import { Prism, Block, FaceText, Billboard, revealOf, growOf, asArray, highlightSet, MONO } from './common.jsx';
 
 const xyz = (at) => [at?.[0] ?? 0, at?.[1] ?? 0, at?.[2] ?? 0];
 const boxBounds = (cx, cy, z, w, d, h) => [cx - w / 2, cy - d / 2, z, cx + w / 2, cy + d / 2, z + h];
+/** 1–2 operator characters (`+`, `**`, `==`…): skewed flat on a top face they misread (`+` looks like `×`), so they stand upright. */
+const isOperator = (t) => /^(?:[-+*/%<>=]|\*\*|\/\/|[-+*/%<>=!]=)$/.test(String(t ?? '').trim());
 
 /* ───────────────────────── slab ───────────────────────── */
 export const slab = {
@@ -69,7 +71,7 @@ export const box = {
 /* ───────────────────────── stack ───────────────────────── */
 const layerOf = (L) => (typeof L === 'object' && L ? L : { label: L });
 export const stack = {
-  defaults: { w: 2.6, d: 1.6, layerH: 0.5, gap: 0.08, color: 'peach', layers: [], labelSize: 15, highlightColor: 'accent' },
+  defaults: { w: 2.6, d: 1.6, layerH: 0.5, gap: 0.08, color: 'peach', layers: [], labelSize: 16, highlightColor: 'accent' },
   bounds(p) {
     const [cx, cy, z] = xyz(p.at);
     const n = Math.max(1, asArray(p.layers).length, p.minLayers || 0);
@@ -89,9 +91,9 @@ export const stack = {
     const [cx, cy, z] = xyz(p.at);
     const layers = asArray(p.layers);
     const n = layers.length;
-    const hl = new Set(asArray(p.highlight).map((i) => (i < 0 ? n + i : i)));
+    const hl = highlightSet(p.highlight);
     const step = p.layerH + p.gap;
-    const fs = Math.min(p.labelSize, p.layerH * U * 0.72);
+    const fs = Math.min(p.labelSize, p.layerH * U * 0.8);
     const drawLayer = (L, i, k, gone) => {
       const lay = layerOf(L);
       const on = !gone && (lay.highlight || hl.has(i));
@@ -100,11 +102,12 @@ export const stack = {
       if (g <= 0.001) return null;
       const lift = (1 - g) * 1.4;
       const zz = z + i * step + lift;
-      const lfs = Math.max(9.5, Math.min(fs, ((p.w - 0.4) * U) / Math.max(1, textWidth(lay.label ?? '', 1, !!p.mono) * 1.12)));
+      // the label is centred on the front face and as large as the layer allows (fit to its width)
+      const lfs = Math.max(9.5, Math.min(fs, ((p.w - 0.36) * U) / Math.max(1, textWidth(lay.label ?? '', 1, !!p.mono) * 1.1)));
       return (
         <g key={k} opacity={g}>
           <Block cx={cx} cy={cy} z={zz} w={p.w} d={p.d} h={p.layerH} r={0.1} pal={on ? { ...pal, line: ctx.stage.glow } : pal} ctx={ctx} shadow={i === 0} sw={on ? 2.4 : 1.4} />
-          <FaceText face="front" x={cx - p.w / 2 + 0.2} y={cy + p.d / 2} z={zz + p.layerH / 2} size={lfs} weight={on ? 800 : 720} fill={pal.ink} mono={p.mono}>{lay.label}</FaceText>
+          <FaceText face="front" x={cx} y={cy + p.d / 2} z={zz + p.layerH / 2} size={lfs} weight={on ? 800 : 720} fill={pal.ink} anchor="middle" mono={p.mono}>{lay.label}</FaceText>
           <FaceText face="side" x={cx + p.w / 2} y={cy} z={zz + p.layerH / 2} size={Math.min(12.5, fs)} weight={700} fill={pal.ink} anchor="middle" mono opacity={0.85}>{lay.sub}</FaceText>
         </g>
       );
@@ -121,9 +124,19 @@ export const stack = {
     );
   },
   overlay(p, ctx) {
+    if (!p.title) return null;
     const [cx, cy, z] = xyz(p.at);
-    const n = Math.max(1, asArray(p.layers).length, p.minLayers || 0);
-    return <Billboard x={cx} y={cy} z={z + n * (p.layerH + p.gap)} dy={-14 - p.d * U * 0.25} ctx={ctx}>{p.title}</Billboard>;
+    // the title sits just above the layers that are actually drawn (growing / shrinking / revealed),
+    // not above the empty `minLayers` room
+    const layers = asArray(p.layers);
+    let n = 0;
+    layers.forEach((_, i) => (n += growOf(layers, i) * revealOf(p.reveal, i)));
+    if (layers._gone) n += layers._gone.length * (1 - (layers._e ?? 1));
+    // baseline just clear of the top face's back corner, (w + d) / 2 · S cells above its centre
+    // (or of the wider base plate while the stack is (nearly) empty)
+    const zt = n * (p.layerH + p.gap);
+    const clear = Math.max(((p.w + p.d) / 2) * S * U, p.base !== false ? ((p.w + p.d + 0.8) / 2) * S * U - zt * U : 0);
+    return <Billboard x={cx} y={cy} z={z + zt} dy={-8 - clear} ctx={ctx}>{p.title}</Billboard>;
   },
 };
 
@@ -135,6 +148,8 @@ const chipSize = (p) => {
   const h = p.h ?? (p.face === 'front' ? 0.55 : 0.26);
   return { fs, w, d, h };
 };
+/** Upright (billboard) chip text: asked for, or automatic for operators. */
+const chipUpright = (p) => p.upright ?? isOperator(p.text);
 export const chip = {
   defaults: { color: 'peach', face: 'top', size: 'md' },
   bounds(p) {
@@ -152,6 +167,8 @@ export const chip = {
         <Block cx={cx} cy={cy} z={z} w={w} d={d} h={h} r={Math.min(0.16, d / 3)} pal={pal} ctx={ctx} sw={1.2} />
         {p.face === 'front' ? (
           <FaceText face="front" x={cx} y={cy + d / 2} z={z + h / 2} size={Math.min(fs, h * U * 0.62)} fill={pal.ink} anchor="middle" mono={mono}>{p.text}</FaceText>
+        ) : chipUpright(p) ? (
+          <FaceText face="screen" x={cx} y={cy} z={z + h} size={fs + 1} weight={800} fill={pal.ink} anchor="middle" mono={mono}>{p.text}</FaceText>
         ) : (
           <FaceText face="top" x={cx} y={cy} z={z + h} size={fs} fill={pal.ink} anchor="middle" mono={mono}>{p.text}</FaceText>
         )}
@@ -192,14 +209,37 @@ const cellLayout = (p) => {
   return { vals, widths, mids, total, fs, rows, front: Object.keys(rows).length ? y - 0.02 : y0 };
 };
 const spansOf = (p) => asArray(p.span).filter((s) => s && typeof s === 'object');
-/** Edges [x0, x1] covered by cells from..to-1 (Python slice style). */
+/** x of the left edge of cell i (i = n → the right edge of the last cell); fractional i interpolates. */
+const cellEdge = (L, i) => {
+  const n = L.vals.length;
+  const at = (k) => (k >= n ? L.mids[n - 1] + L.widths[n - 1] / 2 : L.mids[k] - L.widths[k] / 2);
+  const c = Math.max(0, Math.min(n, i));
+  const k0 = Math.floor(c), f = c - k0;
+  return f < 1e-6 ? at(k0) : at(k0) + (at(Math.min(n, k0 + 1)) - at(k0)) * f;
+};
+/** x of the right edge of cell i (fractional i interpolates). */
+const cellRight = (L, i) => {
+  const n = L.vals.length;
+  const c = Math.max(0, Math.min(n - 1, i));
+  const k0 = Math.floor(c), f = c - k0;
+  const at = (k) => L.mids[k] + L.widths[k] / 2;
+  return f < 1e-6 ? at(k0) : at(k0) + (at(Math.min(n - 1, k0 + 1)) - at(k0)) * f;
+};
+/** Centre x of cell i (fractional i interpolates, so anchors and spans can glide). */
+const cellMid = (L, i) => {
+  const n = L.vals.length;
+  const c = Math.max(0, Math.min(n - 1, i));
+  const k0 = Math.floor(c), f = c - k0;
+  return f < 1e-6 ? L.mids[k0] : L.mids[k0] + (L.mids[Math.min(n - 1, k0 + 1)] - L.mids[k0]) * f;
+};
+/** Edges [x0, x1] covered by cells from..to-1 (Python slice style); fractional bounds glide. */
 const spanEdges = (L, sp) => {
   const n = L.vals.length;
-  const norm = (i, d) => (i === undefined || i === null ? d : i < 0 ? n + i : i);
+  if (!n) return null;
+  const norm = (i, d) => (i === undefined || i === null || !Number.isFinite(i) ? d : i < 0 ? n + i : i);
   const a = Math.max(0, Math.min(n - 1, norm(sp.from, 0)));
   const b = Math.max(a, Math.min(n - 1, norm(sp.to, n) - 1));
-  if (!n) return null;
-  return [L.mids[a] - L.widths[a] / 2, L.mids[b] + L.widths[b] / 2];
+  return [cellEdge(L, a), cellRight(L, b)];
 };
 export const cells = {
   defaults: { size: 0.9, gap: 0.1, h: 0.32, color: 'paper', highlightColor: 'accent', indices: true, values: [] },
@@ -211,6 +251,18 @@ export const cells = {
     const top = spansOf(p).length ? 0.75 : 0;
     return [cx - L.total / 2 - left, cy - p.size / 2 - back, z, cx + L.total / 2, Math.max(cy + p.size / 2, L.front), z + p.h + top];
   },
+  screenBox(p) {
+    // a front / back label starts at the row's left edge and may run past its right edge
+    if (!p.label || p.labelSide === 'left') return null;
+    const [cx, cy, z] = xyz(p.at);
+    const L = cellLayout(p);
+    const w = (textWidth(String(p.label).toUpperCase(), 12) * 1.12) / U;
+    const ly = p.labelSide === 'back' ? cy - p.size / 2 - 0.32 : L.rows.label;
+    const x0 = cx - L.total / 2;
+    const pts = [P(x0, ly - 0.2, z), P(x0 + w, ly - 0.2, z), P(x0, ly + 0.2, z), P(x0 + w, ly + 0.2, z)];
+    const xs = pts.map((q) => q[0]), ys = pts.map((q) => q[1]);
+    return [Math.min(...xs), Math.min(...ys), Math.max(...xs), Math.max(...ys)];
+  },
   anchor(p, ref) {
     if (ref.cell === undefined) return null;
     const [, cy, z] = xyz(p.at);
@@ -218,14 +270,14 @@ export const cells = {
     const n = L.vals.length;
     if (!n) return null;
     const i = Math.max(0, Math.min(n - 1, ref.cell < 0 ? n + ref.cell : ref.cell));
-    return [L.mids[i], cy, z + p.h];
+    return [cellMid(L, i), cy, z + p.h];
   },
   render(p, ctx) {
     const [cx, cy, z] = xyz(p.at);
     const L = cellLayout(p);
     const { vals, widths, mids, total, fs, rows } = L;
     const n = vals.length;
-    const hl = new Set(asArray(p.highlight).map((i) => (i < 0 ? n + i : i)));
+    const hl = highlightSet(p.highlight);
     const ink = ctx.stage.floorInk;
     const out = [];
     vals.forEach((v, i) => {
@@ -268,7 +320,11 @@ export const cells = {
         <g key={i} opacity={g}>
           <g opacity={faint ? 0.45 : 1}>
             <Block cx={mx} cy={cy} z={z + lift} w={w} d={p.size} h={p.h} r={0.1} pal={pal} ctx={ctx} sw={1.2} />
-            <FaceText face="top" x={mx} y={cy} z={z + lift + p.h} size={fs} fill={pal.ink} anchor="middle" mono={p.mono !== false}>{cellText(cell)}</FaceText>
+            {isOperator(cellText(cell)) ? (
+              <FaceText face="screen" x={mx} y={cy} z={z + lift + p.h} size={fs + 1} weight={800} fill={pal.ink} anchor="middle" mono={p.mono !== false}>{cellText(cell)}</FaceText>
+            ) : (
+              <FaceText face="top" x={mx} y={cy} z={z + lift + p.h} size={fs} fill={pal.ink} anchor="middle" mono={p.mono !== false}>{cellText(cell)}</FaceText>
+            )}
           </g>
           {index}
           {neg}
@@ -375,8 +431,11 @@ export const machine = {
     const ringR = Math.min(p.w, p.d) * 0.43;
     const [rx0, ry0] = P(cx, cy, zt);
     const rx = ringR * U * C * Math.SQRT2, ry = ringR * U * S * Math.SQRT2;
-    const led = P(cx + p.w / 2 - 0.45, cy + p.d / 2, z + p.h / 2);
-    const fs = Math.min(p.labelSize, p.h * U * 0.66);
+    const ledX = cx + p.w / 2 - Math.min(0.45, p.w * 0.12);
+    const led = P(ledX, cy + p.d / 2, z + p.h / 2);
+    // the front label shrinks to fit between the left edge and the status LED
+    const room = (ledX - 0.2 - (cx - p.w / 2 + 0.38)) * U;
+    const fs = Math.max(8, Math.min(p.labelSize, p.h * U * 0.66, room / Math.max(1, textWidth(p.label ?? '', 1) * 1.06)));
     return (
       <g>
         <Prism foot={rrect(cx, cy, p.w, p.d, 0.32)} z0={z} z1={zt} pal={base} ctx={ctx} />
@@ -402,7 +461,16 @@ export const disk = {
   defaults: { r: 0.75, h: 1.2, platters: 3, color: 'gray' },
   bounds(p) {
     const [cx, cy, z] = xyz(p.at);
-    return boxBounds(cx, cy, z, p.r * 2, p.r * 2, p.h + (p.label ? 0 : 0));
+    return boxBounds(cx, cy, z, p.r * 2, p.r * 2, p.h);
+  },
+  screenBox(p) {
+    if (!p.label) return null;
+    // the floor label in front of the disk
+    const [cx, cy, z] = xyz(p.at);
+    const hw = textWidth(p.label, 13) * 0.55 / U, ly = cy + p.r + 0.42;
+    const pts = [P(cx - hw, ly - 0.2, z), P(cx + hw, ly - 0.2, z), P(cx - hw, ly + 0.2, z), P(cx + hw, ly + 0.2, z)];
+    const xs = pts.map((q) => q[0]), ys = pts.map((q) => q[1]);
+    return [Math.min(...xs), Math.min(...ys), Math.max(...xs), Math.max(...ys)];
   },
   render(p, ctx) {
     const [cx, cy, z] = xyz(p.at);

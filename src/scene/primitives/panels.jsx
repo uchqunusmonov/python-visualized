@@ -4,7 +4,7 @@
 import { P, U, C, rrect, textWidth, fmt, pathOf } from '../iso.js';
 import { pal as palOf } from '../palette.js';
 import { tokenizeLines } from '../../lib/pyhighlight.js';
-import { Prism, Block, FaceText, FrontPlane, Billboard, revealOf, growOf, asArray, MONO } from './common.jsx';
+import { Prism, Block, FaceText, FrontPlane, Billboard, revealOf, growOf, asArray, highlightSet, titleLook, MONO } from './common.jsx';
 
 const xyz = (at) => [at?.[0] ?? 0, at?.[1] ?? 0, at?.[2] ?? 0];
 
@@ -118,14 +118,15 @@ export const table = {
     const head = p.color;
     const body = palOf(p.body, ctx.theme);
     const W = w * U, th = p.title ? p.titleH * U : 0.12 * U, rh = p.rowH * U;
-    const hl = new Set(asArray(p.highlight));
+    const tl = titleLook(p.title, p.titleCase);
+    const hl = highlightSet(p.highlight);
     const accent = palOf('accent', ctx.theme);
     return (
       <Panel cx={cx} cy={cy} z={z} w={w} H={tableH(p)} depth={p.depth} pal={body} ctx={ctx}>
         {p.title && (
           <g>
             <rect x={0} y={0} width={W} height={th} fill={head.left} />
-            <text x={W / 2} y={th / 2} fill={head.ink === '#ffffff' ? '#fff7f0' : head.ink} fontSize={11} fontWeight={750} letterSpacing="0.14em" textAnchor="middle" dominantBaseline="central" style={{ textTransform: 'uppercase' }}>
+            <text x={W / 2} y={th / 2} fill={head.ink === '#ffffff' ? '#fff7f0' : head.ink} fontSize={tl.mono ? 12 : 11} fontWeight={750} letterSpacing={tl.letterSpacing} fontFamily={tl.fontFamily} textAnchor="middle" dominantBaseline="central" style={tl.style}>
               {p.title}
             </text>
           </g>
@@ -195,7 +196,7 @@ export const code = {
     const { lines, gutter, w, H, fs } = codeGeom(p);
     const toks = tokenizeLines(lines.join('\n'));
     const W = w * U, th = p.titleH * U, lh = p.lineH * U;
-    const hl = new Set(asArray(p.highlight));
+    const hl = highlightSet(p.highlight);
     const bps = new Set(asArray(p.breakpoints));
     const marks = p.marks || {};
     const accent = palOf('accent', ctx.theme);
@@ -256,12 +257,15 @@ const screenGeom = (p) => {
   const lines = asArray(p.lines);
   const rows = p.rows ?? Math.max(4, lines.length + 1);
   const H = rows * p.lineH + 0.78;
-  return { lines, rows, H };
+  // without `wrap`, long lines shrink the font to fit the screen width (like code / table panels)
+  const longest = Math.max(1, ...lines.map((l) => String(l).length));
+  const fs = p.wrap ? p.fontSize : Math.max(8, Math.min(p.fontSize, (p.w * U - 30) / (longest * 0.6)));
+  return { lines, rows, H, fs };
 };
 /** Display rows of a screen: wrapped (if `wrap`), then scrolled so the last `rows` show. */
-const screenRows = (p, lines, rows) => {
+const screenRows = (p, lines, rows, fs = p.fontSize) => {
   const all = p.typing !== undefined && p.typing !== null ? [...lines, String(p.typing)] : lines;
-  const max = Math.max(4, Math.floor((p.w * U - 28) / (p.fontSize * 0.6)));
+  const max = Math.max(4, Math.floor((p.w * U - 28) / (fs * 0.6)));
   const out = [];
   all.forEach((ln, i) => {
     const s = String(ln);
@@ -293,20 +297,21 @@ export const screen = {
     const { lines, H } = screenGeom(p);
     const W = p.w * U, lh = p.lineH * U;
     const stand = palOf('gray', ctx.theme);
-    const { rows } = screenGeom(p);
-    const shown = screenRows(p, lines, rows);
-    const hl = new Set(asArray(p.highlight));
+    const { rows, fs } = screenGeom(p);
+    const shown = screenRows(p, lines, rows, fs);
+    const hl = highlightSet(p.highlight);
+    const tl = titleLook(p.title, p.titleCase);
     const top0 = 0.5 * U + 12;
     const lastY = top0 + (shown.length - 1) * lh;
     const last = shown.length ? shown[shown.length - 1].s : '';
-    const caretX = 14 + last.length * p.fontSize * 0.6 + 2;
+    const caretX = 14 + last.length * fs * 0.6 + 2;
     return (
       <g>
         <Block cx={cx} cy={cy + 0.1} z={z} w={1.5} d={1} h={0.1} r={0.14} pal={stand} ctx={ctx} />
         <Block cx={cx} cy={cy} z={z + 0.1} w={0.32} d={0.22} h={0.5} r={0.04} pal={stand} ctx={ctx} shadow={false} />
         <Panel cx={cx} cy={cy - 0.06} z={z + 0.55} w={p.w} H={H} depth={p.depth} pal={p.color} ctx={ctx} foot={false}>
           <rect x={6} y={6} width={W - 12} height={H * U - 12} rx={5} fill={ctx.stage.screenBg} />
-          <text x={W - 14} y={17} fontSize={9} fontWeight={700} letterSpacing="0.12em" fill="#8f8680" textAnchor="end" dominantBaseline="central" style={{ textTransform: 'uppercase' }}>
+          <text x={W - 14} y={17} fontSize={tl.mono ? 10 : 9} fontWeight={700} letterSpacing={tl.mono ? '0.02em' : '0.12em'} fontFamily={tl.fontFamily} fill="#8f8680" textAnchor="end" dominantBaseline="central" style={tl.style}>
             {p.title}
           </text>
           {shown.map(({ s, i, typing, first }, r) => {
@@ -319,7 +324,7 @@ export const screen = {
             return (
               <g key={r}>
               {on && <rect x={9} y={top0 + r * lh - lh / 2 + 1} width={W - 18} height={lh - 2} rx={3} fill="#f3a478" opacity={0.22 * g} />}
-              <text x={14} y={top0 + r * lh} fontFamily={MONO} fontSize={p.fontSize} fontWeight={600} fill={isErr ? '#ffb3a7' : ctx.stage.screenInk} dominantBaseline="central" xmlSpace="preserve" opacity={g}>
+              <text x={14} y={top0 + r * lh} fontFamily={MONO} fontSize={fs} fontWeight={600} fill={isErr ? '#ffb3a7' : ctx.stage.screenInk} dominantBaseline="central" xmlSpace="preserve" opacity={g}>
                 {m ? (
                   <>
                     <tspan fill="#f3a478">{m[1]}</tspan>
@@ -459,6 +464,22 @@ export const tree = {
     const g = treeGeom(p);
     return [cx - 0.3, cy - 0.3, z, cx + 0.3, cy + 0.3, g.top + 0.4];
   },
+  /** A link to the tree as a whole ends at the edge of its node nearest the other end, not on the floor. */
+  linkTarget(p, toward) {
+    const g = treeGeom(p);
+    if (!g.nodes.length) return xyz(p.at);
+    const [tx, ty] = P(...toward);
+    const vis = g.nodes.filter((n) => revealOf(p.reveal, n.order) > 0.5);
+    const pool = vis.length ? vis : g.nodes;
+    const n = pool.reduce((m, q) => (Math.hypot(q.sx - tx, q.sy - ty) < Math.hypot(m.sx - tx, m.sy - ty) ? q : m), pool[0]);
+    const dx = tx - n.sx, dy = ty - (n.sy + KEY_T / 2);
+    const [x, y, zz] = n.world;
+    if (Math.abs(dy) / (KEY_H / 2 + KEY_T + 6) >= Math.abs(dx) / (n.w / 2 + 6)) {
+      return dy < 0 ? [x, y, zz + (KEY_H / 2 + 3) / U] : [x, y, zz - (KEY_H / 2 + KEY_T + 3) / U];
+    }
+    const u = ((n.w / 2 + 4) / (2 * C * U)) * Math.sign(dx);
+    return [x + u, y - u, zz - KEY_T / 2 / U];
+  },
   screenBox(p) {
     const g = treeGeom(p);
     let x0 = Infinity, y0 = Infinity, x1 = -Infinity, y1 = -Infinity;
@@ -472,7 +493,7 @@ export const tree = {
   render(p, ctx) {
     const [cx, cy, z] = xyz(p.at);
     const g = treeGeom(p);
-    const hl = new Set(asArray(p.highlight));
+    const hl = highlightSet(p.highlight);
     const vis = (n) => revealOf(p.reveal, n.order);
     const [fx, fy] = P(cx, cy, z);
     const xs = g.nodes.map((n) => n.sx);
@@ -516,8 +537,10 @@ export const tree = {
     const g = treeGeom(p);
     const root = g.nodes[0];
     if (!root) return null;
+    const tl = titleLook(p.title, p.titleCase);
     return (
-      <text x={root.sx} y={root.sy - KEY_H / 2 - 14} fontSize={12} fontWeight={750} fill={ctx.stage.muted} textAnchor="middle" letterSpacing="0.08em" style={{ textTransform: 'uppercase' }}>
+      <text x={root.sx} y={root.sy - KEY_H / 2 - 14} fontSize={tl.mono ? 12.5 : 12} fontWeight={750} fill={ctx.stage.muted} textAnchor="middle" letterSpacing={tl.mono ? '0.02em' : '0.08em'} fontFamily={tl.fontFamily} style={tl.style}
+        paintOrder="stroke" stroke={ctx.stage.halo} strokeWidth={4} strokeLinejoin="round">
         {p.title}
       </text>
     );
@@ -582,7 +605,8 @@ export const grid = {
     const body = palOf(p.body, ctx.theme);
     const accent = palOf('accent', ctx.theme);
     const W = g.w * U, th = g.titleH * U, hh = g.head.length ? p.headH * U : 0, rh = p.rowH * U;
-    const hl = new Set(asArray(p.highlight).map((i) => (i < 0 ? g.rows.length + i : i)));
+    const tl = titleLook(p.title, p.titleCase);
+    const hl = highlightSet(p.highlight);
     const marks = asArray(p.mark).filter(Array.isArray);
     const hlCols = new Set(asArray(p.highlightCol));
     const xs = [];
@@ -594,7 +618,7 @@ export const grid = {
         {p.title && (
           <g>
             <rect x={0} y={0} width={W} height={th} fill={headPal.left} />
-            <text x={W / 2} y={th / 2} fill={headPal.ink === '#ffffff' ? '#fff7f0' : headPal.ink} fontSize={11} fontWeight={750} letterSpacing="0.14em" textAnchor="middle" dominantBaseline="central" style={{ textTransform: 'uppercase' }}>
+            <text x={W / 2} y={th / 2} fill={headPal.ink === '#ffffff' ? '#fff7f0' : headPal.ink} fontSize={tl.mono ? 12 : 11} fontWeight={750} letterSpacing={tl.letterSpacing} fontFamily={tl.fontFamily} textAnchor="middle" dominantBaseline="central" style={tl.style}>
               {p.title}
             </text>
           </g>
@@ -643,6 +667,7 @@ export const grid = {
 /* ───────────────────────── diamond ─────────────────────────
    A decision gate (if / while): a flowchart diamond floating above its floor shadow,
    facing the viewer. `yes` / `no` labels sit at its right / left corners. */
+const pillW = (text) => textWidth(text, 11.5, true) + 16;
 const diamondGeom = (p) => {
   const [cx, cy, z] = xyz(p.at);
   const zc = z + p.h;
@@ -660,15 +685,17 @@ export const diamond = {
   },
   screenBox(p) {
     const g = diamondGeom(p);
-    const lab = (s) => (s ? textWidth(s, 11.5) + 22 : 0);
-    return [g.sx - g.A - lab(p.no), g.sy - g.B - 4, g.sx + g.A + lab(p.yes), Math.max(g.sy + g.B + 8, P(g.cx, g.cy, g.z)[1] + 8)];
+    const lab = (s) => (s ? pillW(s) + 6 : 0);
+    const tw = p.title ? textWidth(p.title, 13) / 2 + 4 : 0;
+    return [Math.min(g.sx - g.A - lab(p.no), g.sx - tw), g.sy - g.B - 4 - (p.title ? 26 : 0), Math.max(g.sx + g.A + lab(p.yes), g.sx + tw), Math.max(g.sy + g.B + 8, P(g.cx, g.cy, g.z)[1] + 8)];
   },
   anchor(p, ref) {
     const g = diamondGeom(p);
-    const k = g.A / (2 * 0.8660254 * U);
+    // left / right attach outside the yes / no pills, so links don't run underneath them
+    const side = (text) => (g.A + (text ? 6 + pillW(text) + 3 : 0)) / (2 * C * U);
     switch (ref.side) {
-      case 'left': return [g.cx - k, g.cy + k, g.zc];
-      case 'right': return [g.cx + k, g.cy - k, g.zc];
+      case 'left': { const k = side(p.no); return [g.cx - k, g.cy + k, g.zc]; }
+      case 'right': { const k = side(p.yes); return [g.cx + k, g.cy - k, g.zc]; }
       case 'top': return [g.cx, g.cy, g.zc + g.B / U];
       case 'bottom': return [g.cx, g.cy, g.zc - g.B / U];
       default: return null;
@@ -683,7 +710,7 @@ export const diamond = {
     const [fx, fy] = P(g.cx, g.cy, g.z);
     const pill = (text, side, lit) => {
       if (!text) return null;
-      const w = textWidth(text, 11.5) + 16;
+      const w = pillW(text);
       const x = side > 0 ? g.sx + g.A + 6 : g.sx - g.A - 6 - w;
       const lp = lit ? accent : palOf('paper', ctx.theme);
       return (
@@ -706,6 +733,16 @@ export const diamond = {
         {pill(p.yes, 1, p.state === true)}
         {pill(p.no, -1, p.state === false)}
       </g>
+    );
+  },
+  overlay(p, ctx) {
+    if (!p.title) return null;
+    const g = diamondGeom(p);
+    return (
+      <text x={g.sx} y={g.sy - g.B - 12} fontSize={13} fontWeight={750} fill={ctx.stage.ink} textAnchor="middle"
+        paintOrder="stroke" stroke={ctx.stage.halo} strokeWidth={4} strokeLinejoin="round">
+        {p.title}
+      </text>
     );
   },
 };
