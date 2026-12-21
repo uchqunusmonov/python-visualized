@@ -67,30 +67,45 @@ export const box = {
 };
 
 /* ───────────────────────── stack ───────────────────────── */
+const layerOf = (L) => (typeof L === 'object' && L ? L : { label: L });
 export const stack = {
-  defaults: { w: 2.6, d: 1.6, layerH: 0.5, gap: 0.08, color: 'peach', layers: [], labelSize: 14 },
+  defaults: { w: 2.6, d: 1.6, layerH: 0.5, gap: 0.08, color: 'peach', layers: [], labelSize: 15, highlightColor: 'accent' },
   bounds(p) {
     const [cx, cy, z] = xyz(p.at);
     const n = Math.max(1, asArray(p.layers).length, p.minLayers || 0);
     return boxBounds(cx, cy, z, p.w, p.d, n * (p.layerH + p.gap));
   },
+  anchor(p, ref) {
+    if (ref.layer === undefined) return null;
+    const [cx, cy, z] = xyz(p.at);
+    const n = asArray(p.layers).length;
+    if (!n) return null;
+    const i = Math.max(0, Math.min(n - 1, ref.layer < 0 ? n + ref.layer : ref.layer));
+    const step = p.layerH + p.gap;
+    // right-hand edge of the layer's front face (tags and links read well from there)
+    return [cx + p.w / 2, cy + p.d / 2, z + i * step + p.layerH / 2];
+  },
   render(p, ctx) {
     const [cx, cy, z] = xyz(p.at);
     const layers = asArray(p.layers);
+    const n = layers.length;
+    const hl = new Set(asArray(p.highlight).map((i) => (i < 0 ? n + i : i)));
     const step = p.layerH + p.gap;
-    const fs = Math.min(p.labelSize, p.layerH * U * 0.6);
+    const fs = Math.min(p.labelSize, p.layerH * U * 0.72);
     const drawLayer = (L, i, k, gone) => {
-      const lay = typeof L === 'object' && L ? L : { label: L };
-      const pal = palOf(lay.color || p.color, ctx.theme);
+      const lay = layerOf(L);
+      const on = !gone && (lay.highlight || hl.has(i));
+      const pal = palOf(on && !lay.color ? p.highlightColor : lay.color || p.color, ctx.theme);
       const g = gone ? 1 - (layers._e ?? 1) : growOf(layers, i) * revealOf(p.reveal, i);
       if (g <= 0.001) return null;
       const lift = (1 - g) * 1.4;
       const zz = z + i * step + lift;
+      const lfs = Math.max(9.5, Math.min(fs, ((p.w - 0.4) * U) / Math.max(1, textWidth(lay.label ?? '', 1, !!p.mono) * 1.12)));
       return (
         <g key={k} opacity={g}>
-          <Block cx={cx} cy={cy} z={zz} w={p.w} d={p.d} h={p.layerH} r={0.1} pal={pal} ctx={ctx} shadow={i === 0} />
-          <FaceText face="front" x={cx - p.w / 2 + 0.22} y={cy + p.d / 2} z={zz + p.layerH / 2} size={fs} fill={pal.ink} mono={p.mono}>{lay.label}</FaceText>
-          <FaceText face="side" x={cx + p.w / 2} y={cy} z={zz + p.layerH / 2} size={Math.min(12, fs)} weight={650} fill={pal.ink} anchor="middle" mono opacity={0.85}>{lay.sub}</FaceText>
+          <Block cx={cx} cy={cy} z={zz} w={p.w} d={p.d} h={p.layerH} r={0.1} pal={on ? { ...pal, line: ctx.stage.glow } : pal} ctx={ctx} shadow={i === 0} sw={on ? 2.4 : 1.4} />
+          <FaceText face="front" x={cx - p.w / 2 + 0.2} y={cy + p.d / 2} z={zz + p.layerH / 2} size={lfs} weight={on ? 800 : 720} fill={pal.ink} mono={p.mono}>{lay.label}</FaceText>
+          <FaceText face="side" x={cx + p.w / 2} y={cy} z={zz + p.layerH / 2} size={Math.min(12.5, fs)} weight={700} fill={pal.ink} anchor="middle" mono opacity={0.85}>{lay.sub}</FaceText>
         </g>
       );
     };
@@ -150,57 +165,184 @@ export const chip = {
   },
 };
 
-/* ───────────────────────── cells ───────────────────────── */
+/* ───────────────────────── cells ─────────────────────────
+   A row of cells along x. Floor text in front of the row (toward +y), top to bottom:
+   indices (or boundary indices), negative indices, span labels, the label. */
+const cellText = (v) => (typeof v === 'object' && v ? v.v ?? v.text ?? '' : v);
 const cellLayout = (p) => {
   const vals = asArray(p.values);
   const fs = p.fontSize || 13;
-  const widths = vals.map((v) => {
-    const s = typeof v === 'object' && v ? v.v ?? v.text ?? '' : v;
-    return p.cellW ?? Math.max(p.size, textWidth(s, fs, p.mono !== false) / U + 0.36);
-  });
+  const widths = vals.map((v) => p.cellW ?? Math.max(p.size, textWidth(cellText(v), fs, p.mono !== false) / U + 0.36));
   const total = widths.reduce((a, b) => a + b, 0) + Math.max(0, vals.length - 1) * p.gap;
-  return { vals, widths, total, fs };
+  const [cx, cy] = xyz(p.at);
+  const mids = [];
+  let x = cx - total / 2;
+  for (const w of widths) {
+    mids.push(x + w / 2);
+    x += w + p.gap;
+  }
+  // floor rows in front of the cells
+  const y0 = cy + p.size / 2;
+  let y = y0 + 0.32;
+  const rows = {};
+  if (p.indices) { rows.idx = y; y += 0.3; }
+  if (p.negIndices) { rows.neg = y; y += 0.3; }
+  const label = p.label && (p.labelSide ?? 'front') === 'front';
+  if (label) { rows.label = y + 0.04; y += 0.34; }
+  return { vals, widths, mids, total, fs, rows, front: Object.keys(rows).length ? y - 0.02 : y0 };
+};
+const spansOf = (p) => asArray(p.span).filter((s) => s && typeof s === 'object');
+/** Edges [x0, x1] covered by cells from..to-1 (Python slice style). */
+const spanEdges = (L, sp) => {
+  const n = L.vals.length;
+  const norm = (i, d) => (i === undefined || i === null ? d : i < 0 ? n + i : i);
+  const a = Math.max(0, Math.min(n - 1, norm(sp.from, 0)));
+  const b = Math.max(a, Math.min(n - 1, norm(sp.to, n) - 1));
+  if (!n) return null;
+  return [L.mids[a] - L.widths[a] / 2, L.mids[b] + L.widths[b] / 2];
 };
 export const cells = {
   defaults: { size: 0.9, gap: 0.1, h: 0.32, color: 'paper', highlightColor: 'accent', indices: true, values: [] },
   bounds(p) {
     const [cx, cy, z] = xyz(p.at);
-    const { total } = cellLayout(p);
-    return [cx - total / 2, cy - p.size / 2 - (p.label ? 0.6 : 0), z, cx + total / 2, cy + p.size / 2 + (p.indices ? 0.6 : 0), z + p.h];
+    const L = cellLayout(p);
+    const left = p.label && p.labelSide === 'left' ? (textWidth(String(p.label).toUpperCase(), 12) * 1.1) / U + 0.4 : 0;
+    const back = p.label && p.labelSide === 'back' ? 0.6 : 0;
+    const top = spansOf(p).length ? 0.75 : 0;
+    return [cx - L.total / 2 - left, cy - p.size / 2 - back, z, cx + L.total / 2, Math.max(cy + p.size / 2, L.front), z + p.h + top];
+  },
+  anchor(p, ref) {
+    if (ref.cell === undefined) return null;
+    const [, cy, z] = xyz(p.at);
+    const L = cellLayout(p);
+    const n = L.vals.length;
+    if (!n) return null;
+    const i = Math.max(0, Math.min(n - 1, ref.cell < 0 ? n + ref.cell : ref.cell));
+    return [L.mids[i], cy, z + p.h];
   },
   render(p, ctx) {
     const [cx, cy, z] = xyz(p.at);
-    const { vals, widths, total, fs } = cellLayout(p);
-    const hl = new Set(asArray(p.highlight));
-    let x = cx - total / 2;
+    const L = cellLayout(p);
+    const { vals, widths, mids, total, fs, rows } = L;
+    const n = vals.length;
+    const hl = new Set(asArray(p.highlight).map((i) => (i < 0 ? n + i : i)));
+    const ink = ctx.stage.floorInk;
     const out = [];
     vals.forEach((v, i) => {
       const cell = typeof v === 'object' && v ? v : { v };
       const w = widths[i];
-      const mx = x + w / 2;
-      x += w + p.gap;
+      const mx = mids[i];
       const g = growOf(vals, i) * revealOf(p.reveal, i);
       if (g <= 0.001) return;
-      const pal = palOf(hl.has(i) ? p.highlightColor : cell.color || p.color, ctx.theme);
+      const on = hl.has(i);
+      const faint = (cell.dim || cell.empty) && !on;
+      const idxLabel = cell.index ?? (Array.isArray(p.indices) ? p.indices[i] : i);
+      const index = p.indices && !p.boundaries && (
+        <FaceText face="top" x={mx} y={rows.idx} z={z} size={11} weight={700} fill={ink} anchor="middle" mono opacity={faint ? 0.5 : 1}>
+          {idxLabel}
+        </FaceText>
+      );
+      const neg = p.negIndices && !p.boundaries && (
+        <FaceText face="top" x={mx} y={rows.neg} z={z} size={10.5} weight={650} fill={ink} anchor="middle" mono opacity={faint ? 0.4 : 0.72}>
+          {i - n}
+        </FaceText>
+      );
+      if (cell.empty && !on) {
+        // spare capacity: a dashed outline on the floor, no block
+        const d = pathOf(rrect(mx, cy, w, p.size, 0.1, 3).map((q) => P(q[0], q[1], z)));
+        out.push(
+          <g key={i} opacity={g}>
+            <path d={d} fill={ctx.stage.halo} fillOpacity={0.5} stroke={ink} strokeOpacity={0.55} strokeWidth={1.2} strokeDasharray="4 4" />
+            {cellText(cell) !== '' && (
+              <FaceText face="top" x={mx} y={cy} z={z} size={fs} fill={ink} anchor="middle" mono={p.mono !== false} opacity={0.55}>{cellText(cell)}</FaceText>
+            )}
+            {index}
+            {neg}
+          </g>,
+        );
+        return;
+      }
+      const pal = palOf(on ? p.highlightColor : cell.color || (cell.dim ? 'gray' : p.color), ctx.theme);
       const lift = (1 - g) * 0.9;
       out.push(
         <g key={i} opacity={g}>
-          <Block cx={mx} cy={cy} z={z + lift} w={w} d={p.size} h={p.h} r={0.1} pal={pal} ctx={ctx} sw={1.2} />
-          <FaceText face="top" x={mx} y={cy} z={z + lift + p.h} size={fs} fill={pal.ink} anchor="middle" mono={p.mono !== false}>{cell.v ?? cell.text}</FaceText>
-          {p.indices && (
-            <FaceText face="top" x={mx} y={cy + p.size / 2 + 0.32} z={z} size={11} weight={700} fill={ctx.stage.floorInk} anchor="middle" mono>
-              {cell.index ?? (Array.isArray(p.indices) ? p.indices[i] : i)}
-            </FaceText>
-          )}
+          <g opacity={faint ? 0.45 : 1}>
+            <Block cx={mx} cy={cy} z={z + lift} w={w} d={p.size} h={p.h} r={0.1} pal={pal} ctx={ctx} sw={1.2} />
+            <FaceText face="top" x={mx} y={cy} z={z + lift + p.h} size={fs} fill={pal.ink} anchor="middle" mono={p.mono !== false}>{cellText(cell)}</FaceText>
+          </g>
+          {index}
+          {neg}
         </g>,
       );
     });
+    // boundary indices: 0…n at the edges between cells (handy for slices)
+    const bounds = [];
+    if (p.boundaries && n) {
+      for (let k = 0; k <= n; k++) {
+        const bx = k === 0 ? mids[0] - widths[0] / 2 : k === n ? mids[n - 1] + widths[n - 1] / 2 : (mids[k - 1] + widths[k - 1] / 2 + mids[k] - widths[k] / 2) / 2;
+        const t0 = P(bx, cy + p.size / 2 + 0.04, z), t1 = P(bx, cy + p.size / 2 + 0.2, z);
+        bounds.push(
+          <g key={'b' + k}>
+            <path d={`M${fmt(t0[0])} ${fmt(t0[1])}L${fmt(t1[0])} ${fmt(t1[1])}`} stroke={ink} strokeWidth={1.4} strokeLinecap="round" />
+            {p.indices && (
+              <FaceText face="top" x={bx} y={rows.idx} z={z} size={11} weight={750} fill={ink} anchor="middle" mono>{k}</FaceText>
+            )}
+            {p.negIndices && k < n && (
+              <FaceText face="top" x={bx} y={rows.neg} z={z} size={10.5} weight={650} fill={ink} anchor="middle" mono opacity={0.72}>{k - n}</FaceText>
+            )}
+          </g>,
+        );
+      }
+    }
+    const side = p.labelSide ?? 'front';
+    let label = null;
+    if (p.label) {
+      if (side === 'left')
+        label = <FaceText face="top" x={cx - total / 2 - 0.5} y={cy} z={z} size={12} weight={750} fill={ink} anchor="end" upper>{p.label}</FaceText>;
+      else if (side === 'back')
+        label = <FaceText face="top" x={cx - total / 2} y={cy - p.size / 2 - 0.32} z={z} size={12} weight={700} fill={ink} upper>{p.label}</FaceText>;
+      else
+        label = <FaceText face="top" x={cx - total / 2} y={rows.label} z={z} size={12} weight={750} fill={ink} upper>{p.label}</FaceText>;
+    }
     return (
       <g>
-        {p.label && (
-          <FaceText face="top" x={cx - total / 2} y={cy - p.size / 2 - 0.32} z={z} size={12} weight={700} fill={ctx.stage.floorInk} upper>{p.label}</FaceText>
-        )}
+        {side === 'back' && label}
         {out}
+        {bounds}
+        {side !== 'back' && label}
+      </g>
+    );
+  },
+  overlay(p, ctx) {
+    const spans = spansOf(p);
+    if (!spans.length) return null;
+    const [, cy, z] = xyz(p.at);
+    const L = cellLayout(p);
+    const zt = z + p.h;
+    return (
+      <g>
+        {spans.map((sp, k) => {
+          const e = spanEdges(L, sp);
+          if (!e) return null;
+          const pal = palOf(sp.color || 'accent', ctx.theme);
+          const zb = zt + 0.42 + (sp.level ?? 0) * 0.45;
+          const yb = cy - p.size / 2 + 0.08;
+          const x0 = e[0] + 0.06, x1 = e[1] - 0.06;
+          const pts = [P(x0, yb, zt + 0.14), P(x0, yb, zb), P(x1, yb, zb), P(x1, yb, zt + 0.14)];
+          const [mx, my] = P((x0 + x1) / 2, yb, zb);
+          return (
+            <g key={k}>
+              <path d={pathOf(pts, false)} fill="none" stroke={ctx.stage.halo} strokeWidth={5} strokeLinejoin="round" strokeLinecap="round" />
+              <path d={pathOf(pts, false)} fill="none" stroke={pal.deep} strokeWidth={2.2} strokeLinejoin="round" strokeLinecap="round" />
+              {sp.label && (
+                <text x={mx} y={my - 10} fontSize={12.5} fontWeight={750} fill={pal.deep} textAnchor="middle" fontFamily={MONO}
+                  paintOrder="stroke" stroke={ctx.stage.halo} strokeWidth={4} strokeLinejoin="round">
+                  {sp.label}
+                </text>
+              )}
+            </g>
+          );
+        })}
       </g>
     );
   },

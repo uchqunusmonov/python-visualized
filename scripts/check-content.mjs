@@ -7,7 +7,7 @@ import { fileURLToPath } from 'node:url';
 import { dirname, join } from 'node:path';
 import { CHAPTERS } from '../src/content/index.js';
 import { KINDS, BLOCKS, CALLOUT_TONES } from '../src/content/schema.js';
-import { PRIMITIVES, ALIASES, COMMON_PROPS, LINK_KINDS, LINK_PROPS, TRACK_OPS, PALETTE } from '../src/scene/schema.js';
+import { PRIMITIVES, ALIASES, COMMON_PROPS, LINK_KINDS, LINK_PROPS, TRACK_OPS, PALETTE, ANCHOR_KEYS } from '../src/scene/schema.js';
 
 const root = join(dirname(fileURLToPath(import.meta.url)), '..');
 const iconSrc = readFileSync(join(root, 'src/components/Icon.jsx'), 'utf8');
@@ -95,6 +95,18 @@ function checkBlocks(sw, blocks) {
 
 function checkScene(sw, scene) {
   const ids = new Set();
+  const isAnchor = (v) => v && typeof v === 'object' && !Array.isArray(v);
+  /** 'id' | [x,y,z] | { id, cell|line|layer|node|row|col|side } → error text or null */
+  const badRef = (v, points = true) => {
+    if (typeof v === 'string') return ids.has(v) ? null : `"${v}" is not an item id`;
+    if (Array.isArray(v)) return points && isPoint(v) ? null : `${JSON.stringify(v)} is not a point`;
+    if (isAnchor(v)) {
+      if (!ids.has(v.id)) return `anchor id "${v.id}" is not an item id`;
+      const extra = Object.keys(v).filter((k) => !ANCHOR_KEYS.includes(k));
+      return extra.length ? `anchor has unknown key(s) ${extra.join(', ')} (use ${ANCHOR_KEYS.join(', ')})` : null;
+    }
+    return `${JSON.stringify(v)} is not an item id, point or anchor`;
+  };
   const items = scene.items || [];
   if (!Array.isArray(items) || !items.length) err(sw, 'scene.items must be a non-empty array');
   for (const k of Object.keys(scene)) if (!['items', 'links', 'focus', 'timeline', 'camera', 'alt'].includes(k)) warn(sw, `unknown scene field "${k}"`);
@@ -109,23 +121,32 @@ function checkScene(sw, scene) {
     for (const r of spec.required) if (it[r] === undefined) err(iw, `missing "${r}"`);
     for (const k of Object.keys(it)) if (!COMMON_PROPS.includes(k) && !spec.props.includes(k) && !spec.required.includes(k)) warn(iw, `unknown prop "${k}"`);
     if (it.at !== undefined && !isPoint(it.at)) err(iw, 'at must be [x, y] or [x, y, z]');
-    if (type !== 'arrow' && it.at === undefined) warn(iw, 'no "at" — it will sit at the origin');
-    if (type === 'arrow') for (const k of ['from', 'to']) if (!isPoint(it[k])) err(iw, `${k} must be a point [x, y, z?]`);
+    if (type !== 'arrow' && it.at === undefined && !(type === 'bubble' && it.to !== undefined)) warn(iw, 'no "at" — it will sit at the origin');
+    if (type === 'arrow') for (const k of ['from', 'to']) if (!isPoint(it[k]) && !isAnchor(it[k])) err(iw, `${k} must be a point [x, y, z?] or an anchor { id, … }`);
     if (typeof it.color === 'string' && it.color[0] !== '#' && !PALETTE.includes(it.color)) err(iw, `color "${it.color}" is not in the palette (${PALETTE.join(', ')})`);
   });
   (scene.links || []).forEach((l, i) => {
     const lw = `${sw} › link ${l.id ?? i}`;
     for (const end of ['from', 'to']) {
-      const v = l[end];
-      if (typeof v === 'string' ? !ids.has(v) : !isPoint(v)) err(lw, `${end} "${v}" is not an item id or a point`);
+      const bad = badRef(l[end]);
+      if (bad) err(lw, `${end}: ${bad}`);
     }
+    if (l.via !== undefined && !(Array.isArray(l.via) && l.via.every(isPoint))) err(lw, 'via must be a list of points [[x, y, z?], …]');
     if (l.kind && !LINK_KINDS.includes(l.kind)) err(lw, `kind must be one of ${LINK_KINDS.join(', ')}`);
     if (l.route && !['direct', 'xy', 'yx'].includes(l.route)) err(lw, 'route must be direct | xy | yx');
     for (const k of Object.keys(l)) if (!LINK_PROPS.includes(k)) warn(lw, `unknown prop "${k}"`);
     if (l.id) ids.add(l.id);
   });
   for (const f of scene.focus || []) if (!ids.has(f)) err(sw, `focus id "${f}" is not in the scene`);
-  for (const it of items) if ((ALIASES[it.type] || it.type) === 'tag' && it.to && !ids.has(it.to)) err(sw, `tag ${it.id} points to unknown id "${it.to}"`);
+  for (const it of items) {
+    const type = ALIASES[it.type] || it.type;
+    if ((type === 'tag' || type === 'bubble') && it.to !== undefined) {
+      const bad = badRef(it.to, false);
+      if (bad) err(sw, `${type} ${it.id} → to: ${bad}`);
+    }
+    if (type === 'arrow') for (const k of ['from', 'to']) if (isAnchor(it[k])) { const bad = badRef(it[k]); if (bad) err(sw, `arrow ${it.id} → ${k}: ${bad}`); }
+    if (type === 'bubble' && it.at === undefined && it.to === undefined) err(sw, `bubble ${it.id} needs at or to`);
+  }
 
   let tl = scene.timeline;
   if (tl === undefined) return warn(sw, 'no timeline — add a small looping animation');

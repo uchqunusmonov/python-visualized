@@ -9,20 +9,22 @@ export const COMMON_PROPS = ['id', 'type', 'at', 'color', 'opacity', 'layer', 'd
 export const PRIMITIVES = {
   slab: { required: [], props: ['w', 'd', 'h', 'r', 'label', 'labelFace', 'labelSize', 'labelAlign', 'caption'] },
   box: { required: [], props: ['w', 'd', 'h', 'r', 'label', 'sub', 'title', 'topText', 'labelSize', 'mono'] },
-  stack: { required: ['layers'], props: ['w', 'd', 'layerH', 'gap', 'title', 'base', 'reveal', 'labelSize', 'mono', 'minLayers'] },
+  stack: { required: ['layers'], props: ['w', 'd', 'layerH', 'gap', 'title', 'base', 'reveal', 'labelSize', 'mono', 'minLayers', 'highlight', 'highlightColor'] },
   chip: { required: ['text'], props: ['face', 'size', 'w', 'd', 'h', 'mono', 'title'] },
   tag: { required: ['name'], props: ['to', 'toPoint', 'lift', 'note', 'mono', 'stem', 'dashed', 'curve'] },
-  cells: { required: ['values'], props: ['size', 'cellW', 'gap', 'h', 'highlight', 'highlightColor', 'indices', 'label', 'reveal', 'mono', 'fontSize'] },
+  cells: { required: ['values'], props: ['size', 'cellW', 'gap', 'h', 'highlight', 'highlightColor', 'indices', 'negIndices', 'boundaries', 'span', 'label', 'labelSide', 'reveal', 'mono', 'fontSize'] },
   table: { required: ['rows'], props: ['title', 'w', 'rowH', 'titleH', 'depth', 'body', 'highlight', 'reveal', 'fontSize', 'minRows'] },
-  code: { required: [], props: ['code', 'lines', 'title', 'highlight', 'lineNumbers', 'w', 'fontSize', 'lineH', 'titleH', 'depth', 'reveal'] },
-  screen: { required: [], props: ['lines', 'typing', 'title', 'w', 'rows', 'lineH', 'fontSize', 'depth', 'caret', 'reveal'] },
+  grid: { required: ['rows'], props: ['head', 'title', 'w', 'colW', 'rowH', 'headH', 'titleH', 'depth', 'body', 'highlight', 'highlightCol', 'mark', 'reveal', 'fontSize', 'minRows'] },
+  diamond: { required: ['text'], props: ['w', 'h', 'yes', 'no', 'state', 'fontSize'] },
+  code: { required: [], props: ['code', 'lines', 'title', 'highlight', 'breakpoints', 'marks', 'lineNumbers', 'w', 'fontSize', 'lineH', 'titleH', 'depth', 'reveal'] },
+  screen: { required: [], props: ['lines', 'typing', 'title', 'w', 'rows', 'lineH', 'fontSize', 'depth', 'caret', 'reveal', 'highlight', 'wrap'] },
   tree: { required: ['root'], props: ['gapX', 'gapZ', 'highlight', 'highlightColor', 'reveal', 'title', 'fontSize'] },
   machine: { required: [], props: ['w', 'd', 'h', 'label', 'sub', 'chipLabel', 'chipColor', 'busy', 'labelSize'] },
   disk: { required: [], props: ['r', 'h', 'platters', 'label', 'busy'] },
   file: { required: [], props: ['name', 'kind', 'label', 'text', 'w', 'h', 'depth'] },
   arrow: { required: ['from', 'to'], props: ['width', 'head', 'dashed', 'label'] },
   label: { required: ['text'], props: ['face', 'size', 'weight', 'anchor', 'upper', 'mono'] },
-  bubble: { required: ['text'], props: ['offset', 'tone', 'size'] },
+  bubble: { required: ['text'], props: ['to', 'offset', 'tone', 'size'] },
   zone: { required: [], props: ['w', 'd', 'r', 'label', 'dashed', 'fill'] },
 };
 
@@ -30,13 +32,17 @@ export const PRIMITIVES = {
 export const ALIASES = { cpu: 'machine', pvm: 'machine', document: 'file', name: 'tag', callout: 'bubble', db: 'disk' };
 
 export const LINK_KINDS = ['line', 'dashed', 'flow', 'pipe'];
-export const LINK_PROPS = ['id', 'from', 'to', 'kind', 'route', 'label', 'z', 'arrow', 'color', 'opacity'];
+export const LINK_PROPS = ['id', 'from', 'to', 'kind', 'route', 'via', 'label', 'z', 'arrow', 'color', 'opacity'];
+
+/** Sub-part keys an anchor reference may use: { id, cell | line | layer | node | row | col | side }. */
+export const ANCHOR_KEYS = ['id', 'cell', 'line', 'layer', 'node', 'row', 'col', 'side'];
 
 /** Timeline track operations. */
 export const TRACK_OPS = {
   move: { required: ['path'], note: 'move the item through world points; sets `at`' },
   tween: { required: ['prop', 'to'], note: 'animate a numeric / color / [x,y,z] prop from `from` (default: its value) to `to`' },
   steps: { required: ['prop', 'values'], note: 'set a prop to each value in turn, evenly over dur' },
+  set: { required: ['prop', 'value'], note: 'set a prop to one value at `at`; before that the item keeps its own value' },
   count: { required: ['to'], note: 'count a number up/down into a text prop (default prop: text)' },
   type: { required: ['text'], note: 'typewriter: reveal `text` one character at a time (default prop: typing)' },
   show: { required: [], note: 'fade in (opacity 0 → 1); the item is hidden before `at`' },

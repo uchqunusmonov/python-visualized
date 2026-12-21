@@ -27,7 +27,9 @@ export const tag = {
     const b = tagBox(p);
     const pal = p.color;
     let string = null;
-    const target = p.to ? ctx.topOf(p.to) : p.toPoint ? xyz(p.toPoint) : null;
+    // `to` may be an id or a sub-part ({ id, cell | line | layer | node | row }); when it
+    // changes (between steps or on the timeline) the string glides to the new target.
+    const target = p.to ? ctx.glide('tag:' + p.id, JSON.stringify(p.to), ctx.anchor(p.to)) : p.toPoint ? xyz(p.toPoint) : null;
     if (target) {
       const [tx, ty] = P(...target);
       const fromRight = tx >= b.sx;
@@ -82,12 +84,16 @@ export const arrow = {
   noRing: true,
   defaults: { color: 'accent', width: 0.24, head: 0.5, dashed: false },
   bounds(p) {
+    if (!Array.isArray(p.from) || !Array.isArray(p.to)) return null; // anchored ends: resolved at render
     const a = xyz(p.from), b = xyz(p.to);
     return [Math.min(a[0], b[0]), Math.min(a[1], b[1]), Math.min(a[2], b[2]), Math.max(a[0], b[0]), Math.max(a[1], b[1]), Math.max(a[2], b[2])];
   },
   render(p, ctx) {
-    const [ax, ay, az] = xyz(p.from);
-    const [bx, by] = xyz(p.to);
+    const end = (r) => (Array.isArray(r) ? xyz(r) : ctx.anchor(r));
+    const A = end(p.from), B = end(p.to);
+    if (!A || !B) return null;
+    const [ax, ay, az] = A;
+    const [bx, by] = B;
     const dx = bx - ax, dy = by - ay;
     const len = Math.hypot(dx, dy) || 1;
     const ux = dx / len, uy = dy / len, nx = -uy, ny = ux;
@@ -145,8 +151,8 @@ export const label = {
 };
 
 /* ───────────────────────── bubble ───────────────────────── */
-const bubbleBox = (p) => {
-  const [x, y, z] = xyz(p.at);
+const bubbleBox = (p, pt) => {
+  const [x, y, z] = pt || xyz(p.at);
   const [ax, ay] = P(x, y, z);
   const lines = String(p.text ?? '').split('\n');
   const fs = p.size ?? 15;
@@ -160,15 +166,17 @@ export const bubble = {
   layer: 20,
   defaults: { tone: 'light' },
   bounds(p) {
+    if (!p.at) return null;
     const [x, y, z] = xyz(p.at);
     return [x, y, z, x, y, z];
   },
   screenBox(p) {
+    if (!p.at) return null; // anchored with `to` only: placed at render time
     const b = bubbleBox(p);
     return [Math.min(b.x0, b.ax), Math.min(b.y0, b.ay), Math.max(b.x1, b.ax), Math.max(b.y1, b.ay)];
   },
   render(p, ctx) {
-    const b = bubbleBox(p);
+    const b = bubbleBox(p, p.to ? ctx.glide('bubble:' + p.id, JSON.stringify(p.to), ctx.anchor(p.to)) : null);
     const accent = p.tone === 'accent';
     const dark = p.tone === 'dark';
     const fill = accent ? '#cf7b57' : dark ? '#2d2522' : ctx.stage.bubble;

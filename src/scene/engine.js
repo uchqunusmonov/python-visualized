@@ -12,6 +12,9 @@ const DIM = 0.5;
 
 const v3 = (a) => (Array.isArray(a) ? [a[0] ?? 0, a[1] ?? 0, a[2] ?? 0] : a);
 
+/** Id of an item reference: 'id', { id, cell|line|layer|node|row }, or a point (→ null). */
+export const refId = (ref) => (typeof ref === 'string' ? ref : ref && !Array.isArray(ref) && typeof ref === 'object' ? ref.id ?? null : null);
+
 export const LINK = {
   layer: -1.5,
   defaults: { kind: 'line', route: 'direct', z: 0.18, arrow: false },
@@ -37,7 +40,10 @@ export function normalize(scene, theme) {
     if (props.to && Array.isArray(props.to)) props.to = v3(props.to);
     if (props.color !== undefined || prim.defaults?.color) props.color = pal(props.color ?? prim.defaults.color, theme);
     if (props.opacity === undefined) props.opacity = 1;
-    items.set(id, { id, type, prim, layer: raw.layer ?? prim.layer ?? 0, props });
+    props._vis = 1;
+    // links whose ends attach to a sub-part (a cell, a code line…) are drawn above the items
+    const anchored = isLink && [raw.from, raw.to].some((r) => r && typeof r === 'object' && !Array.isArray(r));
+    items.set(id, { id, type, prim, layer: raw.layer ?? (anchored ? 5 : prim.layer ?? 0), props });
   };
   (scene?.items || []).forEach((r) => add(r, false));
   (scene?.links || []).forEach((r) => add(r, true));
@@ -46,8 +52,8 @@ export function normalize(scene, theme) {
   for (const it of items.values()) {
     const p = it.props;
     let lit = !focus.size || focus.has(it.id) || p.dim === false || it.layer >= 20;
-    if (it.type === '__link') lit = lit || focus.has(p.from) || focus.has(p.to);
-    if (it.type === 'tag') lit = lit || focus.has(p.to);
+    if (it.type === '__link') lit = lit || focus.has(refId(p.from)) || focus.has(refId(p.to));
+    if (it.type === 'tag' || it.type === 'bubble') lit = lit || focus.has(refId(p.to));
     p._dim = lit ? 1 : DIM;
     p._focus = focus.has(it.id) && it.type !== '__link' ? 1 : 0;
   }
@@ -63,7 +69,7 @@ export function normalize(scene, theme) {
 }
 
 function defaultDur(op) {
-  return { show: 350, hide: 350, pulse: 650, blink: 900, type: 1200, steps: 1600 }[op] ?? 700;
+  return { show: 350, hide: 350, pulse: 650, blink: 900, type: 1200, steps: 1600, set: 0 }[op] ?? 700;
 }
 
 /* ───────────── interpolation ───────────── */
@@ -94,8 +100,14 @@ export function interp(a, b, e) {
 }
 
 /* ───────────── timeline ───────────── */
+// show/hide drive a separate visibility factor (_vis), so they work whatever the item's
+// base opacity is (an item with `opacity: 0` + a `show` track appears at full opacity).
 const propOf = (tr) =>
-  tr.prop ?? { move: 'at', show: 'opacity', hide: 'opacity', count: 'text', type: 'typing', pulse: '_pulse', blink: '_blink' }[tr.do];
+  (tr.do === 'show' || tr.do === 'hide' ? '_vis' : null) ??
+  tr.prop ?? { move: 'at', count: 'text', type: 'typing', pulse: '_pulse', blink: '_blink' }[tr.do];
+
+/** Resolve palette names for color props set by `steps` / `set` tracks. */
+const colorVal = (prop, v, theme) => (prop === 'color' && v !== undefined && v !== null ? pal(v, theme) : v);
 
 function along(path, f) {
   const pts = path.map(v3);
@@ -139,15 +151,17 @@ function trackValue(tr, t, base, theme) {
     case 'steps': {
       const n = tr.values.length;
       const idx = Math.min(n - 1, Math.floor(raw * n));
-      const v = tr.values[idx];
+      const v = colorVal(tr.prop, tr.values[idx], theme);
       // arrays/objects (stack layers, table rows…) blend in briefly so additions animate
       if (idx > 0 && v && typeof v === 'object' && t >= tr.at && t <= tr.at + tr.dur) {
         const into = t - tr.at - (idx * tr.dur) / n;
         const blend = tr.blend ?? 320;
-        if (into < blend) return interp(tr.values[idx - 1], v, easeOut(Math.max(0, into) / blend));
+        if (into < blend) return interp(colorVal(tr.prop, tr.values[idx - 1], theme), v, easeOut(Math.max(0, into) / blend));
       }
       return v;
     }
+    case 'set':
+      return colorVal(tr.prop, tr.value, theme);
     case 'count': {
       const from = tr.from ?? 0;
       const n = from + (tr.to - from) * f;
@@ -199,10 +213,24 @@ export function applyTimeline(props, tracksByProp, t, theme) {
     }
     let active = null;
     for (const tr of list) if (tr.at <= t) active = tr;
-    const v = active ? trackValue(active, t, props[prop], theme) : trackValue(list[0], list[0].at, props[prop], theme);
-    out[prop] = prop === 'opacity' ? (props.opacity ?? 1) * v : v;
+    let v;
+    if (active) v = trackValue(active, t, props[prop], theme);
+    else if (holdsStatic(list[0]) && props[prop] !== undefined) v = props[prop]; // "change later" tracks
+    else v = trackValue(list[0], list[0].at, props[prop], theme);
+    if (prop === 'opacity') out.opacity = (props.opacity || 1) * v; // base 0 counts as 1
+    else out[prop] = v;
+    // visibility is independent of base opacity: `opacity: 0` + show → fully visible
+    if (prop === '_vis' && props.opacity === 0) out.opacity = 1;
   }
   return out;
+}
+
+/** `set` and single-value `steps` tracks leave the item's own prop in place until they start. */
+const holdsStatic = (tr) => tr.do === 'set' || (tr.do === 'steps' && tr.values.length === 1);
+
+/** Does this item have a timeline track that changes where it is (or whether it is visible)? */
+export function tracksMotion(tracksByProp) {
+  return !!tracksByProp && (tracksByProp.has('at') || tracksByProp.has('_vis') || tracksByProp.has('opacity'));
 }
 
 /* ───────────── geometry helpers ───────────── */
@@ -225,7 +253,7 @@ export function viewOf(items, propsOf) {
   };
   for (const it of items) {
     const p = propsOf(it);
-    const b = boundsOf(it, p);
+    const b = it.prim.fitByScreen ? null : boundsOf(it, p);
     if (b) {
       for (const x of [b[0], b[3]]) for (const y of [b[1], b[4]]) for (const z of [b[2], b[5]]) addPt(...P(x, y, z));
     }
@@ -234,6 +262,39 @@ export function viewOf(items, propsOf) {
   }
   if (!isFinite(x0)) return [-200, -150, 200, 150];
   return [x0, y0, x1, y1];
+}
+
+/**
+ * Screen bbox the camera should fit for a normalized scene: every item at its static
+ * props, except that items the timeline moves / shows / hides are measured where they
+ * are visible at the start and at the end of the loop (not along their paths).
+ * Returns { box, moving } — `moving` is true when some item travels during the loop.
+ */
+export function fitBoxOf(target, tl, theme) {
+  const states = [];
+  let moving = false;
+  const dur = target.timeline?.duration ?? 0;
+  const visible = (p) => (p.opacity ?? 1) * (p._vis ?? 1) > 0.02;
+  for (const it of target.items.values()) {
+    const tracks = tl?.get(it.id);
+    if (!tracksMotion(tracks)) {
+      if (it.props.opacity !== 0) states.push([it, it.props]);
+      continue;
+    }
+    if (tracks.has('at')) moving = true;
+    for (const t of [0, Math.max(0, dur - 1)]) {
+      const p = applyTimeline(it.props, tracks, t, theme);
+      if (visible(p)) states.push([it, p]);
+    }
+  }
+  if (!states.length) return { box: viewOf([...target.items.values()], (it) => it.props), moving };
+  const props = new Map();
+  const list = states.map(([it, p], i) => {
+    const key = { ...it, id: `${it.id}#${i}` };
+    props.set(key, p);
+    return key;
+  });
+  return { box: viewOf(list, (k) => props.get(k)), moving };
 }
 
 /** Fit a screen bbox into a container: returns a viewBox [x, y, w, h]. */
