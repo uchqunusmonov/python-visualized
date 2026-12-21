@@ -48,6 +48,11 @@ export function normalize(scene, theme) {
   };
   (scene?.items || []).forEach((r) => add(r, false));
   (scene?.links || []).forEach((r) => add(r, true));
+  // `visible: [[t0, t1], …]` on an item or link → a `visible` track
+  const extra = [];
+  for (const it of items.values()) {
+    if (Array.isArray(it.props.visible) && it.props.visible.length) extra.push({ target: it.id, do: 'visible', ranges: it.props.visible });
+  }
 
   // focus → dim / glow factors (tweenable numbers)
   for (const it of items.values()) {
@@ -61,12 +66,46 @@ export function normalize(scene, theme) {
 
   let timeline = scene?.timeline || null;
   if (Array.isArray(timeline)) timeline = { tracks: timeline };
+  if (extra.length) timeline = { ...(timeline || {}), tracks: [...(timeline?.tracks || []), ...extra] };
   if (timeline) {
-    const tracks = (timeline.tracks || []).map((t) => ({ ...t, at: t.at ?? 0, dur: t.dur ?? defaultDur(t.do) }));
+    const statics = new Map([...items.values()].map((it) => [it.id, { it, props: it.props }]));
+    const tracks = (timeline.tracks || []).map((t) => resolveTrack(
+      t.do === 'visible'
+        ? { ...t, at: 0, dur: Math.max(1, ...asRanges(t.ranges).map((r) => r[1])) }
+        : { ...t, at: t.at ?? 0, dur: t.dur ?? defaultDur(t.do) },
+      statics,
+    ));
     const end = tracks.reduce((m, t) => Math.max(m, t.at + t.dur), 0);
     timeline = { loop: timeline.loop !== false, duration: timeline.duration ?? end + 1400, tracks };
   }
   return { items, focus, timeline, camera: scene?.camera || {} };
+}
+
+const asRanges = (r) => (Array.isArray(r) ? r.filter((q) => Array.isArray(q) && q.length >= 2) : []);
+
+/** Anchors / item ids in a track's positions (move paths, `at` targets) → world points. */
+function resolveTrack(tr, statics) {
+  const pt = (ref) => (Array.isArray(ref) ? ref : anchorOf(ref, statics));
+  const isRef = (v) => v && !Array.isArray(v) && (typeof v === 'string' || typeof v === 'object');
+  if (tr.do === 'move' && Array.isArray(tr.path) && tr.path.some(isRef)) return { ...tr, path: tr.path.map(pt).filter(Boolean) };
+  if (tr.prop === 'at') {
+    if (tr.do === 'tween' && (isRef(tr.to) || isRef(tr.from))) return { ...tr, to: pt(tr.to) ?? tr.to, from: tr.from === undefined ? undefined : pt(tr.from) ?? tr.from };
+    if (tr.do === 'set' && isRef(tr.value)) return { ...tr, value: pt(tr.value) ?? tr.value };
+    if (tr.do === 'steps' && Array.isArray(tr.values) && tr.values.some(isRef)) return { ...tr, values: tr.values.map((v) => pt(v) ?? v) };
+  }
+  return tr;
+}
+
+/** Number formatting for `count`: '{n}', or '{n:,}' with thousands separators. */
+function formatCount(format, n, decimals) {
+  const s = n.toFixed(decimals);
+  const sep = (x) => {
+    const [i, f] = x.split('.');
+    const neg = i.startsWith('-');
+    const d = (neg ? i.slice(1) : i).replace(/\B(?=(\d{3})+(?!\d))/g, ',');
+    return (neg ? '-' : '') + d + (f !== undefined ? '.' + f : '');
+  };
+  return String(format ?? '{n}').replace(/\{n(:,)?\}/g, (_, c) => (c ? sep(s) : s));
 }
 
 function defaultDur(op) {
@@ -112,7 +151,7 @@ export function interp(a, b, e) {
 // show/hide drive a separate visibility factor (_vis), so they work whatever the item's
 // base opacity is (an item with `opacity: 0` + a `show` track appears at full opacity).
 const propOf = (tr) =>
-  (tr.do === 'show' || tr.do === 'hide' ? '_vis' : null) ??
+  (tr.do === 'show' || tr.do === 'hide' || tr.do === 'visible' ? '_vis' : null) ??
   tr.prop ?? { move: 'at', count: 'text', type: 'typing', pulse: '_pulse', blink: '_blink' }[tr.do];
 
 /** Resolve palette names for color props set by `steps` / `set` tracks. */
@@ -174,8 +213,7 @@ function trackValue(tr, t, base, theme) {
     case 'count': {
       const from = tr.from ?? 0;
       const n = from + (tr.to - from) * f;
-      const s = n.toFixed(tr.decimals ?? 0);
-      return (tr.format ?? '{n}').replace('{n}', s);
+      return formatCount(tr.format, n, tr.decimals ?? 0);
     }
     case 'type':
       return String(tr.text).slice(0, Math.round(String(tr.text).length * raw));
@@ -183,6 +221,16 @@ function trackValue(tr, t, base, theme) {
       return f;
     case 'hide':
       return 1 - f;
+    case 'visible': {
+      const fade = tr.fade ?? 200;
+      let v = 0;
+      for (const [a, b] of asRanges(tr.ranges)) {
+        if (t < a || t > b) continue;
+        const k = Math.min(1, (t - a) / (fade || 1), (b - t) / (fade || 1));
+        v = Math.max(v, fade ? Math.max(0, k) : 1);
+      }
+      return v;
+    }
     case 'pulse':
       return t >= tr.at && t <= tr.at + tr.dur ? Math.sin(Math.PI * raw) : 0;
     case 'blink': {
@@ -291,7 +339,9 @@ export function fitBoxOf(target, tl, theme) {
       continue;
     }
     if (tracks.has('at')) moving = true;
-    for (const t of [0, Math.max(0, dur - 1)]) {
+    const times = [0, Math.max(0, dur - 1)];
+    for (const tr of tracks.get('_vis') || []) if (tr.do === 'visible') for (const [a, b] of asRanges(tr.ranges)) times.push((a + b) / 2);
+    for (const t of times) {
       const p = applyTimeline(it.props, tracks, t, theme);
       if (visible(p)) states.push([it, p]);
     }
@@ -393,11 +443,15 @@ export function anchorOf(ref, lookup) {
   const id = refId(ref);
   const f = lookup.get(id);
   if (!f) return null;
+  let pt = null;
   if (typeof ref === 'object' && f.it.prim.anchor) {
-    const pt = f.it.prim.anchor(f.props, ref);
-    if (pt && pt.every(Number.isFinite)) return pt;
+    const q = f.it.prim.anchor(f.props, ref);
+    if (q && q.every(Number.isFinite)) pt = q;
   }
-  return topOf(f.it, f.props);
+  pt = pt || topOf(f.it, f.props);
+  // { …, offset: [dx, dy, dz] } shifts the point (world cells)
+  const o = typeof ref === 'object' && Array.isArray(ref.offset) ? ref.offset : null;
+  return o ? [pt[0] + (o[0] ?? 0), pt[1] + (o[1] ?? 0), pt[2] + (o[2] ?? 0)] : pt;
 }
 
 function endpoint(ref, lookup, z) {
@@ -428,12 +482,21 @@ export function linkPoints(p, lookup) {
   else if (p.route === 'xy') pts = [A.pt, [B.pt[0], A.pt[1], A.pt[2]], B.pt];
   else if (p.route === 'yx') pts = [A.pt, [A.pt[0], B.pt[1], A.pt[2]], B.pt];
   else pts = [A.pt, B.pt];
-  pts = pts.filter((q, i) => i === 0 || Math.hypot(q[0] - pts[i - 1][0], q[1] - pts[i - 1][1]) > 0.01);
+  // `drop`: an arching link (high `via` points) comes straight down onto its target instead of
+  // ending in the air. Automatic when the last waypoint is well above the target item's top.
+  let drop = null;
+  if (firstVia && p.drop !== false) {
+    const last = pts[pts.length - 2];
+    const top = B.box ? [(B.box[0] + B.box[3]) / 2, (B.box[1] + B.box[4]) / 2, B.box[5]] : B.pt;
+    if (p.drop === true || (B.box && last[2] > B.box[5] + 0.3)) drop = { top, z: Math.max(last[2], top[2] + 0.5) };
+  }
+  if (drop) pts = [...pts.slice(0, -1), [drop.top[0], drop.top[1], drop.z], [drop.top[0], drop.top[1], drop.top[2] + 0.04]];
+  pts = pts.filter((q, i) => i === 0 || Math.hypot(q[0] - pts[i - 1][0], q[1] - pts[i - 1][1], drop && i === pts.length - 1 ? q[2] - pts[i - 1][2] : 0) > 0.01);
   if (pts.length < 2) return null;
   const clip = (E, a, b, pad) => (E.poly ? clipToPoly(a, b, E.poly, pad) : clipToBox(a, b, E.box, pad));
   pts[0] = clip(A, pts[0], pts[1], 0.12);
   const n = pts.length;
-  pts[n - 1] = clip(B, pts[n - 1], pts[n - 2], p.arrow ? 0.22 : 0.12);
+  if (!drop) pts[n - 1] = clip(B, pts[n - 1], pts[n - 2], p.arrow ? 0.22 : 0.12);
   return pts;
 }
 

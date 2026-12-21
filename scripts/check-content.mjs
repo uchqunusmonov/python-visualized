@@ -125,6 +125,7 @@ function checkScene(sw, scene) {
     if (type !== 'arrow' && it.at === undefined && !(type === 'bubble' && it.to !== undefined)) warn(iw, 'no "at" — it will sit at the origin');
     if (type === 'arrow') for (const k of ['from', 'to']) if (!isPoint(it[k]) && !isAnchor(it[k])) err(iw, `${k} must be a point [x, y, z?] or an anchor { id, … }`);
     if (typeof it.color === 'string' && it.color[0] !== '#' && !PALETTE.includes(it.color)) err(iw, `color "${it.color}" is not in the palette (${PALETTE.join(', ')})`);
+    if (it.visible !== undefined && !(Array.isArray(it.visible) && it.visible.every((r) => Array.isArray(r) && r.length === 2 && r[0] < r[1]))) err(iw, 'visible must be [[start, end], …] in ms');
   });
   (scene.links || []).forEach((l, i) => {
     const lw = `${sw} › link ${l.id ?? i}`;
@@ -159,7 +160,8 @@ function checkScene(sw, scene) {
     if (!spec) return err(tw, `do must be one of ${Object.keys(TRACK_OPS).join(', ')}`);
     if (!ids.has(tr.target)) err(tw, `target "${tr.target}" is not an item id`);
     for (const r of spec.required) if (tr[r] === undefined) err(tw, `missing "${r}"`);
-    if (tr.do === 'move' && !(Array.isArray(tr.path) && tr.path.length >= 1 && tr.path.every(isPoint))) err(tw, 'path must be a list of points');
+    if (tr.do === 'move' && !(Array.isArray(tr.path) && tr.path.length >= 1 && tr.path.every((q) => !badRef(q)))) err(tw, 'path must be a list of points or anchors');
+    if (tr.do === 'visible' && !(Array.isArray(tr.ranges) && tr.ranges.length && tr.ranges.every((r) => Array.isArray(r) && r.length === 2 && r.every((n) => typeof n === 'number' && n >= 0) && r[0] < r[1]))) err(tw, 'ranges must be [[start, end], …] in ms');
     if (tr.do === 'steps' && !(Array.isArray(tr.values) && tr.values.length)) err(tw, 'values must be a non-empty array');
     for (const k of ['at', 'dur']) if (tr[k] !== undefined && (typeof tr[k] !== 'number' || tr[k] < 0)) err(tw, `${k} must be a number of ms ≥ 0`);
   });

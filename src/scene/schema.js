@@ -3,7 +3,7 @@
 // No JSX here so Node can import it directly.
 
 /** Props every scene item accepts. */
-export const COMMON_PROPS = ['id', 'type', 'at', 'color', 'opacity', 'layer', 'dim'];
+export const COMMON_PROPS = ['id', 'type', 'at', 'color', 'opacity', 'layer', 'dim', 'visible'];
 
 /** Primitive name → { required, props } (props = optional, besides COMMON_PROPS). */
 export const PRIMITIVES = {
@@ -11,9 +11,10 @@ export const PRIMITIVES = {
   box: { required: [], props: ['w', 'd', 'h', 'r', 'label', 'sub', 'title', 'topText', 'labelSize', 'mono'] },
   stack: { required: ['layers'], props: ['w', 'd', 'layerH', 'gap', 'title', 'base', 'reveal', 'labelSize', 'mono', 'minLayers', 'highlight', 'highlightColor'] },
   chip: { required: ['text'], props: ['face', 'size', 'w', 'd', 'h', 'mono', 'title', 'upright'] },
+  caption: { required: ['text'], props: ['size', 'weight', 'mono', 'plate', 'offset', 'anchor'] },
   tag: { required: ['name'], props: ['to', 'toPoint', 'lift', 'note', 'mono', 'stem', 'dashed', 'curve'] },
-  cells: { required: ['values'], props: ['size', 'cellW', 'gap', 'h', 'highlight', 'highlightColor', 'indices', 'negIndices', 'boundaries', 'span', 'label', 'labelSide', 'reveal', 'mono', 'fontSize'] },
-  table: { required: ['rows'], props: ['title', 'titleCase', 'w', 'rowH', 'titleH', 'depth', 'body', 'highlight', 'reveal', 'fontSize', 'minRows'] },
+  cells: { required: ['values'], props: ['size', 'cellW', 'gap', 'h', 'highlight', 'highlightColor', 'indices', 'negIndices', 'boundaries', 'span', 'label', 'labelSide', 'labelCase', 'vertical', 'reveal', 'mono', 'fontSize'] },
+  table: { required: ['rows'], props: ['title', 'titleCase', 'w', 'rowH', 'titleH', 'depth', 'body', 'highlight', 'highlightColor', 'reveal', 'fontSize', 'minRows'] },
   grid: { required: ['rows'], props: ['head', 'title', 'titleCase', 'w', 'colW', 'rowH', 'headH', 'titleH', 'depth', 'body', 'highlight', 'highlightCol', 'mark', 'reveal', 'fontSize', 'minRows'] },
   diamond: { required: ['text'], props: ['w', 'h', 'yes', 'no', 'state', 'fontSize', 'title'] },
   code: { required: [], props: ['code', 'lines', 'title', 'highlight', 'breakpoints', 'marks', 'lineNumbers', 'w', 'fontSize', 'lineH', 'titleH', 'depth', 'reveal'] },
@@ -21,21 +22,21 @@ export const PRIMITIVES = {
   tree: { required: ['root'], props: ['gapX', 'gapZ', 'highlight', 'highlightColor', 'reveal', 'title', 'titleCase', 'fontSize'] },
   machine: { required: [], props: ['w', 'd', 'h', 'label', 'sub', 'chipLabel', 'chipColor', 'busy', 'labelSize'] },
   disk: { required: [], props: ['r', 'h', 'platters', 'label', 'busy'] },
-  file: { required: [], props: ['name', 'kind', 'label', 'text', 'w', 'h', 'depth'] },
+  file: { required: [], props: ['name', 'kind', 'label', 'labelColor', 'text', 'w', 'h', 'depth'] },
   arrow: { required: ['from', 'to'], props: ['width', 'head', 'dashed', 'label'] },
   label: { required: ['text'], props: ['face', 'size', 'weight', 'anchor', 'upper', 'mono'] },
   bubble: { required: ['text'], props: ['to', 'offset', 'tone', 'size'] },
-  zone: { required: [], props: ['w', 'd', 'r', 'label', 'dashed', 'fill'] },
+  zone: { required: [], props: ['w', 'd', 'r', 'label', 'labelCase', 'fontSize', 'dashed', 'fill'] },
 };
 
 /** Aliases accepted in `type` (resolved before rendering). */
 export const ALIASES = { cpu: 'machine', pvm: 'machine', document: 'file', name: 'tag', callout: 'bubble', db: 'disk' };
 
 export const LINK_KINDS = ['line', 'dashed', 'flow', 'pipe'];
-export const LINK_PROPS = ['id', 'from', 'to', 'kind', 'route', 'via', 'label', 'z', 'arrow', 'color', 'opacity'];
+export const LINK_PROPS = ['id', 'from', 'to', 'kind', 'route', 'via', 'drop', 'label', 'z', 'arrow', 'color', 'opacity', 'visible'];
 
 /** Sub-part keys an anchor reference may use: { id, cell | line | layer | node | row | col | side }. */
-export const ANCHOR_KEYS = ['id', 'cell', 'line', 'layer', 'node', 'row', 'col', 'side'];
+export const ANCHOR_KEYS = ['id', 'cell', 'edge', 'line', 'layer', 'node', 'row', 'col', 'side', 'offset'];
 
 /** Timeline track operations. */
 export const TRACK_OPS = {
@@ -49,6 +50,7 @@ export const TRACK_OPS = {
   hide: { required: [], note: 'fade out (opacity 1 → 0)' },
   pulse: { required: [], note: 'a quick bounce + ring, for attention' },
   blink: { required: [], note: 'flash the item on and off `times` times' },
+  visible: { required: ['ranges'], note: 'visible only during the [start, end] ms ranges (fades `fade` ms); replaces show/hide pairs' },
 };
 
 export const PALETTE = ['sand', 'paper', 'accent', 'peach', 'butter', 'mint', 'sky', 'lilac', 'rose', 'gray', 'dark'];

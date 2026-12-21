@@ -26,8 +26,14 @@ src/content/
   …
 src/scene/schema.js           scene primitives, link kinds, timeline ops (used by the validator)
 src/reference/glossary.js     terms shown on the Reference page
+src/scene/recipes.js          timeline helpers you may import (`walk`, §3.8)
 docs/PLAN.md                  the chapter plan
 ```
+
+The app loads lesson content **per chapter** (a dynamic import), so a chapter file is only
+downloaded when one of its lessons is opened. The sidebar, home page and search use a small
+metadata module (titles, summaries, step titles) built from the chapter files by
+`scripts/course-meta.mjs`. Nothing changes for authors: keep exporting the chapter object.
 
 You only edit the chapter file you were assigned (and optionally `glossary.js`).
 Chapter files are **plain JavaScript (no JSX, no imports from React)** so the validator can
@@ -91,6 +97,7 @@ Reserved ids (cannot be lesson ids): `playground`, `reference`.
 
 Markdown-lite in `body`, block text, table cells, list items and `learn`:
 `**bold**`, `*italic*`, `` `code` ``, `[link](https://…)`. Nothing else (no headings, no lists).
+Bold, italic and link text may contain code: `` **the `with` statement** `` renders bold with code inside.
 
 ### Step kinds
 
@@ -228,6 +235,7 @@ across the course:
 | `opacity` | 0–1 (default 1). `opacity: 0` + a `show` track makes something appear later (at full opacity). Faded items keep their text at ≥ 55% opacity so it stays readable |
 | `layer`   | painting layer override                                           |
 | `dim`     | `false` → never dimmed by `focus`                                 |
+| `visible` | `[[t0, t1], [t2, t3], …]` (ms): shown only during those timeline ranges (fading in / out), e.g. a packet that makes several trips — instead of show / move / hide triples. Same as a `visible` track (§3.7). Works on links too |
 
 **`highlight` is the same everywhere:** an index / key, or an array of them; `-1` (any negative
 number), `null` and `[]` all mean **nothing highlighted**. Negative numbers never count from the end
@@ -237,6 +245,14 @@ number), `null` and `[]` all mean **nothing highlighted**. Negative numbers neve
 get small caps (uppercase, spaced out); code-like titles (`'locals of greet()'`, `'x = 5'`,
 `'frame · sum_squares'` — anything with brackets, `=`, `_`, `.`, digits…) are shown exactly as
 written, in monospace. Force either with `titleCase: 'upper' | 'none'`.
+The same rule applies to `cells` labels and `zone` labels (`'list[float]'`, `'.venv/'` stay as written;
+`'numbers'` gets small caps); override with `labelCase: 'upper' | 'none'`.
+
+**Text contrast is automatic.** Small floor text (cells indices and labels, file names, disk and arrow
+labels, `label` items) painted on top of a raised surface (a slab, a tray, a box) takes an ink that
+contrasts with that surface — light slabs stay light in the dark theme. Text on chips, cells and
+highlighted stack layers switches to a dark or light ink when the palette's own ink would be faint
+(e.g. on `accent`).
 
 ### 3.4 Primitive reference
 
@@ -251,7 +267,8 @@ labelAlign='start'|'middle' caption` (small uppercase text on the top face)
 
 #### `box` — a colored block (an object, a value, a stage)
 `w=1 d=1 h=1 r=0.1 color='peach' label` (front face) `sub` (right face) `topText` (top face,
-mono) `title` (floating text above) `mono labelSize=15`
+mono) `title` (floating text above) `mono labelSize=15`. `label` and `sub` shrink to fit their faces
+(like machine labels), so long labels never spill off a narrow box.
 ```js
 { id: 'obj', type: 'box', at: [3, 1], color: 'mint', label: '42', sub: 'int', title: 'object' }
 ```
@@ -261,7 +278,7 @@ mono) `title` (floating text above) `mono labelSize=15`
 color='peach' title base=true reveal mono labelSize=16 minLayers highlight` (layer index/indices → glowing
 outline, and `highlightColor='accent'` fill unless the layer has its own `color`).
 Labels are centred on each layer's front face, as large as the layer height allows, and shrink to fit
-its width. `minLayers` reserves room (for the camera) but the `title` always sits just above the
+its width; a layer's `sub` (right face) shrinks to fit the stack's depth `d`, so it stays on narrow stacks. `minLayers` reserves room (for the camera) but the `title` always sits just above the
 layers actually drawn.
 Layers added between steps (or by a `steps` track) drop in; removed ones fly up and fade.
 ```js
@@ -271,11 +288,25 @@ Layers added between steps (or by a `steps` track) drop in; removed ones fly up 
 
 #### `chip` — small rounded tile with text (tokens, values, packets)
 `text` (required) `color='peach' face='top'|'front' size='sm'|'md'|'lg' mono=true w d h title upright`.
-Width fits the text automatically. `upright: true` stands the text up facing the viewer instead of
-painting it flat on the top face; it is automatic for 1–2 operator characters (`+`, `*`, `**`, `==`…),
-which read wrongly when skewed (`+` looks like `×`). `upright: false` turns that off.
+Width fits the text automatically. Operators (1–2 characters such as `+`, `*`, `**`, `==`) stand their
+text upright on the tile automatically, because skewed they read wrongly (`+` looks like `×`);
+`upright: false` turns that off.
+`upright: true` makes the chip a **billboard pill**: a keycap that faces the viewer, standing on `at`,
+exactly as wide as its text (`w` / `d` are ignored), with a readable ink on every color in both themes.
+Use it for results and counters (`'1,000,000 → 20 steps'`, `'fib(3)'`) and for anything that moves
+across the floor and must stay legible. `title` floats above the pill.
 ```js
 { id: 'tok', type: 'chip', at: [1, 4, 0.5], text: '"Hello"', color: 'butter' }
+{ id: 'res', type: 'chip', at: [6, 3], text: 'looks: 20', color: 'accent', upright: true, title: 'binary search' }
+```
+
+#### `caption` — floating upright text (no tile)
+`text` (required) `size=15 weight=750 mono=true color` (palette name → its deep tone) `plate`
+(`true` → a bubble-colored backing plate, or a palette name: `'mint'`, `'rose'`…) `offset=[0,0]` (px)
+`anchor='middle'|'start'|'end'`. Faces the viewer at `at`, drawn above the scene. For one-line results:
+```js
+{ id: 'res', type: 'caption', at: [4, 4, 0.6], text: '72 == 72 → found', plate: 'mint' }
+{ id: 'note', type: 'caption', at: [0, 5], text: 'skipped', color: 'rose', mono: false }
 ```
 
 #### `tag` — a Python **name**, pinned in the scene, with a string to its object
@@ -294,8 +325,14 @@ row: −n … −1) `boundaries` (indices sit on the edges between cells, 0…n 
 (`{ from, to, label?, color?, level? }` or an array: a bracket above cells `from`…`to−1`, Python-slice
 style; `level: 1` stacks a second bracket higher; changing `from` / `to` between steps or with a `tween`
 makes the bracket glide) `label` (floor caption) `labelSide='front'|'left'|'back'`
-`reveal mono=true fontSize=13`.
+`labelCase` (see panel titles) `vertical` (the row runs along `y` — a column; indices sit beside it, the
+label below its end) `reveal mono=true fontSize=13`.
+Span options: `labelSide: 'above' | 'left' | 'right'` (where the span label sits; default above the
+middle) and `labelOffset: [dx, dy]` (px) to nudge it clear of neighbours.
 Per cell: `dim: true` greys it out; `empty: true` draws a dashed empty slot (spare capacity).
+Anchors: `{ id, cell: n }` (top of a cell) and `{ id, edge: k }` — the **boundary** before cell `k`
+(0 … n, the gap between cells; fractional values glide), handy for a caret / cursor / slice point:
+a `tag` with `to: { id: 's', edge: 2 }` and a `steps` track on `to` slides between boundaries.
 A cell holding only 1–2 operator characters (`+`, `**`, `==`…) stands its text upright, like `chip`.
 The row runs along `x`, centred on `at`. Floor text in front of it, top to bottom: indices,
 negative indices, label.
@@ -305,14 +342,23 @@ negative indices, label.
   span: { from: 1, to: 4, label: 's[1:4]' } }
 { id: 'cuts', type: 'cells', at: [0, 3], values: ['a', 'b', 'c', 'd'], boundaries: true, label: 'slice points', labelSide: 'left' }
 { id: 'cap', type: 'cells', at: [0, 6], values: ['7', '9', { v: '', empty: true }, { v: '', empty: true }] }
+{ id: 'col', type: 'cells', at: [8, 0], values: ['a', 'b', 'c'], vertical: true, label: 'stack[str]' }
+{ id: 'cur', type: 'tag', at: [2, 4], name: 'pos', to: { id: 'cuts', edge: 2 } }
 ```
 
 #### `table` — key → value rows on an upright panel (dicts, namespaces, frames)
 `rows: [k, v][]` (required) `title color='accent'` (header color) `body='paper' w` (auto)
-`rowH=0.46 titleH=0.52 highlight` (row index/indices or key) `reveal minRows fontSize=12.5 depth=0.24 titleCase`.
-Anchor a row with `{ id, row: 1 }` or `{ id, row: 'x' }` (by key).
+`rowH=0.46 titleH=0.52 highlight` (row index/indices or key) `highlightColor='accent'` (e.g. `'rose'` for an
+error, `'mint'` for a hit) `reveal minRows fontSize=12.5 depth=0.24 titleCase`.
+Per row: `[k, v, { dim, color }]` or `{ k, v, dim, color }` — `dim: true` fades the row (entries that
+don't match), `color` tints it.
+Anchor a row with `{ id, row: 1 }` or `{ id, row: 'x' }` (by key): its right edge, or `side: 'left'`, or
+`side: 'top' | 'bottom'` (the middle of the row's upper / lower edge). `{ id, side: 'top' | 'bottom' }`
+without `row` is the middle of the panel's top / bottom edge.
 ```js
 { id: 'globals', type: 'table', at: [2, -2], title: 'globals', rows: [['x', '42'], ['name', "'Ada'"]], highlight: 'x' }
+{ id: 'd', type: 'table', at: [2, -2], title: 'ages', highlight: 'bob', highlightColor: 'rose',
+  rows: [['ada', '36'], ['bob', '?'], ['cy', '41', { dim: true }]] }
 ```
 
 #### `grid` — a multi-column table on an upright panel (trace tables)
@@ -374,14 +420,17 @@ Anchor a node with `{ id, node: 'nodeId' }`, by label, or by child-index path (`
 #### `machine` (aliases `cpu`, `pvm`) — the interpreter / an engine block
 `w=3.2 d=3.2 h=0.7 color='sand' label` (front face) `chipLabel='PVM'` (on the dark chip)
 `chipColor='dark' busy` (spinning ring + blinking LED) `sub` (small top-face caption) `labelSize=18`
-(the label shrinks to fit between the left edge and the LED on narrow machines)
+(the label shrinks to fit between the left edge and the LED on narrow machines). A `chipLabel` of 1–2
+characters or a symbol (`'✓'`, `'⇄'`, `'#'`) stands upright and large on the chip; words lie on its top.
 ```js
 { id: 'cpython', type: 'machine', at: [4, 1], label: 'CPython', chipLabel: 'PVM', busy: true }
 ```
 
 #### `file` (alias `document`) — a standing document (.py, .pyc, .txt, .csv …)
 `name='hello.py' kind` (badge; default from the extension: `py` blue, `pyc` lilac, others grey)
-`label` (floor text; default name) `text` (up to 7 tiny lines drawn on the page) `w=1.35 h=1.75 color='paper'`
+`label` (floor text; default name) `labelColor` (palette name → its deep tone, or `#hex`; default: an ink
+that contrasts with the floor or the slab the file stands on) `text` (up to 7 tiny lines drawn on the
+page) `w=1.35 h=1.75 color='paper'`
 ```js
 { id: 'data', type: 'file', at: [0, 2], name: 'scores.csv', text: ['name,score', 'ada,9'] }
 ```
@@ -390,7 +439,7 @@ Anchor a node with `{ id, node: 'nodeId' }`, by label, or by child-index path (`
 `r=0.75 h=1.2 platters=3 color='gray' label busy`
 
 #### `zone` — a flat outlined area on the floor (grouping: "my-project/", "heap")
-`w=6 d=4 r=0.4 color='accent' label dashed=true fill=0.12`
+`w=6 d=4 r=0.4 color='accent' label labelCase fontSize=12.5 dashed=true fill=0.12`
 
 #### `arrow` — a flat arrow on the floor between two points
 `from`, `to` (required): `[x,y,z?]` points or anchors (`{ id, cell: 0 }` …) `color='accent' width=0.24 head=0.5 dashed label`
@@ -427,9 +476,19 @@ links: [
 | `arrow` | `true` → arrowhead at `to`                                                          |
 | `label` | text above the middle / corner; moved along the link (or below it) when that spot would land on an upright panel or a diamond's yes / no pill |
 | `z`     | height above the floor (default 0.18)                                               |
-| `color` | palette name for `line`/`dashed`/`flow`                                             |
+| `color` | palette name for `line`/`dashed`/`flow` (the arrowhead takes the same color)         |
+| `drop`  | with `via`: the link comes **straight down** onto the top of its target instead of ending in the air. Automatic when the last waypoint is well above the target item (`drop: false` turns it off); `drop: true` forces it (also for anchors) |
 
-Give links an `id` when they persist across steps so they fade smoothly. A link fades out with its
+Give links an `id` when they persist across steps so they fade smoothly. A link `id` is also a
+**timeline target**: `steps` / `set` / `tween` tracks change its `label`, `kind`, `color` and `opacity`,
+and `show` / `hide` / `visible` work too — e.g. a lookup link going gray → accent → rose:
+```js
+links: [{ id: 'look', from: 'key', to: { id: 'tbl', row: 'bob' }, arrow: true, label: 'lookup' }],
+timeline: [
+  { target: 'look', do: 'steps', prop: 'color', values: ['gray', 'accent', 'rose'], at: 0, dur: 3000 },
+  { target: 'look', do: 'set', prop: 'label', value: 'KeyError', at: 2000 },
+],
+``` A link fades out with its
 ends: when an item it touches is hidden (`hide`, before its `show`, removed) the link goes with it.
 The camera frames links too — route corners, `via` waypoints and labels stay in view.
 
@@ -439,12 +498,14 @@ The camera frames links too — route corners, `via` waypoints and labels stay i
 | primitive | anchor                                   | point                                         |
 | --------- | ---------------------------------------- | --------------------------------------------- |
 | `cells`   | `{ id, cell: n }` (negative = from end)  | top of that cell                              |
+| `cells`   | `{ id, edge: k }` (0 … n)                | top of the boundary before cell `k`           |
 | `code`    | `{ id, line: n, side?: 'left' }`         | right (or left) edge of that line             |
-| `table`   | `{ id, row: n \| 'key', side? }`         | right (or left) edge of that row              |
+| `table`   | `{ id, row: n \| 'key', side? }`         | right (or left / top / bottom) edge of that row |
 | `grid`    | `{ id, row?, col?, side? }`              | centre of a cell / edge of a row              |
 | `stack`   | `{ id, layer: n }` (negative = from top) | right end of that layer's front face          |
 | `tree`    | `{ id, node: 'id' \| 'label' \| '1.0' }` | top of that node                              |
 | `diamond` | `{ id, side: 'left'\|'right'\|'top'\|'bottom' }` | that corner (outside the yes / no pill) |
+| any       | `{ id, …, offset: [dx, dy, dz] }`        | the point above, shifted (world cells)        |
 
 ```js
 links: [{ id: 'l', from: { id: 'editor', line: 2 }, to: { id: 'nums', cell: 0 }, arrow: true, via: [[3, 1]] }],
@@ -478,19 +539,20 @@ timeline: {
 ```
 (`timeline: [ …tracks ]` is accepted as a shorthand.)
 
-Every track: `target` (item id), `do`, `at` (start, ms from step start), `dur` (ms),
+Every track: `target` (item id or link id), `do`, `at` (start, ms from step start), `dur` (ms),
 `ease` (`'inOut'` default · `'out'` · `'in'` · `'linear'`).
 
 | `do`    | fields                                   | effect                                                    |
 | ------- | ---------------------------------------- | --------------------------------------------------------- |
-| `move`  | `path: [[x,y,z], …]`                     | moves the item along the points (sets `at`)               |
+| `move`  | `path: [[x,y,z] \| anchor \| 'id', …]`   | moves the item along the points (sets `at`); anchors resolve to their points, so a chip flies to an exact cell / row / layer / line |
 | `tween` | `prop`, `to`, `from?`                    | animates any numeric / `#hex` / `[x,y,z]` / `color` prop (`h`, `w`, `reveal`, `opacity`, `at` …) |
 | `steps` | `prop`, `values: []`                     | sets the prop to each value in turn, evenly over `dur`. Arrays/objects (stack `layers`, table `rows`, screen `lines`) blend so additions animate. Palette names work for `color` |
 | `set`   | `prop`, `value`                          | sets the prop once, at `at` ("change later"); before that the item shows its own value |
-| `count` | `to`, `from=0`, `prop='text'`, `format='{n}'`, `decimals=0` | counts a number into a text prop (e.g. a chip) |
+| `count` | `to`, `from=0`, `prop='text'`, `format='{n}'`, `decimals=0` | counts a number into a text prop (e.g. a chip); `'{n:,}'` adds thousands separators (`1,000,000`) |
 | `type`  | `text`, `prop='typing'`                  | typewriter: reveals the text letter by letter (use on `screen`) |
 | `show`  | —                                        | fades in; the item is **hidden until `at`**. Independent of `opacity`: an item with `opacity: 0` appears at full opacity (any other `opacity` is kept) |
 | `hide`  | —                                        | fades out                                                 |
+| `visible` | `ranges: [[t0, t1], …]`, `fade=200`    | visible only inside the ranges (no `at` / `dur` needed). Replaces show / move / hide triples for repeated trips |
 | `pulse` | —                                        | quick bounce + ring (attention)                           |
 | `blink` | `times=3`                                | flashes on/off                                            |
 
@@ -529,6 +591,22 @@ Rules of the timeline:
 * **if / while:** a `diamond` gate with `yes`/`no`, `set` its `state` when the condition is evaluated;
   links from `{ id: 'gate', side: 'right' }` / `'left'` to the branches.
 * **Debugging:** `code` with `breakpoints` and `marks` (`run` lines so far, `next` line, `error` line).
+* **Flying to an exact place:** `move` paths and `tween` / `set` / `steps` on `at` accept anchors:
+  `{ target: 'v', do: 'move', path: ['v0', { id: 'nums', cell: 3 }], at: 0, dur: 800 }` lands the chip on
+  cell 3; add `offset: [0, 0, 0.2]` to hover above it.
+* **Repeated trips:** `visible: [[0, 1200], [2000, 3200]]` on the packet + one `move` per trip.
+* **A probe walking a list (linear / binary search, dict lookup):** the `walk` helper builds the tracks.
+  ```js
+  import { walk } from '../../scene/recipes.js';   // plain JS: fine in a chapter file
+  items: [{ id: 'probe', type: 'chip', at: [0, 0], text: 'x == 7?', upright: true, color: 'paper', size: 'sm', opacity: 0 }, …],
+  timeline: [...walk('probe', [0, 1, 2].map((c) => ({ id: 'nums', cell: c, offset: [0, 0, 0.1] })),
+    { hits: [false, false, true], at: 300, hop: 450, pause: 600 })],
+  ```
+  Options: `at`, `hop` (travel ms), `pause` (ms at each stop), `hits` (`true` → `hit` color, default
+  `'mint'`; `false` → `miss`, default `'rose'`; `null` → unchanged), `travel` (color while moving), `texts`
+  (the pill's text at each stop), `show` (fade in at the start, default true). It returns an array of
+  ordinary tracks.
+* **One-line results:** a `caption` with a `plate` (`'72 == 72 → found'`), or an upright `chip`.
 
 ---
 
@@ -580,12 +658,15 @@ src/scene/
   engine.js       normalize → interp (deep tween) → timeline (pure fn of t) → camera fit
   Scene.jsx       <Scene scene sceneKey theme paused/>: rAF loop, depth sort, links, overlays
   primitives/     solids.jsx · panels.jsx · marks.jsx · common.jsx · index.js (registry)
+  recipes.js      timeline helpers for authors (walk) — plain JS, importable from chapter files
 ```
 
 A primitive is `{ defaults, bounds(p) → [x0,y0,z0,x1,y1,z1], render(p, ctx) → SVG,
 overlay?(p, ctx), screenBox?(p), anchor?(p, ref) → [x,y,z], layer?, noRing?, fitByScreen?,
 ringFoot?(p), footPoly?(p) }`. `fitByScreen` makes the camera use `screenBox` instead of `bounds`
 (viewer-facing panels); `ringFoot` / `footPoly` give the focus-ring and link-clipping footprints.
-`ctx.anchor(ref)` resolves ids / points / anchors; `ctx.glide(key, target, pt)` eases a point
+`ctx.anchor(ref)` resolves ids / points / anchors; `ctx.floorInk(x, y, z, selfId)` is the ink for flat
+text at a world point (contrasting with the surface under it); `inkOn(fill, ink)` in palette.js picks a
+readable ink for text on a fill; `ctx.glide(key, target, pt)` eases a point
 when its target changes. To add one: implement it, register it in
 `primitives/index.js`, describe its props in `schema.js`, and document it here.
