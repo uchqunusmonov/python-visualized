@@ -7,6 +7,7 @@ import { KINDS } from '../content/schema.js';
 import { LESSONS } from '../content/meta.js';
 import { lessonHref, go } from '../lib/router.js';
 import { markStep, useLearnOpen } from '../lib/store.js';
+import { matches, prefersReducedMotion, STACKED } from '../lib/media.js';
 
 export default function LessonView({ lesson, step, theme, progress }) {
   const steps = lesson.steps;
@@ -42,7 +43,7 @@ export default function LessonView({ lesson, step, theme, progress }) {
       if (e.metaKey || e.ctrlKey || e.altKey) return;
       const t = e.target;
       if (t && (t.tagName === 'INPUT' || t.tagName === 'TEXTAREA' || t.isContentEditable)) return;
-      if (document.querySelector('.finder')) return;
+      if (document.querySelector('.finder, .sidebar.is-open')) return;
       if (e.key === 'ArrowRight') { e.preventDefault(); goNext(); }
       else if (e.key === 'ArrowLeft') { e.preventDefault(); goPrev(); }
       else if (e.key === ' ' && !(t && t.tagName === 'BUTTON')) { e.preventDefault(); setPaused((p) => !p); }
@@ -69,6 +70,45 @@ export default function LessonView({ lesson, step, theme, progress }) {
     if (el.firstElementChild) ro.observe(el.firstElementChild);
     return () => ro.disconnect();
   }, [lesson.id, idx]);
+
+  // narrow screens: the lesson stacks and the page scrolls. A new step brings the stage back
+  // into view (if it was scrolled away) and the current step pill into the stepper's view.
+  const stageRef = useRef(null);
+  const stepperRef = useRef(null);
+  const firstRun = useRef(true);
+  useEffect(() => {
+    const nav = stepperRef.current;
+    const pill = nav?.querySelector('.is-current');
+    if (nav && pill && nav.scrollWidth > nav.clientWidth + 1) {
+      const left = pill.offsetLeft - (nav.clientWidth - pill.offsetWidth) / 2;
+      nav.scrollTo({ left, behavior: firstRun.current || prefersReducedMotion() ? 'auto' : 'smooth' });
+    }
+    if (firstRun.current) {
+      firstRun.current = false;
+      return;
+    }
+    const stage = stageRef.current;
+    if (!stage || !matches(STACKED)) return;
+    const head = document.querySelector('.header')?.offsetHeight || 0;
+    const top = stage.getBoundingClientRect().top;
+    if (top < head) window.scrollTo({ top: window.scrollY + top - head - 8, behavior: prefersReducedMotion() ? 'auto' : 'smooth' });
+  }, [lesson.id, idx]);
+
+  // touch: swipe left / right on the stage for the next / previous step
+  const swipe = useRef(null);
+  const onTouchStart = (e) => {
+    const t = e.touches[0];
+    swipe.current = e.touches.length === 1 ? { x: t.clientX, y: t.clientY, at: Date.now() } : null;
+  };
+  const onTouchEnd = (e) => {
+    const s0 = swipe.current;
+    swipe.current = null;
+    const t = e.changedTouches[0];
+    if (!s0 || !t) return;
+    const dx = t.clientX - s0.x;
+    const dy = t.clientY - s0.y;
+    if (Math.abs(dx) > 56 && Math.abs(dx) > Math.abs(dy) * 1.6 && Date.now() - s0.at < 800) (dx < 0 ? goNext : goPrev)();
+  };
 
   const seen = new Set(progress[lesson.id]?.seen || []);
   const chapter = lesson.chapter;
@@ -98,7 +138,7 @@ export default function LessonView({ lesson, step, theme, progress }) {
             </ol>
           </nav>
         </div>
-        <div className={`stage${paused ? ' is-paused' : ''}`}>
+        <div className={`stage${paused ? ' is-paused' : ''}`} ref={stageRef} onTouchStart={onTouchStart} onTouchEnd={onTouchEnd} onTouchCancel={() => (swipe.current = null)}>
           <Scene scene={cur.scene} sceneKey={`${lesson.id}/${idx}`} theme={theme} paused={paused} />
           <div className="stage__hud">
             <span className="stage__paused">
@@ -163,7 +203,7 @@ export default function LessonView({ lesson, step, theme, progress }) {
             <strong>{lesson.title}</strong>
           </span>
         </div>
-        <nav className="stepper" aria-label="Steps">
+        <nav className="stepper" aria-label="Steps" ref={stepperRef}>
           {steps.map((s, i) => {
             const isCur = i === idx;
             const isDone = !isCur && seen.has(i);
