@@ -689,6 +689,14 @@ export const diamond = {
     const tw = p.title ? textWidth(p.title, 13) / 2 + 4 : 0;
     return [Math.min(g.sx - g.A - lab(p.no), g.sx - tw), g.sy - g.B - 4 - (p.title ? 26 : 0), Math.max(g.sx + g.A + lab(p.yes), g.sx + tw), Math.max(g.sy + g.B + 8, P(g.cx, g.cy, g.z)[1] + 8)];
   },
+  /** What link labels keep clear of: the yes / no pills. */
+  labelAvoid(p) {
+    const g = diamondGeom(p);
+    const out = [];
+    if (p.yes) out.push([g.sx + g.A + 6, g.sy - 10, g.sx + g.A + 6 + pillW(p.yes), g.sy + 10]);
+    if (p.no) out.push([g.sx - g.A - 6 - pillW(p.no), g.sy - 10, g.sx - g.A - 6, g.sy + 10]);
+    return out;
+  },
   anchor(p, ref) {
     const g = diamondGeom(p);
     // left / right attach outside the yes / no pills, so links don't run underneath them

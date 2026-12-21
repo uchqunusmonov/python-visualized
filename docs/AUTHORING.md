@@ -225,7 +225,7 @@ across the course:
 | `type`    | primitive name (below)                                            |
 | `at`      | `[x, y, z?]` footprint centre                                     |
 | `color`   | palette name or `#hex`                                            |
-| `opacity` | 0–1 (default 1). `opacity: 0` + a `show` track makes something appear later (at full opacity) |
+| `opacity` | 0–1 (default 1). `opacity: 0` + a `show` track makes something appear later (at full opacity). Faded items keep their text at ≥ 55% opacity so it stays readable |
 | `layer`   | painting layer override                                           |
 | `dim`     | `false` → never dimmed by `focus`                                 |
 
@@ -425,11 +425,13 @@ links: [
 | `kind`  | `line` (default) · `dashed` (marching dashes) · `flow` (dots moving along) · `pipe` (thick orange wire with flowing light) |
 | `route` | `direct` (default, straight) · `xy` (along x, then y) · `yx` (along y, then x) — L-shaped routes look tidier in iso |
 | `arrow` | `true` → arrowhead at `to`                                                          |
-| `label` | text at the middle / corner                                                         |
+| `label` | text above the middle / corner; moved along the link (or below it) when that spot would land on an upright panel or a diamond's yes / no pill |
 | `z`     | height above the floor (default 0.18)                                               |
 | `color` | palette name for `line`/`dashed`/`flow`                                             |
 
-Give links an `id` when they persist across steps so they fade smoothly.
+Give links an `id` when they persist across steps so they fade smoothly. A link fades out with its
+ends: when an item it touches is hidden (`hide`, before its `show`, removed) the link goes with it.
+The camera frames links too — route corners, `via` waypoints and labels stay in view.
 
 **Anchors — pointing at part of an item.** Anywhere an item id is accepted by `links`, `arrow`,
 `tag.to` and `bubble.to`, you can pass `{ id, … }` to target a sub-part:
@@ -450,6 +452,9 @@ items: [{ id: 'n-i', type: 'tag', at: [0, 3], name: 'i', to: { id: 'nums', cell:
 timeline: [{ target: 'n-i', do: 'steps', prop: 'to', values: [0, 1, 2].map((c) => ({ id: 'nums', cell: c })), at: 300, dur: 3000 }],
 ```
 Links with an anchored end are drawn above items (they usually attach to a raised face).
+When an anchor changes (between steps, or a `steps` / `tween` track on `to` / `from`), tags, bubbles
+and links glide between the two **points** — e.g. a tag moving from `{ id, cell: 0 }` to
+`{ id, cell: 3 }` slides along the row.
 
 ### 3.6 Focus
 

@@ -3,9 +3,10 @@
 //  - interp():    deep tween between two prop sets (numbers, #hex colors, arrays, objects)
 //  - timeline:    pure function of time → prop overrides for each item
 //  - viewOf():    bounding box of the scene in screen units (for the camera)
-import { P, mixHex, parseHex, easeInOut, easeOut, U } from './iso.js';
+import { P, mixHex, parseHex, easeInOut, easeOut, U, textWidth } from './iso.js';
 import { pal } from './palette.js';
 import { REGISTRY, resolveType } from './primitives/index.js';
+import { ANCHOR_KEYS } from './schema.js';
 
 export const TRANSITION_MS = 680;
 const DIM = 0.5;
@@ -34,7 +35,7 @@ export function normalize(scene, theme) {
       return;
     }
     const id = raw.id ?? (isLink ? `link:${raw.from}->${raw.to}` : `${type}:${items.size}`);
-    const props = { ...prim.defaults, ...raw, type };
+    const props = { ...prim.defaults, ...raw, type, id };
     if (props.at) props.at = v3(props.at);
     if (props.from && Array.isArray(props.from)) props.from = v3(props.from);
     if (props.to && Array.isArray(props.to)) props.to = v3(props.to);
@@ -73,6 +74,10 @@ function defaultDur(op) {
 }
 
 /* ───────────── interpolation ───────────── */
+const ANCHOR_SET = new Set(ANCHOR_KEYS);
+/** An item reference with a sub-part: { id, cell | line | layer | node | row | col | side }. */
+const isAnchorRef = (r) => !!r && typeof r === 'object' && !Array.isArray(r) && 'id' in r && Object.keys(r).every((k) => ANCHOR_SET.has(k));
+
 export function interp(a, b, e) {
   if (e >= 1 || a === undefined) return b;
   if (e <= 0 && b !== undefined && typeof b !== 'object') return a;
@@ -92,7 +97,10 @@ export function interp(a, b, e) {
     return out;
   }
   if (a && b && typeof a === 'object' && typeof b === 'object' && !Array.isArray(a) && !Array.isArray(b)) {
-    if ('id' in b) return b; // anchors ({ id, cell … }) are discrete; tags/bubbles glide instead
+    if (isAnchorRef(b)) {
+      // two anchors ({ id, cell … }): glide between the points they resolve to (not their indices)
+      return isAnchorRef(a) || isLerpRef(a) ? { id: b.id, _lerp: [a, b, e] } : b;
+    }
     const out = {};
     for (const k of Object.keys(b)) out[k] = interp(a[k], b[k], e);
     return out;
@@ -295,7 +303,27 @@ export function fitBoxOf(target, tl, theme) {
     props.set(key, p);
     return key;
   });
-  return { box: viewOf(list, (k) => props.get(k)), moving };
+  const box = viewOf(list, (k) => props.get(k));
+  // links: their corners / waypoints and their labels (links have no bounds of their own)
+  const lookup = new Map();
+  for (const [it, p] of states) if (it.type !== '__link') lookup.set(it.id, { it, props: p });
+  const panels = panelBoxes([...lookup.values()]);
+  const grow = (x, y) => {
+    box[0] = Math.min(box[0], x); box[1] = Math.min(box[1], y); box[2] = Math.max(box[2], x); box[3] = Math.max(box[3], y);
+  };
+  for (const [it, p] of states) {
+    let pts = null;
+    if (it.type === '__link') pts = linkPoints(p, lookup);
+    else if (it.type === 'arrow' && !it.prim.bounds(p)) {
+      const a = anchorOf(p.from, lookup), b = anchorOf(p.to, lookup);
+      if (a && b) pts = [a, b];
+    }
+    if (!pts) continue;
+    for (const q of pts) grow(...P(...q));
+    const spot = it.type === '__link' ? placeLinkLabel(p.label, pts, panels) : null;
+    if (spot) { grow(spot.box[0], spot.box[1]); grow(spot.box[2], spot.box[3]); }
+  }
+  return { box, moving };
 }
 
 /** Fit a screen bbox into a container: returns a viewBox [x, y, w, h]. */
@@ -309,4 +337,180 @@ export function fitView(bbox, size, camera = {}) {
   const cx = (x0 + x1) / 2 + (camera.offset?.[0] ?? 0) * U, cy = (y0 + y1) / 2 + (camera.offset?.[1] ?? 0) * U;
   const vw = W / scale, vh = H / scale;
   return [cx - vw / 2, cy - vh / 2, vw, vh];
+}
+
+/* ───────────── anchors & link geometry ─────────────
+   `lookup` maps item id → { it, props } (the items as they are drawn this frame). */
+
+function clipToPoly(a, b, poly, pad) {
+  // where the ray a→b (world xy) leaves the convex polygon around a, plus `pad` cells
+  const dx = b[0] - a[0], dy = b[1] - a[1];
+  const len = Math.hypot(dx, dy) || 1;
+  let best = Infinity;
+  for (let i = 0; i < poly.length; i++) {
+    const p = poly[i], q = poly[(i + 1) % poly.length];
+    const ex = q[0] - p[0], ey = q[1] - p[1];
+    const den = dx * ey - dy * ex;
+    if (Math.abs(den) < 1e-9) continue;
+    const t = ((p[0] - a[0]) * ey - (p[1] - a[1]) * ex) / den;
+    const u = ((p[0] - a[0]) * dy - (p[1] - a[1]) * dx) / den;
+    if (t >= 0 && u >= -1e-6 && u <= 1 + 1e-6) best = Math.min(best, t);
+  }
+  if (!isFinite(best)) return a;
+  const t = Math.min(1, best + pad / len);
+  return [a[0] + dx * t, a[1] + dy * t, a[2] + (b[2] - a[2]) * t];
+}
+
+function clipToBox(a, b, box, pad = 0.12) {
+  // returns the point where segment a→b (world xy) leaves the footprint box around a
+  if (!box) return a;
+  const [x0, y0, , x1, y1] = box;
+  const dx = b[0] - a[0], dy = b[1] - a[1];
+  let t = 0;
+  const cands = [];
+  if (dx) cands.push(((dx > 0 ? x1 + pad : x0 - pad) - a[0]) / dx);
+  if (dy) cands.push(((dy > 0 ? y1 + pad : y0 - pad) - a[1]) / dy);
+  t = Math.min(...cands.filter((c) => c >= 0), 1);
+  if (!isFinite(t)) t = 0;
+  return [a[0] + dx * t, a[1] + dy * t, a[2] + (b[2] - a[2]) * t];
+}
+
+/** A reference that is gliding between two anchors (see interp): { id, _lerp: [a, b, t] }. */
+export const isLerpRef = (ref) => !!(ref && typeof ref === 'object' && ref._lerp);
+/** Stable key of a reference (a gliding reference is keyed by where it is going). */
+export const refKey = (ref) => JSON.stringify(isLerpRef(ref) ? ref._lerp[1] : ref);
+
+/** Resolve an item reference to a world point: 'id' (top centre), [x,y,z], or { id, cell|line|layer|node|row|col }. */
+export function anchorOf(ref, lookup) {
+  if (!ref) return null;
+  if (Array.isArray(ref)) return [ref[0], ref[1], ref[2] ?? 0];
+  if (isLerpRef(ref)) {
+    const [ra, rb, t] = ref._lerp;
+    const a = anchorOf(ra, lookup), b = anchorOf(rb, lookup);
+    if (!a || !b) return b || a;
+    return a.map((v, i) => v + (b[i] - v) * t);
+  }
+  const id = refId(ref);
+  const f = lookup.get(id);
+  if (!f) return null;
+  if (typeof ref === 'object' && f.it.prim.anchor) {
+    const pt = f.it.prim.anchor(f.props, ref);
+    if (pt && pt.every(Number.isFinite)) return pt;
+  }
+  return topOf(f.it, f.props);
+}
+
+function endpoint(ref, lookup, z) {
+  if (Array.isArray(ref)) return { pt: [ref[0], ref[1], ref[2] ?? z], box: null };
+  if (ref && typeof ref === 'object') {
+    const pt = anchorOf(ref, lookup);
+    return pt ? { pt, box: null } : null;
+  }
+  const f = lookup.get(ref);
+  if (!f) return null;
+  if (f.it.prim.linkTarget) return { id: ref, f, box: null }; // resolved once the other end is known
+  const b = boundsOf(f.it, f.props);
+  if (!b) return { pt: f.props.at || [0, 0, z], box: null };
+  return { pt: [(b[0] + b[3]) / 2, (b[1] + b[4]) / 2, b[2] + z], box: b, poly: f.it.prim.footPoly?.(f.props) };
+}
+
+/** World polyline of a link (clipped to its endpoints' footprints), or null. */
+export function linkPoints(p, lookup) {
+  const A = endpoint(p.from, lookup, p.z), B = endpoint(p.to, lookup, p.z);
+  if (!A || !B) return null;
+  // items that pick their own attachment point (a tree attaches at its nearest node)
+  const toward = (E) => (E.pt ? E.pt : boundsOf(E.f.it, E.f.props) ? topOf(E.f.it, E.f.props) : E.f.props.at || [0, 0, 0]);
+  const firstVia = Array.isArray(p.via) && p.via.length ? p.via : null;
+  if (!A.pt) A.pt = A.f.it.prim.linkTarget(A.f.props, firstVia ? v3(firstVia[0]) : toward(B));
+  if (!B.pt) B.pt = B.f.it.prim.linkTarget(B.f.props, firstVia ? v3(firstVia[firstVia.length - 1]) : A.pt);
+  let pts;
+  if (firstVia) pts = [A.pt, ...p.via.map((q) => [q[0], q[1], q[2] ?? p.z]), B.pt];
+  else if (p.route === 'xy') pts = [A.pt, [B.pt[0], A.pt[1], A.pt[2]], B.pt];
+  else if (p.route === 'yx') pts = [A.pt, [A.pt[0], B.pt[1], A.pt[2]], B.pt];
+  else pts = [A.pt, B.pt];
+  pts = pts.filter((q, i) => i === 0 || Math.hypot(q[0] - pts[i - 1][0], q[1] - pts[i - 1][1]) > 0.01);
+  if (pts.length < 2) return null;
+  const clip = (E, a, b, pad) => (E.poly ? clipToPoly(a, b, E.poly, pad) : clipToBox(a, b, E.box, pad));
+  pts[0] = clip(A, pts[0], pts[1], 0.12);
+  const n = pts.length;
+  pts[n - 1] = clip(B, pts[n - 1], pts[n - 2], p.arrow ? 0.22 : 0.12);
+  return pts;
+}
+
+/** Screen point where a link's label sits by default (above the middle of its polyline). */
+export function linkMid(pts) {
+  const n = pts.length;
+  const mid = n % 2 === 1 ? pts[(n - 1) / 2] : pts[n / 2 - 1].map((v, i) => (v + pts[n / 2][i]) / 2);
+  return P(...mid);
+}
+
+/**
+ * Screen boxes a link label must not cover, among the visible `entries` ({ it, props }): upright
+ * panels (code, table, grid, screen) and whatever a primitive lists in `labelAvoid` (diamond pills).
+ */
+export function panelBoxes(entries) {
+  const out = [];
+  for (const { it, props } of entries) {
+    if ((props.opacity ?? 1) * (props._vis ?? 1) * Math.min(props._in ?? 1, props._out ?? 1) < 0.05) continue;
+    if (it.prim.labelAvoid) for (const b of it.prim.labelAvoid(props)) out.push({ id: it.id, b });
+    else if (it.prim.fitByScreen && it.prim.screenBox) {
+      const b = it.prim.screenBox(props);
+      if (b) out.push({ id: it.id, b });
+    }
+  }
+  return out;
+}
+
+const LABEL_FS = 12;
+/**
+ * Where a link's label goes: above the middle of the link unless that lands on an upright
+ * panel or a diamond's yes / no pill; then the first spot along the link (above or below it) that
+ * stays clear. Returns { x, y, box } (text centre in screen px and its box), or null.
+ */
+export function placeLinkLabel(label, pts, panels) {
+  if (!label || !pts || pts.length < 2) return null;
+  const w = textWidth(label, LABEL_FS) * 1.06 + 8, h = 17;
+  const sp = pts.map((q) => P(...q));
+  const seg = [];
+  let total = 0;
+  for (let i = 1; i < sp.length; i++) {
+    const l = Math.hypot(sp[i][0] - sp[i - 1][0], sp[i][1] - sp[i - 1][1]);
+    seg.push(l);
+    total += l;
+  }
+  const at = (f) => {
+    let d = f * total;
+    for (let i = 0; i < seg.length; i++) {
+      if (d <= seg[i] || i === seg.length - 1) {
+        const t = seg[i] ? Math.min(1, d / seg[i]) : 0;
+        return [sp[i][0] + (sp[i + 1][0] - sp[i][0]) * t, sp[i][1] + (sp[i + 1][1] - sp[i][1]) * t];
+      }
+      d -= seg[i];
+    }
+    return sp[sp.length - 1];
+  };
+  const boxAt = (x, y) => [x - w / 2, y - h / 2, x + w / 2, y + h / 2];
+  const overlap = (b) => {
+    let a = 0;
+    for (const { b: q } of panels || []) {
+      const ox = Math.min(b[2], q[2]) - Math.max(b[0], q[0]), oy = Math.min(b[3], q[3]) - Math.max(b[1], q[1]);
+      if (ox > 0 && oy > 0) a += ox * oy;
+    }
+    return a;
+  };
+  const [mx0, my0] = linkMid(pts);
+  const first = { x: mx0, y: my0 - 16 };
+  first.box = boxAt(first.x, first.y);
+  if (overlap(first.box) <= 0) return first;
+  let best = first, bestA = overlap(first.box);
+  for (const f of [0.5, 0.36, 0.64, 0.22, 0.78, 0.1, 0.9]) {
+    const [x, y] = at(f);
+    for (const dy of [-16, 17, -30, 31]) {
+      const c = { x, y: y + dy, box: boxAt(x, y + dy) };
+      const a = overlap(c.box);
+      if (a <= 0) return c;
+      if (a < bestA) { best = c; bestA = a; }
+    }
+  }
+  return best;
 }

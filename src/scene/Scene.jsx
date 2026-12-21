@@ -8,9 +8,11 @@
 import { useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
 import { P, U, C, S, fmt, pathOf, rrect, easeInOut } from './iso.js';
 import { STAGE, pal } from './palette.js';
-import { LINK, normalize, interp, indexTimeline, applyTimeline, fitBoxOf, fitView, topOf, boundsOf, refId, TRANSITION_MS } from './engine.js';
+import { LINK, normalize, interp, indexTimeline, applyTimeline, fitBoxOf, fitView, topOf, boundsOf, refId, anchorOf, linkPoints, placeLinkLabel, panelBoxes, refKey, TRANSITION_MS } from './engine.js';
 
 const fitCache = new WeakMap();
+/** Text on faded / dimmed items stays at least this opaque. */
+const TEXT_FLOOR = 0.55;
 const GLIDE_MS = 520;
 
 function useReducedMotion() {
@@ -140,6 +142,7 @@ export default function Scene({ scene, sceneKey, theme = 'light', paused = false
   const stage = STAGE[theme] || STAGE.light;
   const lookup = new Map(frame.map((f) => [f.it.id, f]));
   if (!E.glides) E.glides = new Map();
+  let panels = null;
   const ctx = {
     theme,
     stage,
@@ -148,6 +151,10 @@ export default function Scene({ scene, sceneKey, theme = 'light', paused = false
       return f ? topOf(f.it, f.props) : null;
     },
     get: (id) => lookup.get(id),
+    lookup,
+    refKey,
+    /** Screen boxes link labels keep clear of (upright panels, diamond pills). */
+    panels: () => (panels ??= panelBoxes(frame)),
     /** World point of a reference: 'id' (top centre), [x,y,z], or { id, cell|line|layer|node|row|col }. */
     anchor: (ref) => anchorOf(ref, lookup),
     /**
@@ -221,11 +228,29 @@ export default function Scene({ scene, sceneKey, theme = 'light', paused = false
   );
 }
 
+/** How visible a link end is: hidden / fading items count fully, faint ones only partly. */
+function endVis(ref, ctx) {
+  const id = refId(ref);
+  if (!id) return 1;
+  const f = ctx.get(id);
+  if (!f) return 0;
+  const p = f.props;
+  return (p._vis ?? 1) * Math.min(p._in ?? 1, p._out ?? 1) * Math.min(1, (p.opacity ?? 1) / 0.5);
+}
+
 function Entity({ it, props, ctx, overlay = false }) {
   const inF = props._in ?? 1;
   const outF = props._out ?? 1;
-  const op = (props.opacity ?? 1) * (props._vis ?? 1) * Math.min(inF, outF) * (props._dim ?? 1);
+  // `base` is how faded the item is by design (opacity, focus dimming); `trans` its fade in / out
+  const base = (props.opacity ?? 1) * (props._dim ?? 1);
+  let trans = (props._vis ?? 1) * Math.min(inF, outF);
+  // a link fades with its endpoints (an end that is hidden or fading out takes the link along)
+  if (it.type === '__link') trans *= Math.min(endVis(props.from, ctx), endVis(props.to, ctx));
+  let op = base * trans;
   if (op <= 0.003) return null;
+  // faded items keep their faded look, but their text never drops below TEXT_FLOOR
+  const lift = it.type !== '__link' && base >= 0.12 && base < TEXT_FLOOR;
+  if (lift && overlay) op = TEXT_FLOOR * trans; // overlays are titles and labels: text only
   const pulse = props._pulse || 0;
   const blink = props._blink || 0;
   let body;
@@ -266,6 +291,20 @@ function Entity({ it, props, ctx, overlay = false }) {
       );
     }
   }
+  if (lift && !overlay) {
+    const extra = (TEXT_FLOOR - base) / (1 - base);
+    return (
+      <g className="pv-ent" data-id={it.id} opacity={fmt(blink ? trans * 0.25 : trans)} transform={transform}>
+        <g opacity={fmt(base)}>
+          {ring}
+          {body}
+        </g>
+        <g className="pv-textonly" opacity={fmt(extra)} aria-hidden="true">
+          {body}
+        </g>
+      </g>
+    );
+  }
   return (
     <g className="pv-ent" data-id={it.id} opacity={fmt(blink ? op * 0.25 : op)} transform={transform}>
       {ring}
@@ -275,92 +314,14 @@ function Entity({ it, props, ctx, overlay = false }) {
 }
 
 /* ───────────── links ───────────── */
-function clipToPoly(a, b, poly, pad) {
-  // where the ray a→b (world xy) leaves the convex polygon around a, plus `pad` cells
-  const dx = b[0] - a[0], dy = b[1] - a[1];
-  const len = Math.hypot(dx, dy) || 1;
-  let best = Infinity;
-  for (let i = 0; i < poly.length; i++) {
-    const p = poly[i], q = poly[(i + 1) % poly.length];
-    const ex = q[0] - p[0], ey = q[1] - p[1];
-    const den = dx * ey - dy * ex;
-    if (Math.abs(den) < 1e-9) continue;
-    const t = ((p[0] - a[0]) * ey - (p[1] - a[1]) * ex) / den;
-    const u = ((p[0] - a[0]) * dy - (p[1] - a[1]) * dx) / den;
-    if (t >= 0 && u >= -1e-6 && u <= 1 + 1e-6) best = Math.min(best, t);
-  }
-  if (!isFinite(best)) return a;
-  const t = Math.min(1, best + pad / len);
-  return [a[0] + dx * t, a[1] + dy * t, a[2] + (b[2] - a[2]) * t];
-}
-
-function clipToBox(a, b, box, pad = 0.12) {
-  // returns the point where segment a→b (world xy) leaves the footprint box around a
-  if (!box) return a;
-  const [x0, y0, , x1, y1] = box;
-  const dx = b[0] - a[0], dy = b[1] - a[1];
-  let t = 0;
-  const cands = [];
-  if (dx) cands.push(((dx > 0 ? x1 + pad : x0 - pad) - a[0]) / dx);
-  if (dy) cands.push(((dy > 0 ? y1 + pad : y0 - pad) - a[1]) / dy);
-  t = Math.min(...cands.filter((c) => c >= 0), 1);
-  if (!isFinite(t)) t = 0;
-  return [a[0] + dx * t, a[1] + dy * t, a[2] + (b[2] - a[2]) * t];
-}
-
-/** Resolve an item reference to a world point (see ctx.anchor). */
-function anchorOf(ref, lookup) {
-  if (!ref) return null;
-  if (Array.isArray(ref)) return [ref[0], ref[1], ref[2] ?? 0];
-  const id = refId(ref);
-  const f = lookup.get(id);
-  if (!f) return null;
-  if (typeof ref === 'object' && f.it.prim.anchor) {
-    const pt = f.it.prim.anchor(f.props, ref);
-    if (pt) return pt;
-  }
-  return topOf(f.it, f.props);
-}
-
-function endpoint(ref, ctx, z) {
-  if (Array.isArray(ref)) return { pt: [ref[0], ref[1], ref[2] ?? z], box: null };
-  if (ref && typeof ref === 'object') {
-    const pt = ctx.anchor(ref);
-    return pt ? { pt, box: null } : null;
-  }
-  const f = ctx.get(ref);
-  if (!f) return null;
-  const b = boundsOf(f.it, f.props);
-  if (!b) return { pt: f.props.at || [0, 0, z], box: null };
-  return { pt: [(b[0] + b[3]) / 2, (b[1] + b[4]) / 2, b[2] + z], box: b, poly: f.it.prim.footPoly?.(f.props) };
-}
-
-function linkPoints(p, ctx) {
-  const A = endpoint(p.from, ctx, p.z), B = endpoint(p.to, ctx, p.z);
-  if (!A || !B) return null;
-  let pts;
-  if (Array.isArray(p.via) && p.via.length) pts = [A.pt, ...p.via.map((q) => [q[0], q[1], q[2] ?? p.z]), B.pt];
-  else if (p.route === 'xy') pts = [A.pt, [B.pt[0], A.pt[1], A.pt[2]], B.pt];
-  else if (p.route === 'yx') pts = [A.pt, [A.pt[0], B.pt[1], A.pt[2]], B.pt];
-  else pts = [A.pt, B.pt];
-  pts = pts.filter((q, i) => i === 0 || Math.hypot(q[0] - pts[i - 1][0], q[1] - pts[i - 1][1]) > 0.01);
-  if (pts.length < 2) return null;
-  const clip = (E, a, b, pad) => (E.poly ? clipToPoly(a, b, E.poly, pad) : clipToBox(a, b, E.box, pad));
-  pts[0] = clip(A, pts[0], pts[1], 0.12);
-  const n = pts.length;
-  pts[n - 1] = clip(B, pts[n - 1], pts[n - 2], p.arrow ? 0.22 : 0.12);
-  return pts;
-}
-
 function linkLabel(p, ctx) {
   if (!p.label) return null;
-  const pts = linkPoints(p, ctx);
-  if (!pts) return null;
+  const pts = linkPoints(p, ctx.lookup);
+  const spot = placeLinkLabel(p.label, pts, ctx.panels());
+  if (!spot) return null;
   const st = ctx.stage;
-  const mid = pts.length % 2 === 1 ? pts[(pts.length - 1) / 2] : pts[pts.length / 2 - 1].map((v, i) => (v + pts[pts.length / 2][i]) / 2);
-  const [sx, sy] = P(...mid);
   return (
-    <text x={sx} y={sy - 12} fontSize={12} fontWeight={700} fill={st.floorInk} textAnchor="middle" paintOrder="stroke" stroke={st.halo} strokeWidth={4} strokeLinejoin="round">
+    <text x={spot.x} y={spot.y} fontSize={12} fontWeight={700} fill={st.floorInk} textAnchor="middle" dominantBaseline="central" paintOrder="stroke" stroke={st.halo} strokeWidth={4} strokeLinejoin="round">
       {p.label}
     </text>
   );
@@ -368,7 +329,7 @@ function linkLabel(p, ctx) {
 LINK.overlay = linkLabel;
 
 function Link({ p, ctx }) {
-  const pts = linkPoints(p, ctx);
+  const pts = linkPoints(p, ctx.lookup);
   if (!pts) return null;
   const d = pathOf(pts.map((q) => P(...q)), false);
   const st = ctx.stage;

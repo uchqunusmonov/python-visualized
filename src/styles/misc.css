@@ -55,6 +55,9 @@
 .pv-spin { animation: pv-spin 1.6s linear infinite; }
 @keyframes pv-spin { to { stroke-dashoffset: -36px; } }
 .pv-blink { animation: pv-blink 1s steps(2, end) infinite; }
+/* a faded item's text is drawn a second time on top so it stays readable (see Scene.jsx) */
+.pv-textonly { visibility: hidden; pointer-events: none; }
+.pv-textonly text { visibility: visible; }
 @keyframes pv-blink { 50% { opacity: 0.2; } }
 @media (prefers-reduced-motion: reduce) {
   .pv-ring, .pv-flow, .pv-dash, .pv-spin, .pv-blink { animation: none; }

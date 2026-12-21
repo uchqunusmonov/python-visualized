@@ -1,5 +1,5 @@
 // Marks: tag (a Python name pinned in the scene, with a string to an object), arrow, label, bubble.
-import { P, U, fmt, pathOf, textWidth } from '../iso.js';
+import { P, U, C, S, fmt, pathOf, textWidth } from '../iso.js';
 import { FaceText, MONO } from './common.jsx';
 
 const xyz = (at) => [at?.[0] ?? 0, at?.[1] ?? 0, at?.[2] ?? 0];
@@ -29,7 +29,7 @@ export const tag = {
     let string = null;
     // `to` may be an id or a sub-part ({ id, cell | line | layer | node | row }); when it
     // changes (between steps or on the timeline) the string glides to the new target.
-    const target = p.to ? ctx.glide('tag:' + p.id, JSON.stringify(p.to), ctx.anchor(p.to)) : p.toPoint ? xyz(p.toPoint) : null;
+    const target = p.to ? ctx.glide('tag:' + p.id, ctx.refKey(p.to), ctx.anchor(p.to)) : p.toPoint ? xyz(p.toPoint) : null;
     if (target) {
       const [tx, ty] = P(...target);
       const fromRight = tx >= b.sx;
@@ -128,8 +128,21 @@ export const label = {
   defaults: { face: 'top', size: 14, weight: 700, anchor: 'start' },
   bounds(p) {
     const [x, y, z] = xyz(p.at);
-    const w = textWidth(p.text, p.size) / U;
-    return [x - (p.anchor === 'start' ? 0 : w / 2), y, z, x + w, y + 0.3, z];
+    return [x, y, z, x, y, z];
+  },
+  /** The text's real extent on its face (the camera keeps all of it in view). */
+  screenBox(p) {
+    const [x, y, z] = xyz(p.at);
+    const s = String(p.text ?? '');
+    const w = textWidth(p.upper ? s.toUpperCase() : s, p.size, !!p.mono) * (p.upper ? 1.12 : 1.05);
+    const x0 = p.anchor === 'middle' ? -w / 2 : p.anchor === 'end' ? -w : 0;
+    const h = p.size * 0.62;
+    const [ox, oy] = P(x, y, z);
+    // local text axes (px) → screen, per face (see faceMatrix)
+    const M = { front: [C, S, 0, 1], side: [C, -S, 0, 1], top: [C, S, -C, S], 'top-y': [C, -S, C, S] }[p.face] || [1, 0, 0, 1];
+    const pts = [[x0, -h], [x0 + w, -h], [x0, h], [x0 + w, h]].map(([lx, ly]) => [ox + M[0] * lx + M[2] * ly, oy + M[1] * lx + M[3] * ly]);
+    const xs = pts.map((q) => q[0]), ys = pts.map((q) => q[1]);
+    return [Math.min(...xs), Math.min(...ys), Math.max(...xs), Math.max(...ys)];
   },
   render(p, ctx) {
     const [x, y, z] = xyz(p.at);
@@ -176,7 +189,7 @@ export const bubble = {
     return [Math.min(b.x0, b.ax), Math.min(b.y0, b.ay), Math.max(b.x1, b.ax), Math.max(b.y1, b.ay)];
   },
   render(p, ctx) {
-    const b = bubbleBox(p, p.to ? ctx.glide('bubble:' + p.id, JSON.stringify(p.to), ctx.anchor(p.to)) : null);
+    const b = bubbleBox(p, p.to ? ctx.glide('bubble:' + p.id, ctx.refKey(p.to), ctx.anchor(p.to)) : null);
     const accent = p.tone === 'accent';
     const dark = p.tone === 'dark';
     const fill = accent ? '#cf7b57' : dark ? '#2d2522' : ctx.stage.bubble;
