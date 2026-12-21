@@ -28,7 +28,7 @@ const namesAndObjects = {
   id: 'names-and-objects',
   title: 'Names, Objects and Memory',
   summary:
-    'What a variable really is: a name in a table, pointing at an object in memory. How assignment moves names, how objects die, and why `is` is not `==`.',
+    'What a variable really is: a name in a table, pointing at an object in memory. How assignment moves names, how objects die, and why the is operator is not the same as ==.',
   minutes: 9,
   learn: [
     'Every value is an object: identity, type, value',
@@ -128,7 +128,7 @@ const namesAndObjects = {
           obj('o300', [5, 1.6], '300'),
           name('n-x', [0.6, 1.4], 'x', 'o300'),
           name('n-y', [0.6, 3.4], 'y', 'o300'),
-          { id: 'q-is', type: 'chip', at: [7.8, 4.2, 0.02], text: 'x is y  →  True', color: 'accent', size: 'md' },
+          { id: 'q-is', type: 'chip', at: [8.2, 1.0, 0.02], text: 'x is y  →  True', color: 'accent', size: 'md' },
         ],
         focus: ['n-y', 'o300', 'ns'],
         timeline: {
@@ -204,7 +204,7 @@ const namesAndObjects = {
           heapZone,
           { id: 'lst', type: 'cells', at: [5.4, 1.8, 0.02], values: ['1', '2'], label: 'list', color: 'peach', indices: false },
           { id: 'none', type: 'box', at: [8.6, 3.4], w: 1.2, d: 1.2, h: 0.7, color: 'gray', label: 'None', labelSize: 13 },
-          { id: 'rc', type: 'chip', at: [8.6, 1.2, 0.02], text: 'refcount 0', color: 'accent', size: 'sm' },
+          { id: 'rc', type: 'chip', at: [5.4, 3.0, 0.02], text: 'refcount 0', color: 'accent', size: 'sm' },
           name('n-a', [0.6, 1.4], 'a', 'lst'),
           name('n-b', [0.6, 3.4], 'b', 'none'),
         ],
@@ -236,7 +236,7 @@ const namesAndObjects = {
         'Counting alone never frees such a **cycle**. CPython’s **cyclic garbage collector** runs from time to time, finds groups nothing outside can reach, and frees them.',
       ],
       blocks: [
-        { type: 'code', title: 'cycle.py', code: CYCLE_CODE.join('\n'), highlight: 5 },
+        { type: 'code', title: 'cycle.py', code: CYCLE_CODE.join('\n'), highlight: [5, 6] },
         { type: 'callout', tone: 'tip', text: '`gc.collect()` runs a collection now and returns how many unreachable objects it found: here, the 2 lists.' },
       ],
       scene: {
@@ -273,6 +273,8 @@ const namesAndObjects = {
             { target: 'gc', do: 'pulse', at: 4100 },
             { target: 'la', do: 'hide', at: 4600, dur: 500 },
             { target: 'lb', do: 'hide', at: 4600, dur: 500 },
+            { target: 'l-ab', do: 'hide', at: 4600, dur: 500 },
+            { target: 'l-ba', do: 'hide', at: 4600, dur: 500 },
           ],
           duration: 6600,
         },
@@ -283,7 +285,7 @@ const namesAndObjects = {
     {
       short: 'is vs ==',
       kind: 'problem',
-      title: '`is` is not `==`',
+      title: 'Same value is not same object',
       body: [
         '`==` asks: **equal values**? `is` asks: **the same object**? Two different objects can hold equal values.',
         'CPython creates the ints **−5 to 256** once, at startup, and reuses them. So `is` seems to work for small numbers, then "breaks" at 257. Compare values with `==`; keep `is` for `None`.',
@@ -295,7 +297,7 @@ const namesAndObjects = {
       scene: {
         items: [
           { id: 'cache', type: 'zone', at: [1.6, 1.6], w: 5.4, d: 2.6, color: 'mint' },
-          { id: 'cache-l', type: 'label', at: [-1, 0.1], text: 'small-int cache: −5 … 256', size: 13, upper: true },
+          { id: 'cache-l', type: 'label', at: [-1, -0.4], text: 'small-int cache: −5 … 256', size: 13, upper: true },
           { id: 's-5', type: 'box', at: [-0.4, 1.6], w: 0.8, d: 0.8, h: 0.5, color: 'mint', label: '-5', labelSize: 12 },
           { id: 's-dots', type: 'box', at: [0.7, 1.6], w: 0.8, d: 0.8, h: 0.5, color: 'mint', label: '…', labelSize: 12, opacity: 0.6 },
           { id: 's255', type: 'box', at: [1.8, 1.6], w: 0.8, d: 0.8, h: 0.5, color: 'mint', label: '255', labelSize: 11 },
@@ -308,7 +310,7 @@ const namesAndObjects = {
           name('n-d', [9.2, 3.4], 'd', 'c2'),
           { id: 'r1', type: 'chip', at: [2.8, 6.2, 0.02], text: 'a is b  →  True', color: 'mint', size: 'sm' },
           { id: 'r2', type: 'chip', at: [8.2, 5, 0.02], text: 'c is d  →  False', color: 'rose', size: 'sm' },
-          { id: 'r3', type: 'chip', at: [8.2, 6.2, 0.02], text: 'c == d  →  True', color: 'mint', size: 'sm' },
+          { id: 'r3', type: 'chip', at: [8.2, 6.5, 0.02], text: 'c == d  →  True', color: 'mint', size: 'sm' },
         ],
         focus: ['s256', 'c1', 'c2', 'r1', 'r2', 'r3'],
         timeline: {
@@ -385,7 +387,7 @@ const CALL_CODE = [
 const callCode = (extra = {}) => ({ id: 'code', type: 'code', at: [0, -3], title: 'calls.py', lines: CALL_CODE, ...extra });
 const callStack = (layers, extra = {}) => ({ id: 'calls', type: 'stack', at: [5, 2.2], w: 3.2, d: 1.6, layerH: 0.6, title: 'call stack', layers, minLayers: 3, mono: true, labelSize: 13, ...extra });
 const globalsT = (rows, extra = {}) => ({ id: 'glob', type: 'table', at: [7.6, -3], title: 'globals', color: 'sky', rows, minRows: 3, ...extra });
-const localsT = (title, rows, extra = {}) => ({ id: 'loc', type: 'table', at: [9.4, 1], title, color: 'peach', rows, minRows: 2, ...extra });
+const localsT = (title, rows, extra = {}) => ({ id: 'loc', type: 'table', at: [10.6, 1], title, color: 'peach', rows, minRows: 2, ...extra });
 
 const F = {
   mod: { label: '<module>', color: 'sand' },
@@ -507,10 +509,10 @@ const framesCallStack = {
       scene: {
         items: [
           callStack([F.mod, F.ss]),
-          { id: 'frame', type: 'table', at: [2.4, -1.6], title: 'frame · sum_squares', color: 'peach', rows: [['code', 'sum_squares'], ['locals', 'a = 3, b = 4'], ['value stack', 'square, 3'], ['next instr', 'CALL 1'], ['back', '→ <module> frame']] },
+          { id: 'frame', type: 'table', at: [11.4, -1.0], title: 'frame · sum_squares', color: 'peach', rows: [['code', 'sum_squares'], ['locals', 'a = 3, b = 4'], ['value stack', 'square, 3'], ['next instr', 'CALL 1'], ['back', '→ <module> frame']] },
         ],
         links: [
-          { id: 'l-frame', from: 'frame', to: 'calls', kind: 'dashed', route: 'yx', label: 'top frame' },
+          { id: 'l-frame', from: 'frame', to: 'calls', kind: 'dashed', label: 'top frame' },
         ],
         focus: ['frame', 'calls'],
         timeline: {
@@ -539,7 +541,7 @@ const framesCallStack = {
           callCode({ highlight: 5 }),
           callStack([F.mod, F.ss]),
           localsT('sum_squares locals', [['a', '3'], ['b', '4']]),
-          { id: 'expr', type: 'chip', at: [5, 5, 0.02], text: '25', color: 'accent', size: 'md', mono: true },
+          { id: 'expr', type: 'chip', at: [4.6, 5.8, 0.02], text: '25', color: 'accent', size: 'md', mono: true },
         ],
         links: [
           { id: 'l-loc', from: 'calls', to: 'loc', kind: 'dashed', route: 'xy' },
@@ -618,10 +620,10 @@ const framesCallStack = {
         items: [
           { id: 'code', type: 'code', at: [0.4, -2.6], title: 'down.py', lines: ['def down(n):', '    return down(n + 1)', '', 'down(0)'], highlight: 2 },
           callStack(REC_LAYERS[5], { at: [6.4, 2.4] }),
-          { id: 'depth', type: 'chip', at: [6.4, 4.8, 0.02], text: 'depth 1000', color: 'rose', size: 'md' },
+          { id: 'depth', type: 'chip', at: [6.4, 5.6, 0.02], text: 'depth 1000', color: 'rose', size: 'md' },
           { id: 'term', type: 'screen', at: [11.6, -0.6], w: 6.6, rows: 3, lines: ['$ python3 down.py', 'RecursionError: maximum recursion', '  depth exceeded'] },
         ],
-        links: [{ id: 'l-rec', from: 'calls', to: 'term', kind: 'flow', route: 'xy', arrow: true }],
+        links: [{ id: 'l-rec', from: 'calls', to: 'term', kind: 'flow', arrow: true }],
         focus: ['calls', 'depth', 'term'],
         timeline: {
           tracks: [
@@ -751,8 +753,8 @@ const errorsAtEachStage = {
           pvm({ busy: true }),
           { id: 'e-syn', type: 'chip', at: [3, 4.2, 0.02], text: 'SyntaxError', color: 'rose', size: 'md' },
           { id: 'e-run', type: 'chip', at: [7.4, 4.2, 0.02], text: 'NameError, TypeError, …', color: 'rose', size: 'sm' },
-          { id: 'ph1', type: 'label', at: [3, 5.6], text: '1 · before running', size: 13, upper: true },
-          { id: 'ph2', type: 'label', at: [7.4, 5.6], text: '2 · while running', size: 13, upper: true },
+          { id: 'ph1', type: 'label', at: [3, 6.9], text: '1 · before running', size: 13, upper: true, anchor: 'middle' },
+          { id: 'ph2', type: 'label', at: [7.4, 6.9], text: '2 · while running', size: 13, upper: true, anchor: 'middle' },
         ],
         links: pipeLinks,
         focus: ['compiler', 'pvm', 'e-syn', 'e-run'],
@@ -868,7 +870,7 @@ const errorsAtEachStage = {
           { id: 'exc', type: 'chip', at: [2.6, 2.4, 2.1], text: 'ZeroDivisionError', color: 'rose', size: 'sm', face: 'front' },
           { id: 'term', type: 'screen', at: [12, -1.6], w: 7, rows: 6, fontSize: 11, lineH: 0.44, lines: ['$ python3 stats.py', ...STATS_TB.slice(0, 2), '  …', STATS_TB[9]] },
         ],
-        links: [{ id: 'l-tb', from: 'calls', to: 'term', kind: 'flow', route: 'xy', color: 'rose', arrow: true }],
+        links: [{ id: 'l-tb', from: 'calls', to: 'term', kind: 'flow', color: 'rose', arrow: true }],
         focus: ['calls', 'exc', 'term'],
         timeline: {
           tracks: [
@@ -905,7 +907,7 @@ const errorsAtEachStage = {
           { id: 'exc', type: 'chip', at: [2.6, 2.4, 2.1], text: 'ZeroDivisionError', color: 'rose', size: 'sm', face: 'front' },
           { id: 'term', type: 'screen', at: [11.6, -1.6], w: 4, rows: 4, lines: ['$ python3 stats.py', 'no scores', 'done'] },
         ],
-        links: [{ id: 'l-tb', from: 'calls', to: 'term', kind: 'flow', route: 'xy', color: 'mint', arrow: true }],
+        links: [{ id: 'l-tb', from: 'calls', to: 'term', kind: 'flow', color: 'mint', arrow: true }],
         focus: ['calls', 'exc', 'term'],
         timeline: {
           tracks: [
@@ -939,7 +941,7 @@ const errorsAtEachStage = {
         items: [
           { id: 'term', type: 'screen', at: [2.6, -1.6], w: 7.4, rows: 11, fontSize: 11.5, lineH: 0.42, lines: STATS_TB, title: 'Traceback · python3 stats.py' },
           callStack([E.mod, E.rep, E.avg], { at: [9.6, 2.2] }),
-          { id: 'read', type: 'chip', at: [9.6, 4.6, 0.02], text: 'what: ZeroDivisionError', color: 'accent', size: 'md' },
+          { id: 'read', type: 'chip', at: [9.6, 5.4, 0.02], text: 'what: ZeroDivisionError', color: 'accent', size: 'md' },
         ],
         links: [{ id: 'l-tb', from: 'term', to: 'calls', kind: 'dashed', route: 'xy', label: 'same frames' }],
         focus: ['term', 'calls', 'read'],

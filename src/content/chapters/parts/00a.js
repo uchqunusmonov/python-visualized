@@ -175,7 +175,7 @@ const tokens = {
       scene: {
         items: [
           shop({ at: [0.6, -3.2], highlight: 3 }),
-          { id: 'istack', type: 'stack', at: [9.4, -1.6], w: 2, d: 1.4, layers: [{ label: '0', color: 'sand' }], minLayers: 2, title: 'indent stack', mono: true },
+          { id: 'istack', type: 'stack', at: [9.4, -1.6], w: 2, d: 1.4, layers: [{ label: '0', color: 'sand' }], minLayers: 2, title: 'indent stack', mono: true, labelSize: 18 },
           tokRow('tok3', TOK_3, [3.4, 2.6], { label: 'line 3' }),
           tokRow('tok4', TOK_4, [2.1, 5.4], { label: 'end', cellW: 1.9 }),
         ],
@@ -255,7 +255,7 @@ const tokens = {
             values: ['p', 'r', 'i', 'n', 't', '(', '"', 'h', 'i', ')', '\\n'],
           },
           { id: 'err', type: 'box', at: [8.6, 4.4], w: 2.6, d: 1.4, h: 0.6, color: 'rose', label: 'SyntaxError', labelSize: 13 },
-          { id: 'b-str', type: 'bubble', at: [5.25, 1.4, 0.4], text: 'a string starts…', offset: [-40, -70], size: 13 },
+          { id: 'b-str', type: 'bubble', at: [5.25, 1.4, 0.4], text: 'a string starts…', offset: [50, -95], size: 13 },
         ],
         links: [{ id: 'l-err', from: 'chars3', to: 'err', kind: 'dashed', route: 'yx' }],
         focus: ['chars3', 'err'],
@@ -304,7 +304,7 @@ const tokens = {
           tokRow('tok1', TOK_1, [9.2, -0.4], { indices: false }),
           tokRow('tok2', TOK_2, [10.4, 1.8], { indices: false }),
           tokRow('tok3', TOK_3, [10.4, 4.0], { indices: false }),
-          tokRow('tok4', TOK_4, [8.7, 6.2], { indices: false, cellW: 1.9 }),
+          tokRow('tok4', TOK_4.map((t) => ({ ...t, v: t.index })), [9.0, 6.2], { indices: false, cellW: 2.3, fontSize: 11.5 }),
         ],
         links: [
           { id: 'l-in', from: 'editor', to: 'cpython', kind: 'flow', route: 'yx' },
@@ -436,10 +436,9 @@ const parsingAst = {
           tracks: [
             { target: 'ptok', do: 'tween', prop: 'reveal', from: 0, to: 8, at: 200, dur: 1400, ease: 'linear' },
             { target: 'g-a', do: 'show', at: 1900 },
-            { target: 'ptok', do: 'steps', prop: 'highlight', values: [[2, 3, 4], [4, 5, 6], []], at: 1900, dur: 4200 },
+            { target: 'ptok', do: 'steps', prop: 'highlight', values: [[2, 3, 4], [4, 5, 6]], at: 1900, dur: 2800 },
             { target: 'g-a', do: 'hide', at: 3300 },
             { target: 'g-b', do: 'show', at: 3300 },
-            { target: 'g-b', do: 'hide', at: 4700 },
           ],
           duration: 6400,
         },
@@ -729,7 +728,7 @@ const bytecode = {
           { id: 'ast', type: 'tree', at: [0.8, 2.2], root: AREA_TREE, title: 'area = width * height', gapZ: 1.2 },
           { id: 'emit', type: 'table', at: [8.6, -0.6], title: 'bytecode', rows: EMIT, w: 4.2 },
         ],
-        links: [{ id: 'l-emit', from: [3.2, 1.0], to: 'emit', kind: 'flow', route: 'xy', arrow: true }],
+        links: [{ id: 'l-emit', from: { id: 'ast', node: 'height' }, to: { id: 'emit', row: 0, side: 'left' }, kind: 'flow', arrow: true }],
         focus: ['ast', 'emit'],
         timeline: {
           tracks: [
@@ -763,7 +762,7 @@ const bytecode = {
           { id: 'codeobj', type: 'zone', at: [8.2, 1.6], w: 9, d: 6.2, color: 'lilac', label: 'code object', fill: 0.1 },
           { id: 'consts', type: 'table', at: [6.2, -0.6], title: 'co_consts', rows: CONSTS, w: 2.6, color: 'mint' },
           { id: 'names', type: 'table', at: [9.8, -0.6], title: 'co_names', rows: NAMES, w: 2.8, color: 'sky' },
-          { id: 'cocode', type: 'chip', at: [8.0, 3.6], text: "co_code: b'\\x97\\x00d\\x00…' · 22 bytes", color: 'lilac', size: 'md' },
+          { id: 'cocode', type: 'chip', at: [8.4, 2.8], text: "co_code: b'\\x97\\x00d\\x00…' · 22 bytes", color: 'lilac', size: 'md' },
         ],
         links: [
           { id: 'l-in', from: 'editor', to: 'cpython', kind: 'flow' },
@@ -833,7 +832,7 @@ const bytecode = {
         ],
         links: [
           { id: 'l-c', from: 'listing', to: 'consts', kind: 'dashed', label: 'LOAD_CONST i' },
-          { id: 'l-n', from: 'listing', to: 'names', kind: 'dashed', route: 'yx', label: 'NAME i' },
+          { id: 'l-n', from: 'listing', to: 'names', kind: 'dashed', route: 'yx', label: 'LOAD/STORE_NAME i' },
         ],
         focus: ['listing', 'consts', 'names'],
         timeline: {
@@ -865,7 +864,7 @@ const bytecode = {
           { id: 'folded', type: 'chip', at: [2.6, 3.4, 0.2], text: '14', color: 'mint', size: 'lg' },
           { id: 'emit', type: 'table', at: [9.0, -0.6], title: 'bytecode', rows: [['LOAD_CONST', '14'], ['STORE_NAME', 'total'], ['RETURN_CONST', 'None']], w: 4.4 },
         ],
-        links: [{ id: 'l-emit', from: 'folded', to: 'emit', kind: 'flow', route: 'xy', arrow: true }],
+        links: [{ id: 'l-emit', from: 'folded', to: 'emit', kind: 'flow', arrow: true }],
         focus: ['ast', 'folded', 'emit'],
         timeline: {
           tracks: [
@@ -1072,6 +1071,7 @@ const theVm = {
       ],
       scene: {
         items: [
+          { id: 'loopz', type: 'zone', at: [4, 2], w: 10.2, d: 9.8, color: 'gray', fill: 0.05 },
           cpython({ at: [4, 2], w: 3.2, d: 3.2, chipLabel: 'PVM', busy: true }),
           { id: 'fetch', type: 'box', at: [4, -2.4], w: 2, d: 1.4, h: 0.7, color: 'sky', label: 'fetch', labelSize: 14 },
           { id: 'decode', type: 'box', at: [8.6, 2], w: 2, d: 1.4, h: 0.7, color: 'lilac', label: 'decode', labelSize: 14 },

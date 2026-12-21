@@ -273,7 +273,7 @@ const sourceToOutput = {
       ],
       blocks: [
         { type: 'terminal', title: 'python3 -m dis hello.py (shortened)', lines: ['LOAD_CONST     0 (\'Hello\')', 'STORE_NAME     0 (greeting)', 'LOAD_NAME      1 (print)', 'LOAD_NAME      0 (greeting)', "LOAD_CONST     1 (', world!')", 'BINARY_OP      0 (+)', 'CALL           1', 'POP_TOP', 'RETURN_CONST   2 (None)'] },
-        { type: 'callout', tone: 'info', title: 'Where do .pyc files come from?', text: 'When you **import** a module, CPython saves its bytecode in a `__pycache__` folder as a `.pyc` file, so the next run can skip tokenizing, parsing and compiling. The script you run directly is compiled fresh each time.' },
+        { type: 'callout', tone: 'info', title: 'Where do .pyc files come from?', text: 'An **imported** module’s bytecode is cached in `__pycache__/*.pyc`, so later runs skip straight to this point. The script you run directly is compiled fresh each time.' },
       ],
       scene: {
         items: [
@@ -329,7 +329,7 @@ const sourceToOutput = {
         links: [
           { id: 'l-fetch', from: 'bytecode', to: 'cpython', kind: 'flow', route: 'yx' },
           { id: 'l-stack', from: 'cpython', to: 'vstack', kind: 'line' },
-          { id: 'l-out', from: 'vstack', to: 'term', kind: 'pipe', route: 'xy', arrow: true },
+          { id: 'l-out', from: 'vstack', to: 'term', kind: 'pipe', arrow: true },
         ],
         focus: ['cpython', 'vstack', 'bytecode', 'names', 'term'],
         timeline: {
