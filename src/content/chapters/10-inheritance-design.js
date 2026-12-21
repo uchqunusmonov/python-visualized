@@ -62,7 +62,7 @@ const lookup = (id, pts, { t0 = 600, leg = 1000, hit = true, show = false } = {}
 
 /* ═══════════════════════ Lesson 1 — Inheritance ═══════════════════════ */
 
-const L1 = { per: Q(2.8, -3.4), stu: Q(-2.6, 2), tea: Q(8.2, 2), ada: Q(-9.4, 5.4) };
+const L1 = { per: Q(2.4, -3.2), stu: Q(-2.4, 1.8), tea: Q(7.6, 1.8), ada: Q(-8.4, 5.2) };
 const ADA = [['name', "'Ada'"], ['email', "'ada@uni.fi'"], ['credits', '30']];
 const PER_ROWS = [['__init__', 'sets name, email'], ['update_email', 'changes email']];
 const PER_ROWS3 = [...PER_ROWS, ['describe', 'name <email>']];
@@ -71,7 +71,7 @@ const l1Per = (rows = PER_ROWS, extra) => klass('c-per', 'Person', rows, L1.per,
 const l1Stu = (rows, extra) => klass('c-stu', 'Student', rows, L1.stu, extra);
 const l1Tea = (rows = [['__init__', 'adds room']], extra) => klass('c-tea', 'Teacher', rows, L1.tea, extra);
 const l1Ada = (rows = ADA, extra, at = L1.ada) => inst('o-ada', 'Student', rows, at, extra);
-const l1Tag = () => ({ id: 'n-ada', type: 'tag', at: Q(-12.6, 8), name: 'ada', to: 'o-ada-box', color: 'sky' });
+const l1Tag = () => ({ id: 'n-ada', type: 'tag', at: Q(-11.2, 7.8), name: 'ada', to: 'o-ada-box', color: 'sky' });
 const l1Links = (withTeacher = true) => [
   baseLink('b-stu', 'c-stu', 'c-per'),
   ...(withTeacher ? [baseLink('b-tea', 'c-tea', 'c-per')] : []),
@@ -266,12 +266,12 @@ const inheritance = {
       ],
       scene: {
         items: [
-          { id: 'code', type: 'code', at: Q(-5.6, -1.2), title: 'school.py', lines: STU_SRC, highlight: 11, fontSize: 12.5 },
-          { id: 'calls', type: 'stack', at: Q(2.2, 3.4), w: 3.6, d: 1.5, title: 'call stack', minLayers: 3, mono: true, labelSize: 13,
+          { id: 'code', type: 'code', at: Q(-5, -1.4), title: 'school.py', lines: STU_SRC, highlight: 11, fontSize: 12.5 },
+          { id: 'calls', type: 'stack', at: Q(2.4, 3.6), w: 3.6, d: 1.5, title: 'call stack', minLayers: 3, mono: true, labelSize: 13,
             layers: [{ label: '<module>' }] },
-          ...l1Ada(ADA, { minRows: 3 }, Q(7.8, 0.4)),
-          { id: 'n-self', type: 'tag', at: Q(6.4, 4.4), name: 'self', to: 'o-ada-box', color: 'sky', note: 'both frames' },
-          { id: 'n-ada', type: 'tag', at: Q(11.6, 2.4), name: 'ada', to: 'o-ada-box', color: 'sky' },
+          ...l1Ada(ADA, { minRows: 3 }, Q(8, 0.2)),
+          { id: 'n-self', type: 'tag', at: Q(7.8, 6), name: 'self', to: 'o-ada-box', color: 'sky', note: 'both frames' },
+          { id: 'n-ada', type: 'tag', at: Q(10.4, 3.2), name: 'ada', to: 'o-ada-box', color: 'sky' },
         ],
         focus: fx('code', 'calls', 'o-ada', 'n-self'),
         timeline: {
@@ -355,7 +355,7 @@ const inheritance = {
             chip('look', 'ada.describe', visit(L1.ada, INST_H)),
             chip('sup', 'super().describe', visit(L1.stu), { color: 'lilac', opacity: 0 }),
             chip('ret', "'Ada <ada@uni.fi>'", PER_STOP, { color: 'butter', opacity: 0 }),
-            { id: 'out', type: 'screen', at: Q(9, 1.2), w: 4.6, rows: 2, title: 'print(ada.describe())', lines: [] },
+            { id: 'out', type: 'screen', at: Q(7.6, 1.2), w: 4.6, rows: 2, title: 'print(ada.describe())', lines: [] },
           ],
           links: l1Links(false),
           focus: fx('c-stu', 'c-per', 'look', 'sup', 'ret', 'out'),
@@ -401,7 +401,7 @@ const inheritance = {
             ...l1Ada([['credits', '30']], { minRows: 3 }),
             l1Tag(),
             c.item,
-            signal('err', 'AttributeError', Q(9.2, -3.2), { opacity: 0 }),
+            signal('err', 'AttributeError', Q(7.8, -3.0), { opacity: 0 }),
           ],
           links: [...l1Links(false), { id: 'l-err', from: 'c-per-box', to: 'err', kind: 'dashed', color: 'rose', arrow: true }],
           focus: fx('o-ada', 'look', 'err'),
@@ -463,18 +463,18 @@ const inheritance = {
 
 /* ═══════════════════════ Lesson 2 — Method Resolution Order ═══════════════════════ */
 
-const L2 = { ada: Q(-10.8, 7.8), stu: Q(-4, 2.8), per: Q(2, -1.4), obj: Q(8, -5.6) };
+const L2 = { ada: Q(-8.4, 7.4), stu: Q(-2.8, 3.2), per: Q(2.4, -1.0), obj: Q(7.6, -5.2) };
 const OBJ_ROWS = [['__init__', 'does nothing'], ['__str__', '<… object at 0x…>'], ['__eq__', 'same object?']];
 const L2_STU = [['__init__', 'adds credits'], ['describe', 'own version']];
 const l2Obj = (extra) => klass('c-obj', 'object', OBJ_ROWS, L2.obj, extra);
 const l2Per = (extra) => klass('c-per', 'Person', PER_ROWS, L2.per, extra);
 const l2Stu = (extra) => klass('c-stu', 'Student', L2_STU, L2.stu, extra);
 const l2Ada = (extra) => inst('o-ada', 'Student', ADA, L2.ada, extra);
-const l2Tag = () => ({ id: 'n-ada', type: 'tag', at: Q(-13.6, 10.4), name: 'ada', to: 'o-ada-box', color: 'sky' });
+const l2Tag = () => ({ id: 'n-ada', type: 'tag', at: Q(-11.2, 10), name: 'ada', to: 'o-ada-box', color: 'sky' });
 const l2Links = () => [baseLink('b-stu', 'c-stu', 'c-per'), baseLink('b-per', 'c-per', 'c-obj'), classLink('k-ada', 'o-ada', 'c-stu')];
 // The MRO as an upright one-row panel; `highlightCol` marks the class being searched.
 const mroGrid = (names, title, at, extra = {}) => ({ id: 'mro', type: 'grid', at, title, titleCase: 'none', color: 'lilac', head: names.map((_, i) => String(i)), rows: [names], fontSize: 14, highlightCol: -1, ...extra });
-const mroCells = (extra = {}) => mroGrid(['Student', 'Person', 'object'], 'Student.__mro__', Q(3.8, 7.2), extra);
+const mroCells = (extra = {}) => mroGrid(['Student', 'Person', 'object'], 'Student.__mro__', Q(3.4, 6.8), extra);
 const L2_PTS = [visit(L2.ada, INST_H), visit(L2.stu), visit(L2.per), visit(L2.obj)];
 
 const methodResolution = {
@@ -584,7 +584,7 @@ const methodResolution = {
           items: [
             ...l2Stu(), ...l2Per(), ...l2Obj(), ...l2Ada(), l2Tag(), mroCells(),
             chip('q1', 'ada.age', L2_PTS[0]),
-            signal('err', 'AttributeError', Q(12.6, -2.4), { opacity: 0 }),
+            signal('err', 'AttributeError', Q(9, 1.4), { opacity: 0 }),
           ],
           links: [...l2Links(), { id: 'l-err', from: 'c-obj-box', to: 'err', kind: 'dashed', color: 'rose', arrow: true }],
           focus: fx('o-ada', 'mro', 'q1', 'err'),
@@ -723,13 +723,13 @@ const methodResolution = {
 
 /* ═══════════════════════ Lesson 3 — Protected Members ═══════════════════════ */
 
-const L3 = { nbk: Q(3.6, -3.2), pro: Q(-2.4, 2.4), nb: Q(-11.2, 5.6) };
+const L3 = { nbk: Q(3.2, -3), pro: Q(-2.4, 2), nb: Q(-9.6, 6) };
 const NB_ROWS = [['title', "'Ideas'"], ['_notes', "['buy milk']"], ['_Notebook__owner', "'Ada'"]];
 const NBK_ROWS = [['__init__', 'title, _notes, __owner'], ['add', 'appends to _notes'], ['owner', 'returns __owner']];
 const l3Nbk = (extra) => klass('c-nbk', 'Notebook', NBK_ROWS, L3.nbk, extra);
 const l3Pro = (rows = [['find', 'searches _notes']], extra) => klass('c-pro', 'NotebookPro', rows, L3.pro, extra);
 const l3Nb = (rows = NB_ROWS, extra, at = L3.nb) => inst('o-nb', 'NotebookPro', rows, at, extra);
-const l3Tag = () => ({ id: 'n-nb', type: 'tag', at: Q(-14.6, 8.4), name: 'nb', to: 'o-nb-box', color: 'sky' });
+const l3Tag = () => ({ id: 'n-nb', type: 'tag', at: Q(-12.6, 8.6), name: 'nb', to: 'o-nb-box', color: 'sky' });
 const l3Links = () => [baseLink('b-pro', 'c-pro', 'c-nbk'), classLink('k-nb', 'o-nb', 'c-pro')];
 
 const NB_SRC = [
@@ -768,11 +768,11 @@ const protectedMembers = {
       ],
       scene: {
         items: [
-          { id: 'code', type: 'code', at: P(-5.6, -2.2), title: 'notebook.py', lines: NB_SRC, highlight: 0 },
-          ...l3Nb(NB_ROWS, {}, P(3.6, 2.6)),
-          { id: 'b-pub', type: 'bubble', at: P(7, 0.4, 2.4), to: { id: 'o-nb', row: 0 }, text: 'public: anyone', offset: [100, -40], size: 13 },
+          { id: 'code', type: 'code', at: P(-5.4, -2.2), title: 'notebook.py', lines: NB_SRC, highlight: 0 },
+          ...l3Nb(NB_ROWS, {}, P(-1, 5.4)),
+          { id: 'b-pub', type: 'bubble', at: P(7, 0.4, 2.4), to: { id: 'o-nb', row: 0 }, text: 'public: anyone', offset: [70, -40], size: 13 },
           { id: 'b-pro', type: 'bubble', at: P(7, 1, 2), to: { id: 'o-nb', row: 1 }, text: 'protected: class + subclasses', offset: [112, 0], size: 13 },
-          { id: 'b-pri', type: 'bubble', at: P(7, 1.6, 1.6), to: { id: 'o-nb', row: 2 }, text: 'private: renamed, this class only', offset: [104, 40], size: 13, tone: 'accent' },
+          { id: 'b-pri', type: 'bubble', at: P(7, 1.6, 1.6), to: { id: 'o-nb', row: 2 }, text: 'private: renamed, this class only', offset: [130, 44], size: 13, tone: 'accent' },
         ],
         focus: fx('code', 'o-nb', 'b-pub', 'b-pro', 'b-pri'),
         timeline: {
@@ -881,7 +881,7 @@ const protectedMembers = {
           items: [
             ...l3Nbk(), ...l3Pro([['find', 'searches _notes'], ['greet', 'uses self.__owner']], { highlight: 1 }), ...l3Nb(), l3Tag(),
             chip('q1', 'self.__owner', pts[0]),
-            signal('err', 'AttributeError', Q(11.8, -4.2), { opacity: 0 }),
+            signal('err', 'AttributeError', Q(-4.6, -6.6), { opacity: 0 }),
           ],
           links: [...l3Links(), { id: 'l-err', from: 'c-nbk-box', to: 'err', kind: 'dashed', color: 'rose', arrow: true }],
           focus: fx('c-pro', 'o-nb', 'q1', 'err'),
@@ -1057,12 +1057,12 @@ const operatorOverloading = {
         scene: {
           items: [
             { id: 'code', type: 'code', at: P(-6, -2.4), title: 'money.py', lines: MONEY_SRC, highlight: 6, fontSize: 12.5 },
-            { id: 'calls', type: 'stack', at: P(6.6, -3.4), w: 3.4, d: 1.4, title: 'call stack', minLayers: 2, mono: true, labelSize: 13,
+            { id: 'calls', type: 'stack', at: P(2.6, -3.2), w: 3.4, d: 1.4, title: 'call stack', minLayers: 2, mono: true, labelSize: 13,
               layers: [{ label: '<module>' }] },
-            ...money('o-a', 5, P(-4.4, 4.6)), ...money('o-b', 7, P(1.2, 4.6)), ...money('o-r', 12, P(7.4, 4.6)),
-            { id: 'n-self', type: 'tag', at: P(-7.2, 7.4), name: 'self', to: 'o-a-box', color: 'sky' },
-            { id: 'n-other', type: 'tag', at: P(-1.8, 7.6), name: 'other', to: 'o-b-box', color: 'sky' },
-            { id: 'n-t', type: 'tag', at: P(10.6, 7.2), name: 'total', to: 'o-r-box', color: 'sky' },
+            ...money('o-a', 5, P(-5.4, 4.6)), ...money('o-b', 7, P(0.2, 4.6)), ...money('o-r', 12, P(5.8, 4.6)),
+            { id: 'n-self', type: 'tag', at: P(-8.2, 7.4), name: 'self', to: 'o-a-box', color: 'sky' },
+            { id: 'n-other', type: 'tag', at: P(-2.8, 7.6), name: 'other', to: 'o-b-box', color: 'sky' },
+            { id: 'n-t', type: 'tag', at: P(9, 7.2), name: 'total', to: 'o-r-box', color: 'sky' },
           ],
           focus: fx('code', 'calls', 'n-self', 'n-other', 'o-r'),
           timeline: {
@@ -1927,7 +1927,7 @@ const dataclasses = {
 
 /* ═══════════════════════ Lesson 7 — Designing a Larger Application ═══════════════════════ */
 
-const AD = { app: P(-3.6, 1.4), pb: P(2.2, -1.8), fh: P(2.6, 4.8), per: P(9.6, -3.4), file: P(8, 5.8), term: P(-9.2, -1.8) };
+const AD = { app: P(-3.6, 1.4), pb: P(2.2, -1.8), fh: P(2.4, 4.8), per: P(9, -3.6), file: P(7.6, 5.6), term: P(-5.4, -5.6) };
 const PERSONS = [['Eric', "['02-123', '045-678']"], ['Emily', "['040-555']"]];
 const adApp = (extra) => inst('o-app', 'PhoneBookApplication', [['_phonebook', '→ PhoneBook'], ['_files', '→ FileHandler']], AD.app, { box: { w: 3.4, labelSize: 11 }, ...extra });
 const adPb = (extra) => inst('o-pb', 'PhoneBook', [['_persons', '→ dict']], AD.pb, { minRows: 1, ...extra });
@@ -1940,7 +1940,7 @@ const adLinks = () => [
   { id: 'a-fh', from: { id: 'o-app', row: 1 }, to: 'o-fh-box', kind: 'line', arrow: true, color: 'accent' },
   { id: 'pb-per', from: { id: 'o-pb', row: 0 }, to: { id: 'persons', row: 0, side: 'left' }, kind: 'line', arrow: true, color: 'accent' },
   { id: 'fh-file', from: 'o-fh-box', to: 'file', kind: 'dashed', label: 'reads / writes' },
-  { id: 'ui', from: 'term', to: 'o-app-box', kind: 'dashed', label: 'input / print' },
+  { id: 'ui', from: 'term', to: 'o-app-box', kind: 'dashed', label: 'input / print', via: [P(-7.8, 0.6)] },
 ];
 const ALL = () => [adTerm(), ...adApp(), ...adPb(), adPersons(), ...adFh(), adFile()];
 
