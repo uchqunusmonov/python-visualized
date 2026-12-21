@@ -5,8 +5,8 @@
 
 /* ════════════════════════ shared vocabulary ════════════════════════
    A text file is drawn as a row of characters lying "on disk" (a zone).
-   A file object is a peach box with a name tag; its position is a small head
-   chip riding above the row. Exceptions are rose chips; frames are stack layers. */
+   A file object is a peach box with a name tag; its position is a `pos` tag whose string points
+   at a cell boundary (an `edge` anchor) of the row. Exceptions are rose pills; frames are stack layers. */
 
 const NL = '\\n'; // how a newline character is printed on a cell / chip
 
@@ -23,12 +23,13 @@ const R_Y = 2.2;
 const R_W = 0.6; // cell width
 const R_G = 0.1; // gap
 const rX = (i) => R_X0 + (i - (R_CELLS.length - 1) / 2) * (R_W + R_G); // centre of cell i (i = R_N is the "end" slot)
-// the head rides just behind the row, level with the cell it will read next
-const headAt = (i) => [rX(i), R_Y - 1.0, 0];
+// the position: a `pos` tag pinned just behind the row, its string on the boundary before cell i
+const headAt = (i) => [rX(i - 0.5), R_Y - 1.1, 0];
+const edgeAt = (i) => ({ id: 'chars', edge: i });
 
 const rChars = (extra = {}) => ({ id: 'chars', type: 'cells', at: [R_X0, R_Y], values: R_CELLS, cellW: R_W, gap: R_G, color: 'butter', fontSize: 13, ...extra });
 const rDisk = (extra = {}) => ({ id: 'disk', type: 'zone', at: [R_X0, R_Y + 0.35], w: 12.4, d: 2.3, color: 'gray', label: 'example.txt · on disk', ...extra });
-const rHead = (i, extra = {}) => ({ id: 'head', type: 'chip', at: headAt(i), text: `pos ${i}`, color: 'accent', size: 'sm', upright: true, layer: 6, dim: false, ...extra });
+const rHead = (i, extra = {}) => ({ id: 'head', type: 'tag', at: headAt(i), name: `pos ${i}`, to: edgeAt(i), color: 'accent', lift: 44, dim: false, ...extra });
 const rFile = (extra = {}) => ({ id: 'fobj', type: 'box', at: [1.2, -1.4], w: 1.6, d: 1.3, h: 0.8, color: 'peach', label: 'file', sub: "'r'", title: 'file object', labelSize: 14, ...extra });
 const rTag = (extra = {}) => ({ id: 'n-f', type: 'tag', at: [-1.2, -0.6], name: 'f', to: 'fobj', ...extra });
 const rCode = (lines, extra = {}) => ({ id: 'code', type: 'code', at: [-2.8, -4.6], title: 'read.py', lines, ...extra });
@@ -36,10 +37,11 @@ const rScreen = (lines, extra = {}) => ({ id: 'term', type: 'screen', at: [12.2,
 // the program's own names → values, as an upright namespace table
 const rVars = (rows, extra = {}) => ({ id: 'vars', type: 'table', at: [5.0, -4.8], title: 'globals', color: 'sky', rows, minRows: 2, fontSize: 13, ...extra });
 const headLink = { id: 'l-head', from: 'fobj', to: 'head', kind: 'dashed' };
-// move the head from cell a to cell b and keep the text in sync
+// move the position from boundary a to boundary b: pin, string and number stay in sync
 const headMove = (a, b, at, dur) => [
   { target: 'head', do: 'move', path: [headAt(a), headAt(b)], at, dur, ease: 'inOut' },
-  { target: 'head', do: 'count', from: a, to: b, format: 'pos {n}', at, dur },
+  { target: 'head', do: 'steps', prop: 'to', values: Array.from({ length: b - a + 1 }, (_, k) => edgeAt(a + k)), at, dur },
+  { target: 'head', do: 'count', prop: 'name', from: a, to: b, format: 'pos {n}', at, dur },
 ];
 
 const LINE_ENDS = [0, 4, 9, 15]; // the position after each readline()
@@ -316,10 +318,10 @@ const readingFiles = {
           { id: 'f-py', type: 'file', at: [3.2, 2.2], name: 'read.py' },
           { id: 'f-txt', type: 'file', at: [5.2, 2.2], name: 'example.txt' },
           { id: 'cwd', type: 'tag', at: [-1.4, -1.2], name: 'working directory', to: 'home', color: 'sky', lift: 70 },
-          { id: 'look', type: 'chip', at: [-2.6, 2.2, 0.05], text: 'example.txt ✕', color: 'rose', size: 'md', layer: 6 },
+          { id: 'look', type: 'chip', at: [-2.6, 2.2, 0.05], text: 'example.txt ✕', color: 'rose', upright: true, layer: 6 },
           { id: 'term', type: 'screen', at: [10.6, -2.2], w: 5.6, rows: 3, fontSize: 11.5, title: 'Terminal', lines: ['$ cd ~', '$ python3 project/read.py', 'FileNotFoundError: example.txt'] },
         ],
-        focus: ['cwd', 'look', 'term'],
+        focus: ['cwd', 'look', 'term', 'home'],
         timeline: {
           tracks: [
             { target: 'cwd', do: 'steps', prop: 'to', values: ['proj', 'home'], at: 0, dur: 6800 },
@@ -390,7 +392,7 @@ const BORN_CODE = [
 ];
 const bornT = (rows, extra = {}) => ({ id: 'born', type: 'table', at: [7.6, -2.2], title: 'born', color: 'sky', rows, minRows: 3, fontSize: 13, ...extra });
 const BORN_ROWS = CSV_ROWS.map((r) => [`'${r[0]}'`, r[1]]);
-const rowChip = (text, extra = {}) => ({ id: 'rec', type: 'chip', at: [-2.6, 1.8, 2.0], text, color: 'butter', size: 'sm', layer: 6, ...extra });
+const rowChip = (text, extra = {}) => ({ id: 'rec', type: 'chip', at: [-2.6, 1.8, 2.0], text, color: 'butter', upright: true, layer: 6, ...extra });
 const REC_PATH = [[-2.6, 1.8, 2.0], [2.6, 0.6, 1.4], [6.4, -1.4, 1.4]];
 // one trip per record: appear at the file, fly to the table, vanish into it
 const recTrips = () => CSV_ROWS.flatMap((_, i) => {
@@ -482,14 +484,14 @@ const csvFiles = {
         'Convert each field to the type it means, as soon as you split: `int(parts[1])`.',
       ],
       blocks: [
-        { type: 'terminal', title: 'Python shell', lines: ['>>> parts = ["Ada", "1815", "London"]', '>>> 2025 - parts[1]', 'Traceback (most recent call last):', "TypeError: unsupported operand type(s) for -: 'int' and 'str'", '>>> 2025 - int(parts[1])', '210'] },
+        { type: 'terminal', title: 'Python shell', lines: ['>>> parts = ["Ada", "1815", "London"]', '>>> 2025 - parts[1]', 'Traceback (most recent call last):', '  File "<stdin>", line 1, in <module>', "TypeError: unsupported operand type(s) for -: 'int' and 'str'", '>>> 2025 - int(parts[1])', '210'] },
       ],
       scene: {
         items: [
           cParts(["'Ada'", { v: '1815', color: 'mint' }, "'London'"], { highlight: 1, highlightColor: 'mint' }),
           { id: 'int', type: 'machine', at: [3.6, 0.2], w: 2, d: 2, h: 0.5, label: 'int()', chipLabel: 'str→int', labelSize: 13, busy: true },
-          { id: 'err', type: 'chip', at: [8.6, 3.4, 0], text: "2025 - '1815' → TypeError", color: 'rose', size: 'sm' },
-          { id: 'ok', type: 'chip', at: [8.6, 1.6, 0], text: '2025 - 1815 → 210', color: 'mint', size: 'sm' },
+          { id: 'err', type: 'caption', at: [8.2, 3.6, 0], text: "2025 - '1815' → TypeError", plate: 'rose', size: 14 },
+          { id: 'ok', type: 'caption', at: [8.6, 1.4, 0], text: '2025 - 1815 → 210', plate: 'mint', size: 14 },
         ],
         links: [{ id: 'l-int', from: { id: 'parts', cell: 1 }, to: 'int', kind: 'flow', arrow: true }],
         focus: ['parts', 'int', 'err', 'ok'],
@@ -525,7 +527,7 @@ const csvFiles = {
           cDoc(),
           cCode(BORN_CODE, { highlight: 6 }),
           cParts(["'name'", "'born'", "'city'"], { at: [3.6, 2.6], highlight: 0 }),
-          { id: 'err', type: 'chip', at: [3.6, 5.0, 0], text: "unchecked: int('born') → ValueError", color: 'rose', size: 'sm' },
+          { id: 'err', type: 'caption', at: [2.2, 6.8, 0], text: "unchecked: int('born') → ValueError", plate: 'rose', size: 14 },
           rowChip('name;born;city', { at: [3.6, 2.6, 1.0] }),
         ],
         focus: ['parts', 'code', 'err'],
@@ -637,7 +639,7 @@ const csvFiles = {
         items: [cDoc(), cLine(false, { highlight: SEMIS }), cParts(["'Ada'", { v: '1815', color: 'mint' }, "'London'"]), bornT(BORN_ROWS, { at: [9.6, -1.6] })],
         links: [
           { id: 'l-split', from: 'line', to: 'parts', kind: 'flow', arrow: true, label: '.split(";")' },
-          { id: 'l-store', from: 'parts', to: 'born', kind: 'flow', arrow: true },
+          { id: 'l-store', from: 'parts', to: 'born', kind: 'flow', arrow: true, route: 'xy' },
         ],
         timeline: {
           tracks: [
@@ -667,7 +669,7 @@ const wCode = (lines, extra = {}) => rCode(lines, { title: 'write.py', ...extra 
 // growing row contents, one value per write
 const grow = (...texts) => texts.map((t) => slotsOf(t));
 // a written string flying from the code panel down to the row
-const pkt = (text, extra = {}) => ({ id: 'pkt', type: 'chip', at: [2.6, -2.2, 1.2], text, color: 'butter', size: 'sm', layer: 6, ...extra });
+const pkt = (text, extra = {}) => ({ id: 'pkt', type: 'chip', at: [2.6, -2.2, 1.2], text, color: 'butter', upright: true, layer: 6, ...extra });
 const pktTrip = (text, at, to) => [
   { target: 'pkt', do: 'show', at },
   { target: 'pkt', do: 'set', prop: 'text', value: text, at },
@@ -681,7 +683,7 @@ const bufRow = (text, extra = {}) => ({ id: 'buf', type: 'cells', at: [BUF_X, BU
 // with a buffer on stage, the file object steps aside to the left
 const BUF_SIDE = { at: [-3.8, -0.7] };
 const TAG_SIDE = { at: [-5.6, 0.6] };
-const sizeChip = (n, extra = {}) => ({ id: 'size', type: 'chip', at: [R_X0 + 5.4, R_Y + 2.4, 0], text: `size on disk: ${n}`, color: 'gray', size: 'sm', ...extra });
+const sizeChip = (n, extra = {}) => ({ id: 'size', type: 'chip', at: [R_X0 + 5.4, R_Y + 2.4, 0], text: `size on disk: ${n}`, color: 'gray', upright: true, ...extra });
 
 const writingFiles = {
   id: 'writing-files',
@@ -1016,7 +1018,7 @@ const withStatement = {
           gCode(['f = open("data.txt")', 'n = int(f.readline())', 'f.close()'], { highlight: 2, marks: { 1: 'run', 2: 'error', 3: 'next' } }),
           gFile(true, { title: 'still open' }),
           gTag(),
-          { id: 'exc', type: 'chip', at: [9.4, G_Y, 0.2], text: 'ValueError', color: 'rose', size: 'md', layer: 6 },
+          { id: 'exc', type: 'chip', at: [9.4, G_Y, 0.2], text: 'ValueError', color: 'rose', upright: true, layer: 6 },
           { id: 'b-open', type: 'bubble', at: [3, -1.4, 0.8], text: 'nobody closes me', offset: [90, -50], size: 13, tone: 'accent' },
         ],
         focus: ['code', 'fobj', 'exc'],
@@ -1097,7 +1099,7 @@ const withStatement = {
           gFile(false),
           gTag(),
           tok(),
-          { id: 'args', type: 'chip', at: [6.7, G_Y + 2.6, 0], text: '__exit__(None, None, None)', color: 'lilac', size: 'sm' },
+          { id: 'args', type: 'caption', at: [6.7, G_Y + 2.4, 0], text: '__exit__(None, None, None)', plate: 'lilac', size: 14 },
         ],
         links: [
           { id: 'l-enter', from: 'enter', to: 'fobj', kind: 'dashed', label: 'returns f' },
@@ -1126,7 +1128,7 @@ const withStatement = {
     {
       short: 'Exception',
       kind: 'example',
-      title: '__exit__ runs even when an exception escapes',
+      title: '__exit__ runs even on an exception',
       learn: 3,
       body: [
         'Now the `ValueError` happens **inside** the block. On its way out it must pass the exit: Python calls `__exit__` with the exception’s details, the file is **closed**, and then the exception continues outward.',
@@ -1144,7 +1146,7 @@ const withStatement = {
           gExit(),
           gFile(false),
           gTag(),
-          { id: 'exc', type: 'chip', at: [9.6, G_Y, 0.2], text: 'ValueError', color: 'rose', size: 'md', layer: 6, dim: false },
+          { id: 'exc', type: 'chip', at: [9.6, G_Y, 0.2], text: 'ValueError', color: 'rose', upright: true, layer: 6, dim: false },
           { id: 'net', type: 'slab', at: [11.6, G_Y], w: 2.6, d: 2.2, h: 0.3, color: 'mint', label: 'except ValueError', labelSize: 12 },
           gTerm(['bad data; closed? True'], { rows: 2, w: 5 }),
         ],
@@ -1158,7 +1160,7 @@ const withStatement = {
             { target: 'exc', do: 'move', path: [[3, G_Y, 0.2], [3, G_Y, 0.6], LANE.gateOut], at: 600, dur: 1300 },
             { target: 'exit', do: 'pulse', at: 1900 },
             ...closeFile(2200),
-            { target: 'exc', do: 'move', path: [LANE.gateOut, [11.6, G_Y, 0.9], [11.6, G_Y, 0.35]], at: 2900, dur: 1100, ease: 'out' },
+            { target: 'exc', do: 'move', path: [LANE.gateOut, [11.6, G_Y - 0.7, 0.9], [11.6, G_Y - 0.7, 0.3]], at: 2900, dur: 1100, ease: 'out' },
             { target: 'net', do: 'pulse', at: 4000 },
             { target: 'term', do: 'steps', prop: 'lines', values: [[], ['bad data; closed? True']], at: 0, dur: 8400 },
           ],
@@ -1187,18 +1189,18 @@ const withStatement = {
           gEnter(),
           gExit(),
           tok(),
-          { id: 'exc', type: 'chip', at: [11.6, G_Y, 0.35], text: 'ZeroDivisionError', color: 'rose', size: 'sm', layer: 6, dim: false },
+          { id: 'exc', type: 'chip', at: [11.6, G_Y - 0.7, 0.3], text: 'ZeroDivisionError', color: 'rose', upright: true, layer: 6, dim: false },
           { id: 'net', type: 'slab', at: [11.6, G_Y], w: 2.6, d: 2.2, h: 0.3, color: 'mint', label: 'except', labelSize: 12 },
-          gTerm(['enter', 'body got resource', "exit: <class 'ZeroDivisionError'>", 'caught outside'], { rows: 5, w: 5.6, fontSize: 11.5 }),
+          gTerm(['enter', 'body got resource', "exit: <class 'ZeroDivisionError'>", 'caught outside'], { at: [12.8, -3.2], rows: 5, w: 5.6, fontSize: 11.5 }),
         ],
-        focus: ['enter', 'exit', 'term', 'exc'],
+        focus: ['enter', 'exit', 'term', 'exc', 'net'],
         timeline: {
           tracks: [
             { target: 'tok', do: 'move', path: [LANE.in, LANE.gateIn, LANE.body], at: 200, dur: 1400 },
             { target: 'tok', do: 'hide', at: 1700, dur: 200 },
             { target: 'enter', do: 'pulse', at: 800 },
             { target: 'exc', do: 'show', at: 2600 },
-            { target: 'exc', do: 'move', path: [[3, G_Y, 0.4], LANE.gateOut, [11.6, G_Y, 0.9], [11.6, G_Y, 0.35]], at: 2600, dur: 1900 },
+            { target: 'exc', do: 'move', path: [[3, G_Y, 0.4], LANE.gateOut, [11.6, G_Y - 0.7, 0.9], [11.6, G_Y - 0.7, 0.3]], at: 2600, dur: 1900 },
             { target: 'exit', do: 'pulse', at: 3300 },
             {
               target: 'term',
@@ -1310,7 +1312,7 @@ const tLinks = (extra = {}) => [
 const tTerm = (lines, extra = {}) => ({ id: 'term', type: 'screen', at: [11.2, -1.8], w: 4.4, rows: 4, title: 'Terminal', lines, ...extra });
 const tCode = (lines, extra = {}) => ({ id: 'code', type: 'code', at: [-1.6, -4.6], title: 'age.py', lines, ...extra });
 const tTok = (at, extra = {}) => ({ id: 'tok', type: 'chip', at, text: '▶', color: 'accent', size: 'sm', layer: 7, dim: false, ...extra });
-const tExc = (text, at, extra = {}) => ({ id: 'exc', type: 'chip', at, text, color: 'rose', size: 'sm', layer: 7, dim: false, ...extra });
+const tExc = (text, at, extra = {}) => ({ id: 'exc', type: 'chip', at, text, color: 'rose', upright: true, layer: 7, dim: false, ...extra });
 const P1 = [TRY[0], TRY[1] - 0.6, 0.9]; // above the first statement
 const P2 = [TRY[0], TRY[1] + 0.6, 0.9]; // above the second
 const START = [-3.6, TRY[1], 0.3];
@@ -1332,7 +1334,7 @@ const failRun = (t0, exc = 'exc') => [
 ];
 
 const SEL_CODE = ['try:', '    n = int(text)', '    print(100 / n)', 'except ValueError:', '    print("not a number")', 'except ZeroDivisionError:', '    print("zero is not allowed")'];
-const NET2 = [0, 7.4];
+const NET2 = [0, 8.3];
 
 const LOOP_CODE = ['def read_int(prompt):', '    while True:', '        try:', '            return int(input(prompt))', '        except ValueError:', '            print("Not a whole number")', '', 'n = read_int("Number: ")'];
 const LOOP_OUT = ['Number: three', 'Not a whole number', 'Number: 4.5', 'Not a whole number', 'Number: 7'];
@@ -1364,7 +1366,7 @@ const exceptions = {
       ],
       blocks: [
         { type: 'code', title: 'age.py', code: 'text = input("Age: ")\nage = int(text)\nprint("Next year:", age + 1)\nprint("Bye")', runnable: false },
-        { type: 'terminal', title: 'Terminal', lines: ['$ python3 age.py', 'Age: twenty', 'Traceback (most recent call last):', '  File "age.py", line 2, in <module>', "ValueError: invalid literal for int() with base 10: 'twenty'"] },
+        { type: 'terminal', title: 'Terminal', lines: ['$ python3 age.py', 'Age: twenty', 'Traceback (most recent call last):', '  File "/home/ada/age.py", line 2, in <module>', '    age = int(text)', '          ^^^^^^^^^', "ValueError: invalid literal for int() with base 10: 'twenty'"] },
       ],
       scene: {
         items: [
@@ -1396,7 +1398,7 @@ const exceptions = {
     {
       short: 'try/except',
       kind: 'how',
-      title: 'except catches it, and the program goes on',
+      title: 'except catches it; the program goes on',
       learn: 0,
       body: [
         'Put the risky lines in a **try** block and add an **except ValueError** block. If any line in `try` raises a `ValueError`, Python **jumps** straight to the `except` block — the rest of `try` is skipped. Then execution continues after the whole statement.',
@@ -1457,7 +1459,7 @@ const exceptions = {
           stmt('s2', 'print(100 / n)', 0.6),
           tNet(),
           { id: 'net2', type: 'slab', at: NET2, w: 4.8, d: 2.2, h: 0.5, color: 'mint', label: 'except ZeroDivisionError', labelSize: 15 },
-          tExc('ZeroDivisionError', [NET2[0], NET2[1], 0.7]),
+          tExc('ZeroDivisionError', [NET2[0] + 1.0, NET2[1] - 0.4, 0.55]),
           { id: 'b-no', type: 'bubble', at: [NET[0] + 1.6, NET[1], 0.3], text: 'no match → keep falling', offset: [150, 40], size: 13 },
         ],
         links: [
@@ -1471,7 +1473,7 @@ const exceptions = {
             { target: 'exc', do: 'move', path: [P2, [NET[0], NET[1], 0.9]], at: 600, dur: 900, ease: 'in' },
             { target: 'net', do: 'blink', times: 2, at: 1500, dur: 500 },
             { target: 'b-no', do: 'show', at: 1700 },
-            { target: 'exc', do: 'move', path: [[NET[0], NET[1], 0.9], [NET2[0], NET2[1], 0.7]], at: 2400, dur: 900, ease: 'in' },
+            { target: 'exc', do: 'move', path: [[NET[0], NET[1], 0.9], [NET2[0] + 1.0, NET2[1] - 0.4, 0.55]], at: 2400, dur: 900, ease: 'in' },
             { target: 'net2', do: 'pulse', at: 3300 },
           ],
           duration: 5400,
@@ -1595,29 +1597,29 @@ const exceptions = {
       ],
       blocks: [
         { type: 'code', title: 'hidden_bug.py', code: 'try:\n    age = int(txet)   # typo!\nexcept:\n    print("Not a number")', runnable: false },
-        { type: 'callout', tone: 'warn', text: 'The only error a bare `except` cannot hide is a **SyntaxError** — the file never starts running.' },
+        { type: 'callout', tone: 'warn', text: 'Even a bare `except` cannot hide a **SyntaxError** in its own file: such a file never starts running.' },
       ],
       scene: {
         items: [
           tTry(),
           stmt('s1', 'int(txet)', 0),
           tNet({ label: 'except:  catches everything', color: 'rose', d: 3.2, at: [NET[0], NET[1] + 0.4] }),
-          { id: 'e1', type: 'chip', at: [0, NET[1] - 0.6, 0.85], text: 'ValueError', color: 'rose', size: 'sm', layer: 7, dim: false },
-          { id: 'e2', type: 'chip', at: [0, NET[1] + 0.4, 0.85], text: 'NameError', color: 'rose', size: 'sm', layer: 7, dim: false },
-          { id: 'e3', type: 'chip', at: [0, NET[1] + 1.4, 0.85], text: 'KeyboardInterrupt', color: 'rose', size: 'sm', layer: 7, dim: false },
-          { id: 'b-hide', type: 'bubble', at: [0.8, NET[1] + 0.4, 1.0], text: 'your typo, silently swallowed', offset: [170, 30], size: 13, tone: 'dark' },
+          { id: 'e1', type: 'chip', at: [-1.8, NET[1] + 0.4, 0.85], text: 'ValueError', color: 'rose', upright: true, layer: 7, dim: false },
+          { id: 'e2', type: 'chip', at: [0, NET[1] + 0.4, 0.85], text: 'NameError', color: 'rose', upright: true, layer: 7, dim: false },
+          { id: 'e3', type: 'chip', at: [1.8, NET[1] + 0.4, 0.85], text: 'KeyboardInterrupt', color: 'rose', upright: true, layer: 7, dim: false },
+          { id: 'b-hide', type: 'bubble', at: [0, NET[1] + 0.4, 2.0], text: 'your typo, silently swallowed', offset: [190, -75], size: 13, tone: 'dark' },
         ],
         links: [{ id: 'l-exc', from: 'try', to: 'net', kind: 'dashed', color: 'rose', arrow: true }],
         focus: ['net', 'e1', 'e2', 'e3'],
         timeline: {
           tracks: [
             { target: 'e1', do: 'show', at: 300 },
-            { target: 'e1', do: 'move', path: [[0, 0, 1.0], [0, NET[1] - 0.6, 0.85]], at: 300, dur: 800, ease: 'in' },
+            { target: 'e1', do: 'move', path: [[0, 0, 1.0], [-1.8, NET[1] + 0.4, 0.85]], at: 300, dur: 800, ease: 'in' },
             { target: 'e2', do: 'show', at: 1400 },
             { target: 'e2', do: 'move', path: [[0, 0, 1.0], [0, NET[1] + 0.4, 0.85]], at: 1400, dur: 800, ease: 'in' },
             { target: 'b-hide', do: 'show', at: 2300 },
             { target: 'e3', do: 'show', at: 3000 },
-            { target: 'e3', do: 'move', path: [[0, 0, 1.0], [0, NET[1] + 1.4, 0.85]], at: 3000, dur: 800, ease: 'in' },
+            { target: 'e3', do: 'move', path: [[0, 0, 1.0], [1.8, NET[1] + 0.4, 0.85]], at: 3000, dur: 800, ease: 'in' },
             { target: 'net', do: 'pulse', at: 3900 },
           ],
           duration: 5600,
@@ -1681,7 +1683,7 @@ const GR_CODE = [
   '    print("skipped:", e)',
 ];
 const grCode = (extra = {}) => ({ id: 'code', type: 'code', at: [-0.4, -3.6], title: 'grades.py', lines: GR_CODE, fontSize: 11.5, lineH: 0.42, ...extra });
-const grStack = (layers, extra = {}) => ({ id: 'calls', type: 'stack', at: [7.4, 2.2], w: 3.2, d: 1.6, layerH: 0.6, title: 'call stack', layers, minLayers: 3, mono: true, labelSize: 13, ...extra });
+const grStack = (layers, extra = {}) => ({ id: 'calls', type: 'stack', at: [6.4, 0.8], w: 3.2, d: 1.6, layerH: 0.6, title: 'call stack', layers, minLayers: 3, mono: true, labelSize: 13, ...extra });
 const G = {
   mod: { label: '<module> · try', color: 'sand' },
   avg: { label: 'average', color: 'peach' },
@@ -1742,7 +1744,7 @@ const raisingExceptions = {
         items: [
           grCode({ highlight: 3, lines: GR_CODE.slice(0, 4), fontSize: 13, lineH: 0.5, at: [0, -2.4] }),
           excObj({ at: [5.6, 1.6] }),
-          { id: 'b-msg', type: 'bubble', at: [5.6, 1.6, 0.8], text: '"bad grade: 9"', offset: [90, -50], size: 13 },
+          { id: 'b-msg', type: 'bubble', at: [5.6, 1.6, 0.8], text: '"bad grade: 9"', offset: [130, -10], size: 13 },
         ],
         links: [{ id: 'l-new', from: { id: 'code', line: 3 }, to: 'eobj', kind: 'flow', arrow: true, label: 'creates' }],
         focus: ['eobj', 'code'],
@@ -1777,8 +1779,8 @@ const raisingExceptions = {
         items: [
           grCode({ highlight: 15 }),
           grStack([hotF(G.mod, 'mint')]),
-          { id: 'exc', type: 'chip', at: [4.4, 2.2, 0.3], text: 'ValueError', color: 'rose', size: 'sm', face: 'front', layer: 7, dim: false },
-          { id: 'term', type: 'screen', at: [12.6, -1.2], w: 4, rows: 2, lines: ['skipped: bad grade: 9'], title: 'Output' },
+          { id: 'exc', type: 'chip', at: [3.6, 0.8, 0.3], text: 'ValueError', color: 'rose', upright: true, layer: 7, dim: false },
+          { id: 'term', type: 'screen', at: [11.2, -2.2], w: 4, rows: 2, lines: ['skipped: bad grade: 9'], title: 'Output' },
         ],
         links: [{ id: 'l-out', from: 'calls', to: 'term', kind: 'flow', arrow: true, color: 'mint' }],
         focus: ['calls', 'exc', 'code'],
@@ -1794,7 +1796,7 @@ const raisingExceptions = {
             },
             { target: 'code', do: 'steps', prop: 'highlight', values: [13, 9, 2, 3, 9, 14, 15], at: 0, dur: 7000 },
             { target: 'exc', do: 'show', at: 3000 },
-            { target: 'exc', do: 'move', path: [[4.4, 2.2, 1.75], [4.4, 2.2, 1.1], [4.4, 2.2, 0.3]], at: 3300, dur: 2200, ease: 'linear' },
+            { target: 'exc', do: 'move', path: [[3.6, 0.8, 1.75], [3.6, 0.8, 1.1], [3.6, 0.8, 0.3]], at: 3300, dur: 2200, ease: 'linear' },
             { target: 'exc', do: 'set', prop: 'color', value: 'mint', at: 5300 },
             { target: 'term', do: 'steps', prop: 'lines', values: [[], ['skipped: bad grade: 9']], at: 0, dur: 12000 },
           ],
@@ -1819,7 +1821,6 @@ const raisingExceptions = {
       ],
       scene: {
         items: [
-          grCode({ highlight: 14 }),
           excObj(),
           excTable({ highlight: 2 }),
           { id: 'n-e', type: 'tag', at: [8.4, 4.2], name: 'e', to: 'eobj' },
@@ -1884,7 +1885,7 @@ const raisingExceptions = {
           { id: 'try', type: 'slab', at: [0, 0], w: 4.8, d: 2.4, h: 0.5, color: 'sand', label: 'try', labelSize: 16 },
           { id: 'net', type: 'slab', at: [0, 4.0], w: 4.8, d: 2.2, h: 0.5, color: 'mint', label: 'except Exception', labelSize: 16 },
           { id: 'net2', type: 'slab', at: [0, 7.2], w: 4.8, d: 2.2, h: 0.5, color: 'mint', label: 'except FileNotFoundError', labelSize: 15, opacity: 0.45 },
-          { id: 'exc', type: 'chip', at: [0, 4.0, 0.85], text: 'FileNotFoundError', color: 'rose', size: 'sm', layer: 7, dim: false },
+          { id: 'exc', type: 'chip', at: [0, 4.0, 0.85], text: 'FileNotFoundError', color: 'rose', upright: true, layer: 7, dim: false },
           { id: 'b-never', type: 'bubble', at: [1.6, 7.2, 0.5], text: 'never reached', offset: [130, 10], size: 13, tone: 'dark' },
         ],
         links: [
@@ -1920,14 +1921,14 @@ const raisingExceptions = {
       ],
       scene: {
         items: [
-          { id: 'lane1', type: 'zone', at: [2.2, -0.6], w: 11.6, d: 2, color: 'gray', label: 'return -1' },
-          { id: 'lane2', type: 'zone', at: [2.2, 2.8], w: 11.6, d: 2, color: 'accent', label: 'raise ValueError' },
+          { id: 'lane1', type: 'zone', at: [1.4, -0.6], w: 13.2, d: 2, color: 'gray', label: 'return -1' },
+          { id: 'lane2', type: 'zone', at: [1.4, 2.8], w: 13.2, d: 2, color: 'accent', label: 'raise ValueError' },
           { id: 'f1', type: 'box', at: [0, -0.6], w: 1.8, d: 1.2, h: 0.6, color: 'lilac', label: 'check(9)', labelSize: 12 },
           { id: 'r1', type: 'box', at: [6, -0.6], w: 2.2, d: 1.2, h: 0.6, color: 'mint', label: 'avg 2.67', labelSize: 13 },
           { id: 'f2', type: 'box', at: [0, 2.8], w: 1.8, d: 1.2, h: 0.6, color: 'lilac', label: 'check(9)', labelSize: 12 },
           { id: 'r2', type: 'box', at: [6, 2.8], w: 2.2, d: 1.2, h: 0.6, color: 'mint', label: 'except', labelSize: 13 },
-          { id: 'v1', type: 'chip', at: [3.6, -0.6, 0.6], text: '-1', color: 'gray', size: 'sm', layer: 7, dim: false },
-          { id: 'v2', type: 'chip', at: [3.4, 2.8, 0.6], text: 'ValueError', color: 'rose', size: 'sm', layer: 7, dim: false },
+          { id: 'v1', type: 'chip', at: [3.6, -0.6, 0.6], text: '-1', color: 'gray', upright: true, layer: 7, dim: false },
+          { id: 'v2', type: 'chip', at: [3.4, 2.8, 0.6], text: 'ValueError', color: 'rose', upright: true, layer: 7, dim: false },
           { id: 'b-wrong', type: 'bubble', at: [6.6, -0.6, 0.6], text: 'wrong, and nobody knows', offset: [110, -50], size: 13, tone: 'dark' },
         ],
         links: [
@@ -1960,12 +1961,12 @@ const raisingExceptions = {
         { type: 'checklist', items: ['`raise ValueError("message")` creates and throws an exception', 'Frames without a matching handler are abandoned, one by one', '`except T as e` binds `e` to the exception object', '`except T` also catches every subclass of `T`', 'Specific clauses first; raise rather than return a fake value'] },
       ],
       scene: {
-        items: [grStack([G.mod, G.avg, G.chk]), { id: 'exc', type: 'chip', at: [4.4, 2.2, 0.3], text: 'ValueError', color: 'rose', size: 'sm', face: 'front', layer: 7, dim: false }, { id: 'term', type: 'screen', at: [12.6, -1.2], w: 4, rows: 2, lines: ['skipped: bad grade: 9'], title: 'Output' }],
+        items: [grStack([G.mod, G.avg, G.chk]), { id: 'exc', type: 'chip', at: [3.6, 0.8, 0.3], text: 'ValueError', color: 'rose', upright: true, layer: 7, dim: false }, { id: 'term', type: 'screen', at: [11.2, -2.2], w: 4, rows: 2, lines: ['skipped: bad grade: 9'], title: 'Output' }],
         links: [{ id: 'l-out', from: 'calls', to: 'term', kind: 'flow', arrow: true, color: 'mint' }],
         timeline: {
           tracks: [
             { target: 'calls', do: 'steps', prop: 'layers', values: [[G.mod, G.avg, hotF(G.chk)], [G.mod, hotF(G.avg)], [hotF(G.mod, 'mint')]], at: 300, dur: 3000 },
-            { target: 'exc', do: 'move', path: [[4.4, 2.2, 1.75], [4.4, 2.2, 0.3]], at: 300, dur: 2200, ease: 'linear' },
+            { target: 'exc', do: 'move', path: [[3.6, 0.8, 1.75], [3.6, 0.8, 0.3]], at: 300, dur: 2200, ease: 'linear' },
             { target: 'term', do: 'steps', prop: 'lines', values: [[], ['skipped: bad grade: 9']], at: 0, dur: 5000 },
           ],
           duration: 4800,
@@ -1994,7 +1995,7 @@ const nsLinks = [
   { id: 'l-gb', from: 'ns-G', to: 'ns-B', kind: 'line', arrow: true },
 ];
 const lookAt = (k) => [NS[k][0] + FRONT, NS[k][1] + FRONT, 0];
-const lookChip = (text, k, extra = {}) => ({ id: 'look', type: 'chip', at: lookAt(k), text, color: 'accent', size: 'md', layer: 7, dim: false, ...extra });
+const lookChip = (text, k, extra = {}) => ({ id: 'look', type: 'chip', at: lookAt(k), text, color: 'accent', upright: true, layer: 7, dim: false, ...extra });
 // walk the chip through the given tables, one per `dt` ms
 const walk = (keys, t0, dt = 900) => keys.slice(1).map((k, i) => ({ target: 'look', do: 'move', path: [lookAt(keys[i]), lookAt(k)], at: t0 + i * dt, dur: dt * 0.6 }));
 const sOut = (lines, extra = {}) => ({ id: 'term', type: 'screen', at: [9.8, 3.0], w: 3.6, rows: 2, title: 'Output', lines, ...extra });
@@ -2085,7 +2086,7 @@ const scopeLegb = {
         'Never reuse built-in names such as `list`, `str`, `sum`, `input` or `len` for your own variables.',
       ],
       blocks: [
-        { type: 'terminal', title: 'Python shell', lines: ['>>> len = 5', '>>> len("abc")', 'Traceback (most recent call last):', "TypeError: 'int' object is not callable", '>>> del len', '>>> len("abc")', '3'] },
+        { type: 'terminal', title: 'Python shell', lines: ['>>> len = 5', '>>> len("abc")', 'Traceback (most recent call last):', '  File "<stdin>", line 1, in <module>', "TypeError: 'int' object is not callable", '>>> del len', '>>> len("abc")', '3'] },
       ],
       scene: {
         items: [nsL([], { opacity: 0.5, title: 'local · none' }), nsE([], { opacity: 0.5, title: 'enclosing · none' }), nsG([['len', '5']], { highlight: 0 }), nsB(BUILTINS, { highlight: 1 }), lookChip('len?', 'G', { color: 'rose' })],
@@ -2118,7 +2119,7 @@ const scopeLegb = {
       ],
       blocks: [
         { type: 'code', title: 'counter.py', code: 'count = 0\n\ndef bump():\n    count += 1   # local!\n\nbump()', highlight: 4, runnable: false },
-        { type: 'terminal', title: 'Terminal', lines: ["UnboundLocalError: cannot access local variable 'count'", 'where it is not associated with a value'] },
+        { type: 'terminal', title: 'Terminal', lines: ['Traceback (most recent call last):', '    count += 1   # local!', '    ^^^^^', "UnboundLocalError: cannot access local variable 'count' where it is not associated with a value"] },
       ],
       scene: {
         items: [nsL([['count', '(empty)']], { title: 'local · bump()', highlight: 0 }), nsE([], { opacity: 0.5, title: 'enclosing · none' }), nsG([['count', '0'], ['bump', '<function>']]), nsB(), lookChip('count?', 'L', { color: 'rose' })],
@@ -2226,7 +2227,7 @@ const scopeLegb = {
           { id: 'f-read', type: 'box', at: [0, 0], w: 2.6, d: 1.4, h: 0.6, color: 'lilac', label: 'read_grades', labelSize: 13 },
           { id: 'f-avg', type: 'box', at: [3.4, -3.4], w: 2.6, d: 1.4, h: 0.6, color: 'lilac', label: 'average', labelSize: 13 },
           { id: 'f-print', type: 'box', at: [6.8, -6.8], w: 2.6, d: 1.4, h: 0.6, color: 'paper', label: 'print', labelSize: 13 },
-          { id: 'val', type: 'chip', at: [6.8, -6.8, 0.6], text: '4.0', color: 'mint', size: 'sm', layer: 7, dim: false },
+          { id: 'val', type: 'chip', at: [6.8, -6.8, 0.6], text: '4.0', color: 'mint', upright: true, layer: 7, dim: false },
         ],
         links: [
           { id: 'l-a', from: 'f-read', to: 'f-avg', kind: 'flow', arrow: true, label: 'returns [4, 5, 3]' },

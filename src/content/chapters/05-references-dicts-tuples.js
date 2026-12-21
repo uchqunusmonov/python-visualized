@@ -2,6 +2,8 @@
 // Adapted from MOOC.fi programming-26, part 5 (CC BY-NC-SA 4.0), rewritten. Lessons 5 and 7 go beyond the
 // source. Every output and error message below was checked against CPython 3.12.
 
+import { walk } from '../../scene/recipes.js';
+
 /* ════════════════════════ shared helpers ════════════════════════ */
 
 // Names are sky tags; heap objects are boxes / cells; a list's slots hold references (arrows).
@@ -88,8 +90,8 @@ const nestedLists = {
         items: [
           ...matrix(),
           exprPanel('m[1][2]', { lines: ['m[1][2]', 'm[1]           # [4, 5, 6]', '[4, 5, 6][2]   # 6'], w: 4.6 }),
-          { id: 'hop', type: 'chip', at: [NX, RY[1], 0.4], text: 'm[1]', color: 'sky', size: 'sm' },
-          { id: 'res', type: 'chip', at: [RX + 1, RY[1], 1.4], text: '6', color: 'mint', size: 'md' },
+          { id: 'hop', type: 'chip', at: [NX, RY[1], 0.4], text: 'm[1]', color: 'sky', size: 'sm', upright: true },
+          { id: 'res', type: 'chip', at: [RX + 2.6, RY[1] + 0.5, 0], text: 'm[1][2] → 6', color: 'mint', upright: true },
         ],
         links: rowRefs(),
         focus: ['o1', 'r1', 'expr', 'res'],
@@ -102,7 +104,7 @@ const nestedLists = {
             { target: 'hop', do: 'hide', at: 2300, dur: 200 },
             { target: 'r1', do: 'steps', prop: 'highlight', values: [-1, 2], at: 300, dur: 5000 },
             { target: 'res', do: 'show', at: 3000 },
-            { target: 'res', do: 'move', path: [[RX + 1, RY[1], 0.3], [RX + 1, RY[1], 1.4]], at: 3000, dur: 600, ease: 'out' },
+            { target: 'res', do: 'move', path: [{ id: 'r1', cell: 2 }, [RX + 2.6, RY[1] + 0.5, 0]], at: 3000, dur: 600, ease: 'out' },
           ],
           duration: 5600,
         },
@@ -198,7 +200,7 @@ const nestedLists = {
           ...matrix(),
           tag('n-row', [RX + 3.4, -1.6], 'row', 'r2', { color: 'accent' }),
           tag('n-x', [RX + 3.4, 3.6], 'x', { id: 'r2', cell: 2 }, { color: 'accent' }),
-          { id: 'total', type: 'chip', at: [RX + 1.2, -4], text: 'total = 45', color: 'mint', size: 'lg' },
+          { id: 'total', type: 'chip', at: [RX + 0.6, -4], text: 'total = 45', color: 'mint', upright: true },
         ],
         links: rowRefs(),
         focus: ['n-x', 'n-row', 'total', 'r0', 'r1', 'r2'],
@@ -347,7 +349,7 @@ const aliasingAndCopying = {
           list('la', LA, ['1', '2', '3'], { label: 'list' }),
           tag('n-a', [-1.2, -0.6], 'a', 'la'),
           tag('n-b', [-1.2, 2], 'b', 'la'),
-          { id: 'q', type: 'chip', at: [3.4, 2.4], text: 'a is b → True', color: 'accent', size: 'sm', dim: false },
+          { id: 'q', type: 'chip', at: [5.2, 2.6], text: 'a is b → True', color: 'accent', upright: true, dim: false },
         ],
         focus: ['n-a', 'n-b', 'la'],
         timeline: {
@@ -383,7 +385,7 @@ const aliasingAndCopying = {
           tag('n-a', [-1.2, -0.6], 'a', 'la'),
           tag('n-b', [-1.2, 2], 'b', 'la'),
           { id: 'new', type: 'chip', at: [LA[0] - 1, LA[1], 2], text: '10', color: 'mint', size: 'md' },
-          { id: 'out', type: 'chip', at: [3.4, 2.4], text: 'a → [10, 2, 3]', color: 'accent', size: 'sm', dim: false },
+          { id: 'out', type: 'chip', at: [5.2, 2.6], text: 'a → [10, 2, 3]', color: 'accent', upright: true, dim: false },
         ],
         focus: ['la', 'n-b', 'out'],
         timeline: {
@@ -587,11 +589,11 @@ const aliasingAndCopying = {
 const MX = 4.6; // the shared list
 const MY = 1.8;
 const modZone = { id: 'z-mod', type: 'zone', at: [-0.4, 0.4], w: 3, d: 2.2, label: 'module', color: 'sky' };
-const frameZone = (fn, extra = {}) => ({ id: 'z-frame', type: 'zone', at: [-0.2, 3.6], w: 3.4, d: 2.6, label: `frame · ${fn}()`, color: 'lilac', ...extra });
+const frameZone = (fn, extra = {}) => ({ id: 'z-frame', type: 'zone', at: [-0.2, 4.2], w: 3.4, d: 2.6, label: `frame · ${fn}()`, color: 'lilac', ...extra });
 const mutCode = (lines, extra = {}) => ({ id: 'code', type: 'code', at: [9.6, -1.4], title: 'scores.py', lines, w: 5.6, dim: false, ...extra });
 const shared = (values, extra = {}) => list('lst', [MX, MY], values, { label: 'list', ...extra });
 const outerName = (name = 'scores', extra = {}) => tag('n-out', [-0.6, 0.6], name, 'lst', extra);
-const param = (name = 'points', to = 'lst', extra = {}) => tag('n-par', [-1, 3.4], name, to, { color: 'lilac', ...extra });
+const param = (name = 'points', to = 'lst', extra = {}) => tag('n-par', [-1, 4.0], name, to, { color: 'lilac', lift: 44, ...extra });
 const BONUS = ['def add_bonus(points):', '    points.append(10)', '', 'scores = [7, 9]', 'add_bonus(scores)', 'print(scores)   # [7, 9, 10]'];
 const RESET = ['def reset(points):', '    points = []', '', 'scores = [7, 9]', 'reset(scores)', 'print(scores)   # [7, 9]'];
 const ADD10 = ['def add_ten(points):', '    for i in range(len(points)):', '        points[i] += 10', '', 'scores = [7, 9]', 'add_ten(scores)', 'print(scores)   # [17, 19]'];
@@ -684,7 +686,7 @@ const mutatingArguments = {
     {
       short: 'Rebind',
       kind: 'problem',
-      title: 'Rebinding a parameter changes nothing outside',
+      title: 'Rebinding a parameter stays local',
       learn: 2,
       body: [
         '`points = []` does not touch the caller’s list. It builds a **new** empty list and moves the local tag `points` onto it.',
@@ -813,7 +815,7 @@ const mutatingArguments = {
           list('lnew', [MX, 4.4], ['1', '3', '5'], { label: 'new list', color: 'mint' }),
           outerName('data'),
           param('nums'),
-          tag('n-ord', [0.8, 4.4], 'ordered', 'lnew', { color: 'lilac' }),
+          tag('n-ord', [1.8, 5.6], 'ordered', 'lnew', { color: 'lilac' }),
         ],
         focus: ['lnew', 'n-ord', 'lst'],
         timeline: {
@@ -874,8 +876,8 @@ const DT = [4, -1.4]; // the dict panel
 const dict = (rows, extra = {}) => ({ id: 'd', type: 'table', at: DT, title: 'dict', color: 'butter', rows, minRows: 3, w: 3.6, fontSize: 14, ...extra });
 const STOCK = [['"apple"', '3'], ['"pear"', '5'], ['"fig"', '2']];
 const stockTag = (extra = {}) => tag('n-d', [-0.6, 1.6], 'stock', 'd', extra);
-const keyChip = (id, text, at, extra = {}) => ({ id, type: 'chip', at, text, color: 'butter', size: 'md', ...extra });
-const valChip = (id, text, at, extra = {}) => ({ id, type: 'chip', at, text, color: 'mint', size: 'md', ...extra });
+const keyChip = (id, text, at, extra = {}) => ({ id, type: 'chip', at, text, color: 'butter', upright: true, ...extra });
+const valChip = (id, text, at, extra = {}) => ({ id, type: 'chip', at, text, color: 'mint', upright: true, ...extra });
 const dscreen = (lines, extra = {}) => ({ id: 'term', type: 'screen', at: [9.4, -2.2], w: 3.6, rows: 4, title: 'Python shell', lines, dim: false, ...extra });
 const K0 = [1.2, 3.4, 0]; // where key chips start
 const KT = [DT[0], DT[1] + 0.6, 1.2]; // in front of the panel
@@ -908,7 +910,7 @@ const dictionaries = {
         { type: 'output', text: "{'apple': 3, 'pear': 5, 'fig': 2}" },
       ],
       scene: {
-        items: [dict(STOCK), stockTag(), keyChip('k', '"apple"', [1.2, 3.4, 0]), valChip('v', '3', [2.8, 3.4, 0])],
+        items: [dict(STOCK), stockTag(), keyChip('k', '"apple"', [0.4, 3.4, 0]), valChip('v', '3', [2.4, 1.4, 0])],
         focus: ['d', 'k', 'v'],
         timeline: {
           tracks: [
@@ -1068,7 +1070,7 @@ const dictionaries = {
           dict([['"apple"', '7'], ['"kiwi"', '4']]),
           stockTag(),
           keyChip('k', '"plum"', K0),
-          { id: 'miss', type: 'bubble', at: KT, text: 'no such key', tone: 'dark', offset: [-120, 10], size: 13 },
+          { id: 'miss', type: 'bubble', at: [K0[0], K0[1], 1.0], text: 'no such key', tone: 'dark', offset: [80, -36], size: 13 },
           valChip('v', '0', [6.8, 2.6, 0], { color: 'gray' }),
           dscreen(['>>> "plum" in stock', 'False', '>>> stock.get("plum", 0)', '0']),
         ],
@@ -1139,7 +1141,7 @@ const dictionaries = {
           dict([['"red"', '3'], ['"blue"', '1'], ['"green"', '1']], { title: 'counts', highlight: 0 }),
           tag('n-d', [-0.6, 1.6], 'counts', 'd'),
           list('words', [4, 3.6], ['"red"', '"blue"', '"red"', '"green"', '"red"'], { color: 'butter', label: 'words', highlight: 4, cellW: 1.6 }),
-          tag('n-w', [5.6, 6.4], 'w', { id: 'words', cell: 4 }, { color: 'accent' }),
+          tag('n-w', [9.6, 5.4], 'w', { id: 'words', cell: 4 }, { color: 'accent', lift: 40 }),
         ],
         focus: ['d', 'words', 'n-w'],
         timeline: {
@@ -1239,19 +1241,19 @@ const howDictsWork = {
         'A dict answers the same question about its keys almost instantly, however many entries it has. The rest of this lesson shows how.',
       ],
       blocks: [
-        { type: 'table', head: ['1,000,000 items', 'time for `x in …`'], rows: [['list (worst case)', 'about 4 ms'], ['dict or set', 'about 0.00005 ms']] },
+        { type: 'table', head: ['1,000,000 items', 'time for `x in …`'], rows: [['list (worst case)', 'about 4 ms'], ['dict or set', 'about 0.00002 ms']] },
         { type: 'callout', tone: 'info', text: 'Measured with `timeit` on CPython 3.12. Your numbers will differ; the gap of many thousands of times will not.' },
       ],
       scene: {
         items: [
           list('fruits', [3, 1.2], ['"apple"', '"pear"', '"fig"', '"kiwi"', '"plum"', '"sloe"'], { color: 'butter', label: 'fruits (a list)', highlight: 5, cellW: 1.4 }),
-          keyChip('probe', '"sloe"', [fx(5), 1.2, 1.1]),
-          { id: 'cmp', type: 'chip', at: [3, -1.4], text: '6 comparisons', color: 'rose', size: 'md' },
+          keyChip('probe', '"sloe"', [fx(5), 0.3, 0.35], { opacity: 0 }),
+          { id: 'cmp', type: 'chip', at: [3, -1.4], text: '6 comparisons', color: 'rose', upright: true },
         ],
         focus: ['fruits', 'probe', 'cmp'],
         timeline: {
           tracks: [
-            { target: 'probe', do: 'move', path: [...[0, 0, 1, 1, 2, 2, 3, 3, 4, 4, 5].map((c, i) => [fx(c), 1.2, i % 2 ? 1.1 : 0.55]), [fx(5), 1.2, 1.1]], at: 300, dur: 4000, ease: 'linear' },
+            ...walk('probe', [0, 1, 2, 3, 4, 5].map((c) => ({ id: 'fruits', cell: c, offset: [0, -0.9, 0] })), { hits: [false, false, false, false, false, true], at: 300, hop: 300, pause: 400 }),
             { target: 'fruits', do: 'steps', prop: 'highlight', values: [0, 1, 2, 3, 4, 5], at: 300, dur: 4200 },
             { target: 'cmp', do: 'steps', prop: 'text', values: [1, 2, 3, 4, 5, 6].map((n) => `${n} comparison${n > 1 ? 's' : ''}`), at: 300, dur: 4200 },
           ],
@@ -1275,7 +1277,7 @@ const howDictsWork = {
         items: [
           hasher,
           keyChip('k', '"apple"', HK0),
-          { id: 'hv', type: 'chip', at: [-1.6, 2.2, 0], text: H.apple, color: 'mint', size: 'sm' },
+          { id: 'hv', type: 'chip', at: [0.4, 3.6, 0], text: H.apple, color: 'mint', upright: true },
           calc(['>>> hash("apple")', H.apple]),
         ],
         focus: ['hash', 'k', 'hv', 'calc'],
@@ -1285,7 +1287,7 @@ const howDictsWork = {
             { target: 'k', do: 'hide', at: 1300, dur: 200 },
             { target: 'hash', do: 'pulse', at: 1400 },
             { target: 'hv', do: 'show', at: 1900 },
-            { target: 'hv', do: 'move', path: [HIN, [-1.6, 2.2, 0]], at: 1900, dur: 900 },
+            { target: 'hv', do: 'move', path: [HIN, [0.4, 3.6, 0]], at: 1900, dur: 900 },
             { target: 'calc', do: 'steps', prop: 'lines', values: [['>>> hash("apple")'], ['>>> hash("apple")', H.apple]], at: 0, dur: 3800 },
           ],
           duration: 5400,
@@ -1305,14 +1307,14 @@ const howDictsWork = {
       ],
       blocks: [
         { type: 'terminal', title: 'Python shell', lines: ['>>> hash("apple") % 8', '4', '>>> hash("pear") % 8, hash("fig") % 8', '(2, 5)'] },
-        { type: 'callout', tone: 'info', text: 'We draw only the key in each slot. The slot also holds the full hash and the value.' },
+        { type: 'callout', tone: 'info', text: 'We draw only the key in each slot. The real table keeps the value too; step 6 shows its true layout.' },
       ],
       scene: {
         items: [
           hasher,
           slots(FILLED3, { highlight: 4 }),
           keyChip('k', '"apple"', HK0),
-          { id: 'hv', type: 'chip', at: slotTop(4), text: '% 8 → 4', color: 'mint', size: 'sm' },
+          { id: 'hv', type: 'chip', at: slotTop(4), text: '% 8 → 4', color: 'mint', upright: true },
           calc(['>>> hash("apple") % 8', '4', '>>> hash("pear") % 8, hash("fig") % 8', '(2, 5)']),
         ],
         focus: ['slots', 'hv', 'hash'],
@@ -1348,7 +1350,7 @@ const howDictsWork = {
           hasher,
           slots(FILLED3, { highlight: 5 }),
           keyChip('k', '"fig"', HK0),
-          { id: 'hv', type: 'chip', at: slotTop(5), text: 'slot 5', color: 'mint', size: 'sm' },
+          { id: 'hv', type: 'chip', at: slotTop(5), text: 'slot 5', color: 'mint', upright: true },
           valChip('v', '2', [sx(5) + 0.4, SC[1] + 2.2, 0]),
           { id: 'eq', type: 'bubble', at: [sx(5), SC[1], 0.4], text: '"fig" == "fig" ✓', tone: 'accent', offset: [70, -70], size: 13 },
         ],
@@ -1382,13 +1384,13 @@ const howDictsWork = {
       ],
       blocks: [
         { type: 'terminal', title: 'Python shell', lines: ['>>> hash("kiwi") % 8', '2'] },
-        { type: 'callout', tone: 'info', text: 'CPython’s probe rule is `slot = (5 * slot + 1 + perturb) % size`, where `perturb` starts as the hash and is shifted right by 5 bits on each probe. Simplified here to "try another slot".' },
+        { type: 'callout', tone: 'info', text: 'CPython’s probe rule: `perturb >>= 5`, then `slot = (5 * slot + 1 + perturb) % size`, where `perturb` starts as the full hash. For `"kiwi"` that gives slot 3. Simplified here to "try another slot".' },
       ],
       scene: {
         items: [
           hasher,
           slots({ ...FILLED3, 3: 'kiwi' }, { highlight: 3 }),
-          { id: 'hv', type: 'chip', at: slotTop(3), text: '"kiwi"', color: 'accent', size: 'sm' },
+          { id: 'hv', type: 'chip', at: slotTop(3), text: '"kiwi"', color: 'accent', upright: true },
           { id: 'eq', type: 'bubble', at: [sx(2), SC[1], 0.4], text: '"pear" == "kiwi"? ✗', tone: 'dark', offset: [-60, -80], size: 13 },
         ],
         focus: ['slots', 'hv', 'eq'],
@@ -1412,7 +1414,7 @@ const howDictsWork = {
       kind: 'depth',
       title: 'Slots point into an ordered entry list',
       body: [
-        'We simplified one thing. In CPython the slots hold only small **numbers**; each points to a row of a separate **entries** array, where (hash, key, value) are stored in **insertion order**. That is why dicts remember the order you added keys.',
+        'We simplified one thing. In CPython the slots hold only small **numbers**. Each points to a row of a separate **entries** array, which stores keys and values in **insertion order**. That is why dicts remember the order you added keys.',
         'When two thirds of the slots are used, the dict **grows**: here the 6th key triggers a resize to 16 slots, and every key is placed again.',
       ],
       blocks: [{ type: 'terminal', title: 'Python shell', lines: ['>>> import sys', '>>> d = {}', '>>> for i in range(6):', '...     d[str(i)] = i', '...     print(sys.getsizeof(d), end=" ")', '184 184 184 184 184 272'] }],
@@ -1462,8 +1464,8 @@ const howDictsWork = {
         items: [
           hasher,
           slots(FILLED3),
-          { id: 'bad', type: 'chip', at: [-4.4, -0.6, 0], text: '[1, 2]', color: 'rose', size: 'md' },
-          { id: 'good', type: 'chip', at: [sx(7), SC[1], 0.4], text: '(1, 2)', color: 'peach', size: 'sm' },
+          { id: 'bad', type: 'chip', at: [-4.4, -0.6, 0], text: '[1, 2]', color: 'rose', upright: true },
+          { id: 'good', type: 'chip', at: [sx(7), SC[1], 0.4], text: '(1, 2)', color: 'peach', upright: true },
           { id: 'err', type: 'bubble', at: [-1.6, -0.6, 0.8], text: "TypeError: unhashable type: 'list'", tone: 'dark', offset: [-20, -90], size: 13 },
         ],
         focus: ['bad', 'good', 'hash', 'err'],
@@ -1492,7 +1494,7 @@ const howDictsWork = {
         { type: 'checklist', items: ['`hash(key)` → integer, fixed for the run', 'slot from the hash; jump, don’t search', 'collision → probe another slot', 'keys must be hashable; `list` keys raise `TypeError`', 'entries are kept in insertion order'] },
       ],
       scene: {
-        items: [hasher, slots({ ...FILLED3, 3: 'kiwi' }), keyChip('k', '"pear"', HK0), { id: 'hv', type: 'chip', at: slotTop(2), text: 'slot 2', color: 'mint', size: 'sm' }],
+        items: [hasher, slots({ ...FILLED3, 3: 'kiwi' }), keyChip('k', '"pear"', HK0), { id: 'hv', type: 'chip', at: slotTop(2), text: 'slot 2', color: 'mint', upright: true }],
         timeline: {
           tracks: [
             { target: 'k', do: 'move', path: [HK0, HIN], at: 300, dur: 800 },
@@ -1582,8 +1584,8 @@ const tuplesAndUnpacking = {
         items: [
           tuple(['1', '2', '3']),
           tpTag('t'),
-          { id: 'c-int', type: 'chip', at: [1.2, 3.6], text: '(5) → int', color: 'mint', size: 'md' },
-          { id: 'c-tup', type: 'chip', at: [4.6, 3.6], text: '(5,) → tuple', color: 'peach', size: 'md' },
+          { id: 'c-int', type: 'chip', at: [2.2, 5.8], text: '(5) → int', color: 'mint', upright: true },
+          { id: 'c-tup', type: 'chip', at: [4.8, 3.2], text: '(5,) → tuple', color: 'peach', upright: true },
         ],
         focus: ['tp', 'c-int', 'c-tup'],
         timeline: {
@@ -1616,8 +1618,8 @@ const tuplesAndUnpacking = {
         items: [
           tuple(['3', '4']),
           tpTag(),
-          tag('n-x', [2.4, 3.8], 'x', { id: 'tp', cell: 0 }, { color: 'accent' }),
-          tag('n-y', [5, 3.8], 'y', { id: 'tp', cell: 1 }, { color: 'accent' }),
+          tag('n-x', [1.8, 3.8], 'x', { id: 'tp', cell: 0 }, { color: 'accent' }),
+          tag('n-y', [6.6, 2.4], 'y', { id: 'tp', cell: 1 }, { color: 'accent' }),
         ],
         focus: ['tp', 'n-x', 'n-y'],
         timeline: {
@@ -1643,14 +1645,14 @@ const tuplesAndUnpacking = {
       ],
       blocks: [
         { type: 'code', title: 'swap.py', code: 'a = 1\nb = 2\na, b = b, a\nprint(a, b)    # 2 1' },
-        { type: 'callout', tone: 'info', text: 'Under the hood CPython 3.12 does not even build a tuple here: it loads both values and runs a single `SWAP` instruction (see `dis.dis`).' },
+        { type: 'callout', tone: 'info', text: 'Under the hood CPython 3.12 does not even build a tuple here. At module level it loads both values and runs one `SWAP` instruction; inside a function it simply reorders the two stores (see `dis.dis`).' },
       ],
       scene: {
         items: [
           obj('o1', SWAP_A, '1'),
           obj('o2', SWAP_B, '2'),
-          tag('n-a', [1.4, 3.4], 'a', 'o2'),
-          tag('n-b', [4.4, 3.4], 'b', 'o1'),
+          tag('n-a', [0.6, -1.6], 'a', 'o2'),
+          tag('n-b', [3.6, -1.6], 'b', 'o1'),
         ],
         focus: ['n-a', 'n-b', 'o1', 'o2'],
         timeline: {
@@ -1681,8 +1683,8 @@ const tuplesAndUnpacking = {
         items: [
           { id: 'fn', type: 'box', at: [-0.6, -1.4], w: 2, d: 2, h: 1.1, color: 'lilac', label: 'min_max', labelSize: 14, mono: true },
           tuple(['1', '8']),
-          tag('n-lo', [2.4, 3.8], 'lo', { id: 'tp', cell: 0 }),
-          tag('n-hi', [5, 3.8], 'hi', { id: 'tp', cell: 1 }),
+          tag('n-lo', [1.8, 3.8], 'lo', { id: 'tp', cell: 0 }),
+          tag('n-hi', [6.6, 2.4], 'hi', { id: 'tp', cell: 1 }),
         ],
         focus: ['fn', 'tp', 'n-lo', 'n-hi'],
         timeline: {
@@ -1716,8 +1718,8 @@ const tuplesAndUnpacking = {
         items: [
           { id: 'd', type: 'table', at: [4, -1.4], title: 'board', color: 'butter', rows: [['(0, 0)', '"start"'], ['(2, 1)', '"goal"']], w: 3.6, fontSize: 14, highlight: 1 },
           tag('n-d', [-0.6, 1.6], 'board', 'd'),
-          { id: 'k', type: 'chip', at: [1.2, 3.4], text: '(2, 1)', color: 'peach', size: 'md' },
-          { id: 'v', type: 'chip', at: [6.8, 2.6], text: '"goal"', color: 'butter', size: 'md' },
+          { id: 'k', type: 'chip', at: [1.2, 3.4], text: '(2, 1)', color: 'peach', upright: true },
+          { id: 'v', type: 'chip', at: [6.8, 2.6], text: '"goal"', color: 'butter', upright: true },
         ],
         focus: ['d', 'k', 'v'],
         timeline: {
@@ -1777,7 +1779,7 @@ const tuplesAndUnpacking = {
         { type: 'checklist', items: ['`(3, 4)`, `3, 4` and `(5,)` are tuples; `(5)` is not', 'No item assignment, no `append`', '`x, y = pair` unpacks; counts must match', '`a, b = b, a` swaps', 'Hashable tuples can be dict keys'] },
       ],
       scene: {
-        items: [tuple(['3', '4']), tpTag(), tag('n-x', [2.4, 3.8], 'x', { id: 'tp', cell: 0 }, { color: 'accent' }), tag('n-y', [5, 3.8], 'y', { id: 'tp', cell: 1 }, { color: 'accent' })],
+        items: [tuple(['3', '4']), tpTag(), tag('n-x', [1.8, 3.8], 'x', { id: 'tp', cell: 0 }, { color: 'accent' }), tag('n-y', [6.6, 2.4], 'y', { id: 'tp', cell: 1 }, { color: 'accent' })],
         timeline: {
           tracks: [
             { target: 'tp', do: 'pulse', at: 300 },
@@ -1793,14 +1795,20 @@ const tuplesAndUnpacking = {
 
 /* ════════════════════════ 7. sets ════════════════════════ */
 
-// The Venn diagram: two overlapping floor zones; member chips sit in their regions.
-const VA = { id: 'za', type: 'zone', at: [0, 0], w: 5, d: 3.8, label: 'python', color: 'sky' };
-const VB = { id: 'zb', type: 'zone', at: [3.4, 0], w: 5, d: 3.8, label: 'chess', color: 'lilac' };
+// The Venn diagram: two overlapping floor zones; member pills stand in their regions. The set names float
+// as captions at the outer corners, where no member can cover them.
+const VA = { id: 'za', type: 'zone', at: [0, 0], w: 5, d: 3.8, color: 'sky', dim: false };
+const VB = { id: 'zb', type: 'zone', at: [3.4, 0], w: 5, d: 3.8, color: 'lilac', dim: false };
+const VNAMES = [
+  { id: 'cap-a', type: 'caption', at: [-3.2, 2.4], text: 'python', plate: 'sky', dim: false },
+  { id: 'cap-b', type: 'caption', at: [6.6, -2.4], text: 'chess', plate: 'lilac', dim: false },
+];
 const MEMBERS = { ada: [-1.4, -0.7], grace: [-1.2, 0.8], tim: [1.7, -0.7], ken: [1.7, 0.8], alan: [4.8, 0] };
-const member = (n, extra = {}) => ({ id: `m-${n}`, type: 'chip', at: MEMBERS[n], text: `"${n}"`, color: 'butter', size: 'sm', ...extra });
+const member = (n, extra = {}) => ({ id: `m-${n}`, type: 'chip', at: MEMBERS[n], text: `"${n}"`, color: 'butter', upright: true, ...extra });
 const venn = (lit = [], extra = {}) => [
   VA,
   VB,
+  ...VNAMES,
   ...Object.keys(MEMBERS).map((n) => member(n, lit.includes(n) ? { color: 'accent' } : extra)),
 ];
 const vres = (lines, extra = {}) => ({ id: 'res', type: 'screen', at: [1.7, -4], w: 6.6, rows: 2, title: 'Python shell', lines, dim: false, ...extra });
@@ -1882,7 +1890,7 @@ const sets = {
           hasher,
           slots(SET_SLOTS, { highlight: 6, label: 'the set python' }),
           keyChip('k', '"ken"', HK0),
-          { id: 'hv', type: 'chip', at: slotTop(6), text: 'slot 6', color: 'mint', size: 'sm' },
+          { id: 'hv', type: 'chip', at: slotTop(6), text: 'slot 6', color: 'mint', upright: true },
           { id: 'eq', type: 'bubble', at: [sx(6), SC[1], 0.4], text: 'found: True', tone: 'accent', offset: [70, -70], size: 13 },
         ],
         focus: ['slots', 'hv', 'eq'],
@@ -1949,8 +1957,8 @@ const sets = {
           { id: 'zs', type: 'zone', at: [1.4, 1], w: 5, d: 3, label: 'set s', color: 'accent' },
           member('ada', { at: [0.2, 1] }),
           member('ken', { at: [2.4, 1] }),
-          { id: 'ken2', type: 'chip', at: [2.4, 1, 1.4], text: '"ken"', color: 'butter', size: 'sm' },
-          { id: 'bob', type: 'chip', at: [6, 2.4], text: '"bob"', color: 'rose', size: 'sm' },
+          { id: 'ken2', type: 'chip', at: [2.4, 1, 1.4], text: '"ken"', color: 'butter', upright: true },
+          { id: 'bob', type: 'chip', at: [6, 2.4], text: '"bob"', color: 'rose', upright: true },
           { id: 'err', type: 'bubble', at: [5, 2.4, 0.3], text: "remove: KeyError\ndiscard: no error", tone: 'dark', offset: [70, -70], size: 13 },
         ],
         focus: ['zs', 'm-ken', 'ken2', 'bob', 'err'],
@@ -2013,11 +2021,11 @@ const sets = {
         { type: 'terminal', title: 'Python shell', lines: ['>>> sorted(python & chess)', "['ken', 'tim']"] },
       ],
       scene: {
-        items: [...venn(['tim', 'ken'], { opacity: 0.3 }), vres(['>>> sorted(python & chess)', "['ken', 'tim']"])],
+        items: [...venn(['tim', 'ken'], { opacity: 0.5, dim: false }), vres(['>>> sorted(python & chess)', "['ken', 'tim']"])],
         focus: ['m-tim', 'm-ken', 'res'],
         timeline: {
           tracks: [
-            ...['ada', 'grace', 'alan'].map((n) => ({ target: `m-${n}`, do: 'tween', prop: 'opacity', from: 1, to: 0.3, at: 900, dur: 500 })),
+            ...['ada', 'grace', 'alan'].map((n) => ({ target: `m-${n}`, do: 'tween', prop: 'opacity', from: 1, to: 0.5, at: 900, dur: 500 })),
             ...['tim', 'ken'].map((n) => ({ target: `m-${n}`, do: 'set', prop: 'color', value: 'butter', at: 0 })),
             ...litTracks(['tim', 'ken'], 1500),
             { target: 'res', do: 'steps', prop: 'lines', values: [['>>> sorted(python & chess)'], ['>>> sorted(python & chess)', "['ken', 'tim']"]], at: 0, dur: 4000 },
@@ -2041,11 +2049,11 @@ const sets = {
         { type: 'table', head: ['Expression', 'Result (sorted)'], rows: [['`python - chess`', "`['ada', 'grace']`"], ['`chess - python`', "`['alan']`"], ['`python ^ chess`', "`['ada', 'alan', 'grace']`"]] },
       ],
       scene: {
-        items: [...venn(['ada', 'grace'], { opacity: 0.3 }), vres(['>>> sorted(python - chess)', "['ada', 'grace']"])],
+        items: [...venn(['ada', 'grace'], { opacity: 0.5, dim: false }), vres(['>>> sorted(python - chess)', "['ada', 'grace']"])],
         focus: ['m-ada', 'm-grace', 'res'],
         timeline: {
           tracks: [
-            ...['tim', 'ken', 'alan'].map((n) => ({ target: `m-${n}`, do: 'tween', prop: 'opacity', from: 1, to: 0.3, at: 900, dur: 500 })),
+            ...['tim', 'ken', 'alan'].map((n) => ({ target: `m-${n}`, do: 'tween', prop: 'opacity', from: 1, to: 0.5, at: 900, dur: 500 })),
             ...['ada', 'grace'].map((n) => ({ target: `m-${n}`, do: 'set', prop: 'color', value: 'butter', at: 0 })),
             ...litTracks(['ada', 'grace'], 1500),
             { target: 'res', do: 'steps', prop: 'lines', values: [['>>> sorted(python - chess)'], ['>>> sorted(python - chess)', "['ada', 'grace']"]], at: 0, dur: 4000 },
