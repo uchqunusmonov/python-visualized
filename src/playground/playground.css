@@ -225,11 +225,39 @@
 @media (max-width: 1180px) {
   .pg-legend { display: none; }
 }
-@media (max-width: 980px) {
-  .pg { grid-template-columns: minmax(0, 1fr); grid-template-rows: auto auto auto auto; grid-template-areas: 'head' 'left' 'center' 'bar'; overflow-y: auto; }
+/* narrow screens (see src/styles/responsive.css): editor on top, visualization and output
+   below, the step bar sticks to the bottom of the screen; the page scrolls as a document */
+@media (max-width: 1023.98px) {
+  .pg { grid-template-columns: minmax(0, 1fr); grid-template-rows: auto auto auto auto; grid-template-areas: 'head' 'left' 'center' 'bar'; overflow: visible; padding: 18px 16px 12px; }
   .pg-left { height: 420px; }
   .pg-center { min-height: 520px; }
-  .pg-bar { position: sticky; bottom: 0; z-index: 4; flex-wrap: wrap; }
+  .pg-console { max-height: 260px; }
+  .pg-bar { position: sticky; bottom: max(10px, env(safe-area-inset-bottom)); z-index: 4; flex-wrap: wrap; box-shadow: 0 10px 30px -10px #6d261540, var(--shadow-card); }
+  [data-theme='dark'] .pg-bar { box-shadow: 0 10px 30px -8px #000c; }
+}
+@media (max-width: 767.98px) {
+  .pg { gap: 12px; padding: 16px 10px 8px; }
+  .pg-head { flex-wrap: wrap; align-items: flex-start; gap: 8px 12px; }
+  .pg-head h1 { font-size: 22px; }
+  .pg-head p { font-size: 13.5px; }
+  .pg-left { height: min(400px, 62svh); }
+  .pg-center { min-height: 0; }
+  .pg-stage { flex: none; height: min(440px, 60svh); }
+  .pg-bar { bottom: max(6px, env(safe-area-inset-bottom)); gap: 6px 12px; padding: 8px 12px 6px 8px; }
+  .pg-bar__nav { gap: 4px; }
+  .pg-bar__nav > :first-child, .pg-bar__nav > :last-child { display: none; }
+  .pg-navbtn { width: 40px; height: 40px; }
+  .pg-navbtn--play { width: 44px; height: 44px; }
+  .pg-bar__track { flex-basis: 150px; }
+  .pg-bar__opts { flex: 1 1 100%; justify-content: space-between; padding-left: 4px; }
+  .pg-btn.btn { height: 40px; }
+  .pg-select select { height: 40px; font-size: 16px; }
+  .pg-select--sm select { height: 34px; font-size: 14px; }
+  .pg-iconbtn { height: 40px; }
+  .pg-stdin textarea { font-size: 16px; }
+  .pg-editor__code pre, .pg-editor__code textarea { font-size: 16px; }
+  .pg { --pg-line: 24px; }
+  .pg-editor__gutter { font-size: 13px; }
 }
 @media (prefers-reduced-motion: reduce) {
   .pg *, .pg *::before, .pg *::after { transition: none !important; animation: none !important; }
