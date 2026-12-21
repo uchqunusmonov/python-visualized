@@ -258,7 +258,7 @@ export default function Playground() {
             </select>
             <Icon name="chev-down" size={15} />
           </label>
-          <button className="pg-iconbtn" onClick={copyLink} title="Copy a link to this code">
+          <button className="pg-iconbtn" onClick={copyLink} title="Copy a link to this code" aria-label={copied ? "Link copied" : "Copy a link to this code"}>
             <Icon name={copied ? 'check' : 'link'} size={16} />
             <span>{copied ? 'Copied' : 'Link'}</span>
           </button>

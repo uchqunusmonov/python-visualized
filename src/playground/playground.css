@@ -24,15 +24,25 @@
 @keyframes pg-pulse { 50% { opacity: 0.3; } }
 
 /* ── left: editor card ── */
-.pg-left { grid-area: left; min-height: 0; display: flex; flex-direction: column; overflow: hidden; }
-.pg-toolbar { flex: none; display: flex; align-items: center; gap: 8px; padding: 10px 10px 10px 12px; border-bottom: 1px solid var(--line-soft); }
-.pg-toolbar__run { display: flex; gap: 8px; margin-left: auto; }
+.pg-left { grid-area: left; min-height: 0; display: flex; flex-direction: column; overflow: hidden; container-type: inline-size; }
+.pg-toolbar { flex: none; display: flex; align-items: center; gap: 8px; min-width: 0; padding: 10px 10px 10px 12px; border-bottom: 1px solid var(--line-soft); }
+.pg-toolbar__run { flex: none; display: flex; gap: 8px; margin-left: auto; }
+.pg-toolbar .pg-iconbtn { flex: none; }
+/* narrow editor column: the examples menu shrinks first, then the buttons drop their words */
+@container (max-width: 440px) {
+  .pg-toolbar { gap: 6px; padding-left: 10px; }
+  .pg-iconbtn span { display: none; }
+  .pg-toolbar .pg-btn.btn { padding: 0 11px 0 10px; }
+}
+@container (max-width: 340px) {
+  .pg-toolbar__run .btn--ghost { font-size: 0; gap: 0; padding: 0 10px; }
+}
 .pg-btn.btn { height: 34px; padding: 0 14px 0 12px; gap: 7px; font-size: 13.5px; border-radius: 10px; }
 .pg-btn .icon { flex: none; }
 .pg-stopsq { width: 10px; height: 10px; border-radius: 2px; background: #c8483c; }
 
-.pg-select { position: relative; display: inline-flex; align-items: center; min-width: 0; }
-.pg-select select { appearance: none; height: 34px; max-width: 220px; padding: 0 30px 0 12px; border: 1px solid var(--field-line); border-radius: 10px; background: var(--field); font: inherit; font-size: 13.5px; font-weight: 500; color: var(--ink); cursor: pointer; text-overflow: ellipsis; }
+.pg-select { position: relative; display: inline-flex; align-items: center; flex: 0 1 auto; min-width: 72px; }
+.pg-select select { appearance: none; width: 100%; min-width: 0; height: 34px; max-width: 220px; padding: 0 30px 0 12px; border: 1px solid var(--field-line); border-radius: 10px; background: var(--field); font: inherit; font-size: 13.5px; font-weight: 500; color: var(--ink); cursor: pointer; text-overflow: ellipsis; }
 .pg-select select:hover { border-color: var(--field-line-hover); background: var(--field-hover); }
 .pg-select .icon { position: absolute; right: 10px; pointer-events: none; color: var(--ink-faint); }
 .pg-select--sm select { height: 30px; padding: 0 26px 0 10px; font-size: 12.5px; }
