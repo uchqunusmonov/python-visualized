@@ -1,6 +1,6 @@
 import { useEffect, useRef, useState } from 'react';
 import Icon from './Icon.jsx';
-import { CHAPTERS, LESSONS } from '../content/index.js';
+import { CHAPTERS, LESSONS } from '../content/meta.js';
 import { lessonHref } from '../lib/router.js';
 
 const pad = (n) => String(n).padStart(2, '0');

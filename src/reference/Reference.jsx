@@ -1,7 +1,7 @@
 import { useState } from 'react';
 import { GLOSSARY } from './glossary.js';
 import { lessonHref } from '../lib/router.js';
-import { LESSONS } from '../content/index.js';
+import { LESSONS } from '../content/meta.js';
 
 const TITLE = new Map(LESSONS.map((l) => [l.id, l.title]));
 const SORTED = GLOSSARY.slice().sort((a, b) => a.term.localeCompare(b.term, 'en', { sensitivity: 'base' }));

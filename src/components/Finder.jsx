@@ -1,7 +1,7 @@
 // ⌘K search over chapters and lessons (titles, summaries and step titles).
 import { useEffect, useMemo, useRef, useState } from 'react';
 import Icon from './Icon.jsx';
-import { CHAPTERS } from '../content/index.js';
+import { CHAPTERS } from '../content/meta.js';
 import { lessonHref, go } from '../lib/router.js';
 
 function highlight(text, q) {

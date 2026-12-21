@@ -4,7 +4,7 @@ import { Block } from './Blocks.jsx';
 import { Md } from '../lib/markdown.jsx';
 import { Scene } from '../scene/index.js';
 import { KINDS } from '../content/schema.js';
-import { LESSONS } from '../content/index.js';
+import { LESSONS } from '../content/meta.js';
 import { lessonHref, go } from '../lib/router.js';
 import { markStep, useLearnOpen } from '../lib/store.js';
 

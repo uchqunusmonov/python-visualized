@@ -1,6 +1,6 @@
 import Icon from './Icon.jsx';
 import { Scene } from '../scene/index.js';
-import { CHAPTERS, LESSONS } from '../content/index.js';
+import { CHAPTERS, LESSONS } from '../content/meta.js';
 import { lessonHref } from '../lib/router.js';
 import SiteFooter from './SiteFooter.jsx';
 
