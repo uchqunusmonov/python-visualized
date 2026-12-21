@@ -192,7 +192,7 @@ const firstProgram = {
         items: [
           code(['# greet the user', 'print("Hi!")', '# then say goodbye', 'print("Bye!")'], { highlight: 0 }),
           screen([RUN]),
-          { id: 'b-skip', type: 'bubble', at: [-1.2, -2.6, 2.4], text: '# lines are skipped', offset: [-80, -40], size: 13, tone: 'dark' },
+          { id: 'b-skip', type: 'bubble', at: [-0.1, -1.13, 2.4], text: '# lines are skipped', offset: [-80, -40], size: 13, tone: 'dark' },
         ],
         focus: ['code', 'screen'],
         timeline: {
@@ -222,7 +222,7 @@ const firstProgram = {
         items: [
           code(['print("Hello)'], { highlight: 1 }),
           screen([RUN], { w: 6.2, at: [9.4, -2.2], rows: 6 }),
-          { id: 'b-err', type: 'bubble', at: [2.6, -2.6, 1.3], text: 'where does the text end?', offset: [40, -70], tone: 'accent', size: 13 },
+          { id: 'b-err', type: 'bubble', at: [2.09, -3.32, 1.3], to: { id: 'code', line: 1 }, text: 'where does the text end?', offset: [40, -70], tone: 'accent', size: 13 },
         ],
         focus: ['code', 'screen'],
         timeline: {
@@ -1873,9 +1873,9 @@ const ifStatements = {
       scene: {
         items: [
           { id: 'code', type: 'code', at: [2.2, -1.0], title: 'adult.py', lines: ['if age >= 18:', '    print("Adult")', '    print("You may vote")', 'print("Done")'], highlight: 0, fontSize: 14, lineH: 0.6 },
-          { id: 'b-blk', type: 'bubble', at: [5.2, -1.0, 1.3], text: 'the block', tone: 'accent', offset: [70, 10], size: 13 },
-          { id: 'b-colon', type: 'bubble', at: [3.5, -1.0, 2.2], text: 'colon starts a block', offset: [80, -50], size: 13 },
-          { id: 'b-ind', type: 'bubble', at: [0.6, -1.0, 1.4], text: '4 spaces', offset: [-80, 10], size: 13 },
+          { id: 'b-blk', type: 'bubble', at: [4.02, -2.65, 1.3], text: 'the block', tone: 'accent', offset: [70, 10], size: 13 },
+          { id: 'b-colon', type: 'bubble', at: [3.04, -1.67, 2.2], text: 'colon starts a block', offset: [80, -50], size: 13 },
+          { id: 'b-ind', type: 'bubble', at: [1.36, 0.01, 1.4], text: '4 spaces', offset: [-80, 10], size: 13 },
         ],
         focus: ['code'],
         timeline: {

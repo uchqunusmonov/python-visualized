@@ -161,14 +161,14 @@ const sourceToOutput = {
           editor({ highlight: 0, opacity: 0.9 }),
           cpython({ chipLabel: 'python3', busy: true }),
           { id: 'term', type: 'screen', at: [9.2, -0.8], w: 4.4, lines: [], rows: 4, title: 'Terminal' },
-          { id: 'line1', type: 'chip', at: [-0.6, 1.4, 1.9], text: 'greeting = …', color: 'sky', size: 'sm', opacity: 0 },
-          { id: 'line2', type: 'chip', at: [-0.6, 1.4, 1.9], text: 'print(…)', color: 'sky', size: 'sm', opacity: 0 },
+          { id: 'line1', type: 'chip', at: [-0.6, 1.4, 1.9], text: 'greeting = …', color: 'sky', size: 'sm', opacity: 0, dim: false },
+          { id: 'line2', type: 'chip', at: [-0.6, 1.4, 1.9], text: 'print(…)', color: 'sky', size: 'sm', opacity: 0, dim: false },
         ],
         links: [
           { id: 'l-read', from: 'src', to: 'cpython', kind: 'flow', label: 'reads' },
           { id: 'l-cmd', from: 'term', to: 'cpython', kind: 'dashed', route: 'yx', label: 'starts' },
         ],
-        focus: ['cpython', 'term', 'src', 'line1', 'line2'],
+        focus: ['cpython', 'term', 'src'],
         timeline: {
           tracks: [
             { target: 'term', do: 'type', text: '$ python3 hello.py', at: 200, dur: 1300 },

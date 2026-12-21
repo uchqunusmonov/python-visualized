@@ -1897,7 +1897,7 @@ const functionsAndGlobals = {
           globalsT([['name', "'Betty'"], ['greet', '<function>']]),
           localsT([['person', "'Emily'"]]),
           look('name?', START),
-          { id: 'b-bug', type: 'bubble', at: [5.6, 0.4, 2.5], text: 'person is never used', offset: [70, -50], size: 13 },
+          { id: 'b-bug', type: 'bubble', at: [5.26, -0.09, 2.5], text: 'person is never used', offset: [70, -50], size: 13 },
         ],
         focus: ['look', 'globals', 'locals'],
         timeline: {
