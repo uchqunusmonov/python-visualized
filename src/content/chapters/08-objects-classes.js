@@ -17,21 +17,37 @@
 
 // A class object: a large lilac box with its namespace table standing on its back edge.
 const classBox = (id, at, name, extra = {}) => ({ id: `${id}-box`, type: 'box', at, w: 3.4, d: 1.8, h: 0.8, color: 'lilac', label: name, sub: 'class', mono: true, labelSize: 15, ...extra });
-const classTable = (id, at, name, rows, extra = {}) => ({ id, type: 'table', at: [at[0], at[1] - 0.75, 0.8], title: `class ${name}`, titleCase: 'none', color: 'lilac', rows, w: 3.6, fontSize: 13, ...extra });
+// Panel width that keeps the rows at full font size (a fixed `w` shrinks the font of long rows).
+const rowsW = (rows, min) => {
+  const len = (i) => Math.max(4, ...rows.map((r) => String(r[i] ?? '').length));
+  return Math.max(min, ((len(0) + len(1)) * 13 * 0.6 + 40) / 40);
+};
+const classTable = (id, at, name, rows, extra = {}) => ({ id, type: 'table', at: [at[0], at[1] - 0.75, 0.8], title: `class ${name}`, titleCase: 'none', color: 'lilac', rows, w: rowsW(rows, 3.6), fontSize: 13, ...extra });
 const klass = (id, at, name, rows, opts = {}) => [classBox(id, at, name, opts.box), classTable(id, at, name, rows, opts.table)];
 
 // An instance: a smaller peach box with its own __dict__ table standing on its back edge.
 const instBox = (id, at, cls, extra = {}) => ({ id, type: 'box', at, w: 2.4, d: 1.4, h: 0.6, color: 'peach', label: cls, sub: 'instance', mono: true, labelSize: 13, ...extra });
-const instDict = (id, at, rows, extra = {}) => ({ id: `${id}-d`, type: 'table', at: [at[0], at[1] - 0.55, 0.6], title: '__dict__', color: 'peach', rows, minRows: 2, w: 2.6, fontSize: 13, ...extra });
+const instDict = (id, at, rows, extra = {}) => ({ id: `${id}-d`, type: 'table', at: [at[0], at[1] - 0.55, 0.6], title: '__dict__', color: 'peach', rows, minRows: 2, w: rowsW(rows, 2.6), fontSize: 13, ...extra });
 const inst = (id, at, cls, rows, opts = {}) => [instBox(id, at, cls, opts.box), instDict(id, at, rows, opts.dict)];
 const classLink = (from, to, extra = {}) => ({ id: `l-cls-${from}`, from, to: `${to}-box`, kind: 'dashed', color: 'gray', label: '__class__', ...extra });
 
-const CODE_AT = [-6, -3];
+// The code panel stands just left of the class group: its RIGHT edge sits at x − y = CODE_RIGHT
+// (a little left of the class box), its base on the line x + y = CODE_T (level with the class).
+const CODE_RIGHT = -4.4;
+const CODE_T = 0.6;
 const CLS_AT = [0, 1];
-const codeP = (title, lines, extra = {}) => ({ id: 'code', type: 'code', at: CODE_AT, title, lines, ...extra });
+const codeW = (title, lines, extra) => {
+  const maxLen = Math.max(8, ...lines.map((l) => l.length), title.length + 6);
+  return Math.max(3, (maxLen * (extra.fontSize ?? 12.5) * 0.6 + 52 + (extra.marks ? 16 : 0)) / 40);
+};
+const codeAt = (title, lines, extra = {}) => {
+  const s = CODE_RIGHT - codeW(title, lines, extra) / 2 / 0.866;
+  return [(s + CODE_T) / 2, (CODE_T - s) / 2];
+};
+const codeP = (title, lines, extra = {}) => ({ id: 'code', type: 'code', at: codeAt(extra.title ?? title, extra.lines ?? lines, extra), title, lines, ...extra });
 const tagN = (id, at, name, to, extra = {}) => ({ id, type: 'tag', at, name, to, color: 'sky', ...extra });
 const frameZ = (label, at = [2.4, 6.4], extra = {}) => ({ id: 'frame', type: 'zone', at, w: 3.6, d: 3.2, color: 'lilac', label, fill: 0.22, ...extra });
-const stackL = (labels, at = [9.6, -3], extra = {}) => ({
+const stackL = (labels, at = [2.1, -3.9], extra = {}) => ({
   id: 'calls', type: 'stack', at, w: 3.4, d: 1.4, layerH: 0.6, minLayers: 2, title: 'call stack', mono: true, labelSize: 13,
   layers: labels.map((l) => (l === '<module>' ? { label: l, color: 'sand' } : { label: l, color: 'lilac' })), ...extra,
 });
@@ -310,7 +326,7 @@ const classesBlueprints = {
         { type: 'callout', tone: 'tip', text: 'Class names use **CapitalizedWords**: `Person`, `BankAccount`. Functions and variables stay lowercase.' },
       ],
       scene: {
-        items: [codeP('person.py', BP_CODE.slice(0, 2), { highlight: 1 }), ...bpClass(), tagN('t-cls', [-2.6, 3.8], 'Person', 'cls-box')],
+        items: [codeP('person.py', BP_CODE.slice(0, 2), { highlight: 1 }), ...bpClass(), tagN('t-cls', [0.4, 4.2], 'Person', 'cls-box')],
         focus: ['cls-box', 'cls', 't-cls'],
         timeline: {
           tracks: [
@@ -429,7 +445,7 @@ const classesBlueprints = {
           pTag(),
           ...inst('q', Q_AT, 'Person', [['name', "'Alan'"]]),
           qTag(),
-          errChip('AttributeError', [11.6, -0.4]),
+          errChip('AttributeError', [9.0, 3.6]),
         ],
         links: [classLink('p', 'cls'), classLink('q', 'cls', { kind: 'flow', color: 'rose', label: 'age?' })],
         focus: ['q-d', 'cls', 'err'],
@@ -460,7 +476,7 @@ const classesBlueprints = {
         items: [
           codeP('person.py', BP_CODE, { highlight: 0 }),
           ...bpClass(),
-          tagN('t-cls', [-2.6, 3.8], 'Person', 'cls-box'),
+          tagN('t-cls', [0.4, 4.2], 'Person', 'cls-box'),
           ...inst('p', P_AT, 'Person', [['name', "'Ada'"]]),
           pTag(),
           ...inst('q', Q_AT, 'Person', [['name', "'Alan'"]]),
@@ -722,7 +738,7 @@ const constructors = {
           ...ARGS,
           tagN('t-name', [1.4, 6.3], 'name', 'a-name'),
           tagN('t-ada', [8.8, 3.4], 'ada', 'ada', { note: 'global' }),
-          errChip('AttributeError', [11.4, 0.6]),
+          errChip('AttributeError', [3.6, -3.4]),
         ],
         links: [classLink('ada', 'cls')],
         focus: ['ada-d', 'frame', 'err'],
@@ -784,7 +800,7 @@ const METH_CODE = [
   'ada = Person("Ada", 36)',
   'ada.add_years(2)',
 ];
-const methCode = (extra = {}) => codeP('person.py', METH_CODE, { fontSize: 12, ...extra });
+const methCode = (extra = {}) => codeP('person.py', METH_CODE, extra);
 const METH_ROWS = [['__init__', '→ function'], ['add_years', '→ function']];
 const methClass = (opts) => klass('cls', CLS_AT, 'Person', METH_ROWS, opts);
 const ada = (age, opts) => inst('ada', INST_AT, 'Person', [['name', "'Ada'"], ['age', String(age)]], opts);
@@ -1080,7 +1096,7 @@ const bankClass = (opts) => klass('cls', CLS_AT, 'BankAccount', BANK_ROWS, opts)
 const acctRows = (bal) => [['owner', "'Ada'"], ['balance', String(bal)]];
 const acct = (bal, opts) => inst('acct', INST_AT, 'BankAccount', acctRows(bal), { box: { labelSize: 11 }, ...opts });
 const acctTag = () => tagN('t-acct', [8.8, 3.4], 'acct', 'acct');
-const ruleChip = (extra = {}) => ({ id: 'rule', type: 'bubble', at: [5.8, 0.45, 2.2], to: { id: 'acct-d', row: 'balance' }, text: 'rule: balance ≥ 0', tone: 'accent', offset: [150, -40], size: 14, ...extra });
+const ruleChip = (extra = {}) => ({ id: 'rule', type: 'bubble', at: [5.8, 0.45, 2.2], to: { id: 'acct-d', row: 'balance' }, text: 'rule: balance ≥ 0', tone: 'accent', offset: [70, -70], size: 14, ...extra });
 const WD_CODE = ['def withdraw(self, amount):', '    if amount > self.balance:', '        return False', '    self.balance -= amount', '    return True'];
 const GATE_AT = [2.4, 6.4];
 const gate = (extra = {}) => ({ id: 'gate', type: 'diamond', at: GATE_AT, text: 'amount > self.balance', yes: 'True', no: 'False', w: 3.6, ...extra });
@@ -1205,7 +1221,7 @@ const encapsulationBasics = {
           gate({ state: true }),
           yesChip(),
           noChip,
-          { id: 'trace', type: 'grid', at: [3.4, -6.4], title: 'trace', head: ['call', 'test', 'balance', 'returns'], rows: TRACE, highlight: 1, fontSize: 12 },
+          { id: 'trace', type: 'grid', at: [-2.1, -4.1], title: 'trace', head: ['call', 'test', 'balance', 'returns'], rows: TRACE, highlight: 1, fontSize: 12.5 },
         ],
         links: [classLink('acct', 'cls'), ...gateLinks],
         focus: ['gate', 'acct-d', 'trace'],
@@ -1323,14 +1339,14 @@ const encapsulationBasics = {
 
 /* ═════════════════════════ 6 · printing-objects ═════════════════════════ */
 
-const PR_CODE_AT = [3, -5.4];
+const PR_CODE_AT = [-1.35, -5.15];
 const prCode = (lines, extra = {}) => ({ ...codeP('person.py', lines, extra), at: PR_CODE_AT });
 const OBJ_AT = [-5, 1];
-const objectClass = (opts = {}) => klass('ocls', OBJ_AT, 'object', [['__str__', '→ default'], ['__repr__', '→ default']], { box: { w: 2.8 }, table: { w: 3, ...opts.table } });
+const objectClass = (opts = {}) => klass('ocls', OBJ_AT, 'object', [['__str__', '→ default'], ['__repr__', '→ default']], { box: { w: 2.8 }, table: opts.table });
 const baseLink = { id: 'l-base', from: 'cls-box', to: 'ocls-box', kind: 'line', color: 'gray', arrow: true, label: 'built on' };
 const prPerson = (rows, opts) => klass('cls', CLS_AT, 'Person', rows, opts);
 const ADDR = '<__main__.Person object at 0x1046f0980>';
-const prScreen = (lines, extra = {}) => ({ id: 'term', type: 'screen', at: [11.4, -2.8], w: 6, rows: 3, lines, title: 'Output', fontSize: 12.5, ...extra });
+const prScreen = (lines, extra = {}) => ({ id: 'term', type: 'screen', at: [10.55, -1.05], w: 6, rows: 3, lines, title: 'Output', fontSize: 12.5, ...extra });
 const prAda = () => inst('ada', INST_AT, 'Person', ADA_ROWS);
 const STR_DEF = ['def __str__(self):', '    return f"{self.name} ({self.age})"'];
 const REPR_DEF = ['def __repr__(self):', '    return f"Person({self.name!r}, {self.age})"'];
