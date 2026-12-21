@@ -237,7 +237,7 @@ const sourceToOutput = {
         'If the tokens break the grammar — say, a missing `)` — this is where you get a `SyntaxError`, before a single line runs.',
       ],
       blocks: [
-        { type: 'code', title: 'peek at the tree', code: 'import ast\nprint(ast.dump(ast.parse(open("hello.py").read()), indent=2))' },
+        { type: 'code', runnable: false, title: 'peek at the tree', code: 'import ast\nprint(ast.dump(ast.parse(open("hello.py").read()), indent=2))' },
       ],
       scene: {
         items: [

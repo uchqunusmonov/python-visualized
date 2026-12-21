@@ -410,7 +410,7 @@ const returnValues = {
         'You have used this all along: `int(input())` hands the string from `input` directly to `int`, which hands an integer back.',
       ],
       blocks: [
-        { type: 'code', code: 'print("The sum is", my_sum(4, 6))\ntwice = my_sum(4, 6) * 2   # 20\nage = int(input("Age: "))' },
+        { type: 'code', runnable: false, code: 'print("The sum is", my_sum(4, 6))\ntwice = my_sum(4, 6) * 2   # 20\nage = int(input("Age: "))' },
       ],
       scene: {
         items: [

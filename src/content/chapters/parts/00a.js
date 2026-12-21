@@ -457,7 +457,7 @@ const parsingAst = {
         'Here `*` lives in the rule **term** and `+` in the rule **sum**, and a sum is built *out of* terms. So `3 * 4` is grouped first, as one term, and only then added to `2`.',
       ],
       blocks: [
-        { type: 'code', title: 'grammar (simplified)', code: GRAMMAR.map(([k, v]) => `${k.padEnd(7)}: ${v}`).join('\n') },
+        { type: 'code', runnable: false, title: 'grammar (simplified)', code: GRAMMAR.map(([k, v]) => `${k.padEnd(7)}: ${v}`).join('\n') },
         { type: 'callout', tone: 'info', text: 'The real rules live in `Grammar/python.gram` in the CPython source. Since 3.9 CPython uses a **PEG parser** generated from that file.' },
       ],
       scene: {
@@ -753,7 +753,7 @@ const bytecode = {
         '**co_code** holds the instructions as raw bytes. **co_consts** holds the constant values (`3`, `4`, and `None`, which the module returns at the end). **co_names** holds the names the code reads or writes.',
       ],
       blocks: [
-        { type: 'code', title: 'inspect.py', code: 'src = open("area.py").read()\ncode = compile(src, "area.py", "exec")\nprint(code.co_consts)\nprint(code.co_names)\nprint(len(code.co_code))' },
+        { type: 'code', runnable: false, title: 'inspect.py', code: 'src = open("area.py").read()\ncode = compile(src, "area.py", "exec")\nprint(code.co_consts)\nprint(code.co_names)\nprint(len(code.co_code))' },
         { type: 'terminal', lines: ['(3, 4, None)', "('width', 'height', 'area')", '22'] },
       ],
       scene: {
@@ -891,7 +891,7 @@ const bytecode = {
         'The script you run directly (`main.py`) is compiled fresh every time and never cached.',
       ],
       blocks: [
-        { type: 'code', title: 'main.py', code: 'import shapes\nprint(shapes.area(3, 4))' },
+        { type: 'code', runnable: false, title: 'main.py', code: 'import shapes\nprint(shapes.area(3, 4))' },
         { type: 'terminal', lines: ['$ python3 main.py', '12', '$ ls __pycache__', 'shapes.cpython-312.pyc'] },
       ],
       scene: {
@@ -1067,7 +1067,7 @@ const theVm = {
         'Then it goes round again, until an instruction such as RETURN_CONST ends the code object.',
       ],
       blocks: [
-        { type: 'code', title: 'the eval loop, sketched in Python', code: LOOP_CODE },
+        { type: 'code', runnable: false, title: 'the eval loop, sketched in Python', code: LOOP_CODE },
         { type: 'callout', tone: 'info', text: 'The real loop is `_PyEval_EvalFrameDefault` in CPython’s C source; in 3.12 its cases are generated from `Python/bytecodes.c`.' },
       ],
       scene: {

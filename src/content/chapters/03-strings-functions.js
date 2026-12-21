@@ -1695,7 +1695,7 @@ const definingFunctions = {
         'Call with a variable: `who = "Alan"`, then `greet(who)`. Python evaluates `who` to its object and binds `name` to **that same object**.',
         'Now two names in two different places — `who` at module level, `name` in the frame — point at one string. No copy is made.',
       ],
-      blocks: [{ type: 'code', code: 'who = "Alan"\ngreet(who)    # name → the same "Alan" object' }],
+      blocks: [{ type: 'code', runnable: false, code: 'who = "Alan"\ngreet(who)    # name → the same "Alan" object' }],
       scene: {
         items: [
           fnObj(),

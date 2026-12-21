@@ -503,7 +503,7 @@ const bestLesson = {
         'Here `worst` starts on 42 and moves once, to 17. Nothing later is lower, so it stays there.',
       ],
       blocks: [
-        { type: 'code', title: 'lowest.py', code: 'worst = scores[0]\nfor score in scores:\n    if score < worst:\n        worst = score\nprint(worst)    # 17', highlight: 3 },
+        { type: 'code', runnable: false, title: 'lowest.py', code: 'worst = scores[0]\nfor score in scores:\n    if score < worst:\n        worst = score\nprint(worst)    # 17', highlight: 3 },
       ],
       scene: {
         items: [
@@ -573,7 +573,7 @@ const bestLesson = {
         'Loop over `range(len(scores))` so you have the index `i`, and update `best` and `best_index` **together**.',
       ],
       blocks: [
-        { type: 'code', title: 'where.py', code: 'best_index = 0\nfor i in range(len(scores)):\n    if scores[i] > scores[best_index]:\n        best_index = i\nprint(best_index, scores[best_index])', highlight: [3, 4] },
+        { type: 'code', runnable: false, title: 'where.py', code: 'best_index = 0\nfor i in range(len(scores)):\n    if scores[i] > scores[best_index]:\n        best_index = i\nprint(best_index, scores[best_index])', highlight: [3, 4] },
         { type: 'output', text: '4 91' },
       ],
       scene: {
@@ -786,7 +786,7 @@ const formattingLesson = {
         'The value never changes. Only **where the padding goes** changes: after it, before it, or split on both sides.',
       ],
       blocks: [
-        { type: 'code', title: 'format.py', code: 'print(f"[{name:<9}]")\nprint(f"[{name:>9}]")\nprint(f"[{name:^9}]")' },
+        { type: 'code', runnable: false, title: 'format.py', code: 'print(f"[{name:<9}]")\nprint(f"[{name:>9}]")\nprint(f"[{name:^9}]")' },
         { type: 'terminal', lines: ['[Ada      ]', '[      Ada]', '[   Ada   ]'] },
       ],
       scene: {
@@ -1339,7 +1339,7 @@ const largerLesson = {
         'A **main function** is the program’s outline: call this, then that, then print. Reading it tells you what the whole program does in four lines.',
         'The last line, `main()`, starts everything. Keeping that call on its own line makes it easy to switch off while you test a helper.',
       ],
-      blocks: [{ type: 'code', title: 'stats.py (main)', code: MAIN_CODE, highlight: 6 }],
+      blocks: [{ type: 'code', runnable: false, title: 'stats.py (main)', code: MAIN_CODE, highlight: 6 }],
       scene: {
         items: [
           fnBox('read', 'read_numbers'),
@@ -1421,7 +1421,7 @@ const largerLesson = {
         'If `analyze([1, 2, 3])` does not print the mean 2.0, the bug is inside `analyze`. You have shrunk the search to one small function.',
       ],
       blocks: [
-        { type: 'code', title: 'stats.py (while testing)', code: '# main()\n\nprint(analyze([1, 2, 3]))', highlight: 3 },
+        { type: 'code', runnable: false, title: 'stats.py (while testing)', code: '# main()\n\nprint(analyze([1, 2, 3]))', highlight: 3 },
         { type: 'output', text: 'mean 2.0, min 1, max 3' },
       ],
       scene: {
