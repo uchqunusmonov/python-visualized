@@ -54,7 +54,7 @@ const SNAP = ({ title, text, timeout }) =>
     const t0 = performance.now();
     const snap = () => {
       const sc = document.querySelector('.pv-scene');
-      const ents = [...document.querySelectorAll('.pv-svg > .pv-ent')];
+      const ents = [...document.querySelectorAll('.pv-svg > .pv-ent:not(.pv-textonly)')];
       return {
         key: sc?.dataset.scene,
         settled: sc?.dataset.settled,
