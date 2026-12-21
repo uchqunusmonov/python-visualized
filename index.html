@@ -1,0 +1,23 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="UTF-8" />
+    <link rel="icon" type="image/svg+xml" href="./favicon.svg" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <title>Python Visualized — How Python works, drawn step by step</title>
+    <meta name="description" content="Learn how Python works through animated isometric diagrams, one small step at a time." />
+    <script>
+      // Pick light or dark before the first paint (src/lib/store.js keeps it in sync after).
+      (function () {
+        var t;
+        try { t = (localStorage.getItem('pyviz:theme') || '').replace(/"/g, ''); } catch (e) {}
+        if (t !== 'dark' && t !== 'light') t = matchMedia('(prefers-color-scheme: dark)').matches ? 'dark' : 'light';
+        document.documentElement.setAttribute('data-theme', t);
+      })();
+    </script>
+  </head>
+  <body>
+    <div id="app"></div>
+    <script type="module" src="/src/main.jsx"></script>
+  </body>
+</html>

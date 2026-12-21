@@ -1,0 +1,481 @@
+# Authoring guide — Python Visualized
+
+Everything a lesson author needs: the content schema, every block type, every scene
+primitive, the timeline, layout conventions, style rules and a self-check list.
+
+The reference lesson is **`src/content/chapters/00-how-python-runs.js` → "From Source to
+Output"**. Open it next to this guide; copy its patterns.
+
+```bash
+npm install
+npm run dev      # http://localhost:5173  → #/source-to-output/1
+npm run check    # validate all content (run it after every edit)
+npm run build    # check + production build (must pass)
+```
+
+---
+
+## 1. Where content lives
+
+```
+src/content/
+  index.js                    registry: imports every chapter, in order
+  schema.js                   step kinds + block types (used by the validator)
+  chapters/00-how-python-runs.js
+  chapters/01-getting-started.js
+  …
+src/scene/schema.js           scene primitives, link kinds, timeline ops (used by the validator)
+src/reference/glossary.js     terms shown on the Reference page
+docs/PLAN.md                  the chapter plan
+```
+
+You only edit the chapter file you were assigned (and optionally `glossary.js`).
+Chapter files are **plain JavaScript (no JSX, no imports from React)** so the validator can
+load them in Node. You may define helper constants and functions inside the file (the sample
+lesson does: `SOURCE`, `TOKENS_1`, `src()`, `RUN` …).
+
+### Chapter
+
+```js
+export default {
+  id: 'getting-started',          // kebab-case, unique
+  number: 1,                      // shown as "01."
+  title: 'Getting Started',
+  icon: 'play',                   // name from src/components/Icon.jsx
+  summary: 'One sentence for the home page card.',
+  source: 'MOOC.fi part 1',       // where the material is adapted from
+  lessons: [lessonA, lessonB],    // empty array → sidebar shows "Lessons coming soon"
+};
+```
+
+Icons available: `book play braces layers search sun moon globe chev-right chev-left
+chev-down check clock cpu branch text list link file package box tree repeat function tool
+target info alert bulb terminal map python arrow menu close enter lesson sparkle`.
+
+### Lesson
+
+```js
+const myLesson = {
+  id: 'variables',                // kebab-case, globally unique, becomes the URL #/variables/1
+  title: 'Variables',             // ≤ 32 chars
+  summary: 'One or two sentences shown under the title.',
+  minutes: 8,                     // estimated reading time
+  learn: [                        // exactly 4 short goals for the "You'll learn" card
+    'What a variable is',
+    'How assignment works',
+    'Names point to objects',
+    'Reassigning a name',
+  ],
+  steps: [ /* 4–8 steps */ ],
+};
+```
+
+Reserved ids (cannot be lesson ids): `playground`, `reference`.
+
+### Step
+
+```js
+{
+  short: 'Assign',                // stepper pill label, ≤ 14 chars
+  kind: 'how',                    // see "Step kinds"
+  title: 'Assignment binds a name',
+  learn: 1,                       // optional: index (or array of indices) into lesson.learn
+                                  //   ticked from this step on
+  body: [                         // 1–3 short paragraphs, markdown-lite
+    'The `=` sign does **not** mean "equals" in Python. It **binds** a name to an object.',
+  ],
+  blocks: [ /* optional, see Blocks */ ],
+  scene: { /* required, see Scene */ },
+}
+```
+
+Markdown-lite in `body`, block text, table cells, list items and `learn`:
+`**bold**`, `*italic*`, `` `code` ``, `[link](https://…)`. Nothing else (no headings, no lists).
+
+### Step kinds
+
+| kind       | Badge         | Use it when the step…                                   |
+| ---------- | ------------- | ------------------------------------------------------- |
+| `concept`  | Concept       | introduces an idea or a definition                     |
+| `how`      | How it works  | shows a mechanism / what happens inside                 |
+| `example`  | Example       | traces concrete code with concrete values               |
+| `problem`  | Problem       | shows a bug, a pitfall or an error message              |
+| `depth`    | In depth      | adds optional detail for curious readers                |
+| `tradeoff` | Trade-off     | compares two approaches                                 |
+| `try`      | Try it        | asks the reader to predict / experiment                 |
+| `recap`    | Recap         | summarises the lesson (usually the last step)           |
+
+A good lesson: `concept` → `how`/`example` × 2–4 → `problem` or `tradeoff` → `recap`.
+
+---
+
+## 2. Blocks (the right-hand step card)
+
+Blocks appear under the body paragraphs, in order. Use 0–3 per step.
+
+| type        | Fields                                                                 |
+| ----------- | ---------------------------------------------------------------------- |
+| `callout`   | `text`, `tone?: 'info' \| 'warn' \| 'tip'` (default info), `title?`     |
+| `table`     | `rows: string[][]`, `head?: string[]` (every row as long as head)       |
+| `sequence`  | `items: string[]` — numbered steps joined by a line                   |
+| `checklist` | `items: string[]` — ticked list                                        |
+| `code`      | `code: string`, `highlight?: n \| n[]` (1-based lines), `dim?: n[]`, `title?` |
+| `terminal`  | `lines: string[]` — lines starting `$ `, `>>> `, `... ` get a prompt; `Traceback`/`…Error` lines turn red. `title?` |
+| `compare`   | `left: { title, items[] }`, `right: { title, items[] }`                 |
+| `number`    | `value: string` (big), `caption: string`                               |
+| `formula`   | `text` — one monospace line (e.g. `area = width * height`)             |
+| `output`    | `text`, `label?` (default "Output") — one line of program output       |
+
+Examples:
+
+```js
+blocks: [
+  { type: 'code', title: 'hello.py', code: 'name = "Ada"\nprint("Hi", name)', highlight: 2 },
+  { type: 'terminal', lines: ['$ python3 hello.py', 'Hi Ada'] },
+  { type: 'terminal', title: 'Python shell', lines: ['>>> 7 // 2', '3'] },
+  { type: 'callout', tone: 'warn', text: '`=` assigns; `==` compares.' },
+  { type: 'callout', tone: 'tip', title: 'Try it', text: 'Run `python3 -i` to keep the shell open.' },
+  { type: 'table', head: ['Operator', 'Meaning'], rows: [['`//`', 'floor division'], ['`%`', 'remainder']] },
+  { type: 'sequence', items: ['Evaluate the right side', 'Bind the name'] },
+  { type: 'checklist', items: ['Names are labels', 'Objects live in memory'] },
+  { type: 'compare', left: { title: 'Mutable', items: ['list', 'dict'] }, right: { title: 'Immutable', items: ['int', 'str', 'tuple'] } },
+  { type: 'number', value: '3', caption: 'objects created by this line.' },
+  { type: 'formula', text: 'average = total / count' },
+  { type: 'output', text: 'Hello, world!' },
+]
+```
+
+Code in blocks and in the `code` primitive is highlighted by `src/lib/pyhighlight.js`.
+
+---
+
+## 3. Scenes
+
+Every step has a `scene`. Scenes are **declarative**: you list what is on stage for that step.
+When the reader moves to another step, the engine compares the two lists **by `id`**:
+
+* same id in both steps → the item **glides** to its new position/size/color/props,
+* new id → it **rises in**, missing id → it **fades out**,
+* the camera **re-fits** to the new scene automatically.
+
+So: **keep ids stable** for things that persist (a file, the interpreter, a list) and change
+their props; give new ids to new things. This is what makes the lesson feel animated.
+
+```js
+scene: {
+  items: [ /* primitives, each with a unique id */ ],
+  links: [ /* optional connections between items */ ],
+  focus: ['id', …],           // optional: these glow; everything else dims slightly
+  timeline: { … },            // optional but expected: a small looping animation
+  camera: { zoom, pad, offset, maxZoom },  // optional, rarely needed
+  alt: 'Text alternative for screen readers',  // optional
+}
+```
+
+### 3.1 Coordinate system
+
+```
+            -y ↗          ↖ -x
+                 \      /
+                  origin
+                 /      \
+            +y ↙          ↘ +x        +z = up
+```
+
+* Units are **grid cells** (the faint diamond grid you see).
+* `x` runs toward the **lower right**, `y` toward the **lower left**, `z` up.
+* Going `+x` and `−y` together moves **straight right** on screen; `+x +y` moves straight down.
+* `at: [x, y]` or `[x, y, z]` is the **centre of the item's footprint**, `z` = the height of its base
+  (default 0). To stand something on a slab of height 0.5, use `z: 0.5`.
+* Panels (`code`, `table`, `screen`, `file`) stand upright and face the lower-left (`+y`);
+  their text runs along `x`. Put them toward the **back** (smaller `y`) so they don't hide things.
+* Painting order is automatic: by layer, then by base height `z`, then back-to-front.
+  Override with `layer: n` (flat things −2…−1, normal 0, tags 10, bubbles 20).
+
+**Recommended size:** keep a scene within roughly **14 × 10 cells** (x × y) and 4 cells high.
+The camera fits whatever you place, but larger scenes get smaller text. 3–8 items per step
+reads best. The stage area is about 900 × 560 px at 1485 × 812.
+
+### 3.2 Colors
+
+Named palette (same names work in both themes): `sand` (default platforms), `paper` (panels,
+documents), `accent` (the orange highlight), `peach`, `butter`, `mint`, `sky`, `lilac`, `rose`,
+`gray`, `dark`. You may also pass a `#hex` color. Suggested meanings, used consistently
+across the course:
+
+| color    | Python meaning                                      |
+| -------- | --------------------------------------------------- |
+| `sky`    | names / identifiers / variables                     |
+| `butter` | strings                                             |
+| `mint`   | numbers, booleans                                   |
+| `lilac`  | functions, callables, code objects                  |
+| `peach`  | general objects, statements, frames                 |
+| `rose`   | errors, exceptions                                  |
+| `gray`   | `None`, operators, neutral                          |
+| `accent` | "look here" — the current thing                     |
+
+### 3.3 Props every item accepts
+
+| prop      | meaning                                                           |
+| --------- | ----------------------------------------------------------------- |
+| `id`      | **required**, unique within the scene                              |
+| `type`    | primitive name (below)                                            |
+| `at`      | `[x, y, z?]` footprint centre                                     |
+| `color`   | palette name or `#hex`                                            |
+| `opacity` | 0–1 (default 1). Use `0` + a `show` track to make something appear later |
+| `layer`   | painting layer override                                           |
+| `dim`     | `false` → never dimmed by `focus`                                 |
+
+### 3.4 Primitive reference
+
+Defaults are shown after `=`. All sizes in grid cells unless noted.
+
+#### `slab` — platform / area with a label on its front face
+`w=4 d=3 h=0.5 r=0.28 color='sand' label labelFace='front'|'side'|'top' labelSize=15
+labelAlign='start'|'middle' caption` (small uppercase text on the top face)
+```js
+{ id: 'mem', type: 'slab', at: [0, 0], w: 6, d: 4, label: 'Memory' }
+```
+
+#### `box` — a colored block (an object, a value, a stage)
+`w=1 d=1 h=1 r=0.1 color='peach' label` (front face) `sub` (right face) `topText` (top face,
+mono) `title` (floating text above) `mono labelSize=15`
+```js
+{ id: 'obj', type: 'box', at: [3, 1], color: 'mint', label: '42', sub: 'int', title: 'object' }
+```
+
+#### `stack` — stacked layers (call stack frames, value stack, a pile)
+`layers: [{ label, color?, sub? } | 'label']` (bottom → top), `w=2.6 d=1.6 layerH=0.5 gap=0.08
+color='peach' title base=true reveal mono labelSize=14 minLayers`.
+Layers added between steps (or by a `steps` track) drop in; removed ones fly up and fade.
+```js
+{ id: 'calls', type: 'stack', at: [6, 2], title: 'call stack',
+  layers: [{ label: '<module>' }, { label: 'greet()', color: 'lilac', sub: 'line 3' }] }
+```
+
+#### `chip` — small rounded tile with text (tokens, values, packets)
+`text` (required) `color='peach' face='top'|'front' size='sm'|'md'|'lg' mono=true w d h title`.
+Width fits the text automatically.
+```js
+{ id: 'tok', type: 'chip', at: [1, 4, 0.5], text: '"Hello"', color: 'butter' }
+```
+
+#### `tag` — a Python **name**, pinned in the scene, with a string to its object
+`name` (required) `to` (item id it points to) `toPoint` ([x,y,z] instead of `to`) `lift=56` (px
+height of the pill) `note` (small grey text after the name) `color='accent' stem=true dashed curve=0.35`.
+Draw names with `tag` and objects with `box`/`chip`/`cells`: that picture *is* Python's model.
+```js
+{ id: 'n-x', type: 'tag', at: [0, 3], name: 'x', to: 'obj' }
+```
+
+#### `cells` — a row of cells with indices (lists, strings, tuples, bytecode strips)
+`values: (string | { v, color?, index? })[]` (required) `size=0.9 cellW` (fixed width; otherwise each
+cell fits its text) `gap=0.1 h=0.32 color='paper' highlight` (index or indices → `highlightColor='accent'`)
+`indices=true` (or an array of custom labels) `label` (floor caption) `reveal mono=true fontSize=13`.
+The row runs along `x`, centred on `at`.
+```js
+{ id: 'nums', type: 'cells', at: [4, 4], values: ['3', '1', '4', '1', '5'], highlight: 2, label: 'numbers' }
+```
+
+#### `table` — key → value rows on an upright panel (dicts, namespaces, frames)
+`rows: [k, v][]` (required) `title color='accent'` (header color) `body='paper' w` (auto)
+`rowH=0.46 titleH=0.52 highlight` (row index/indices or key) `reveal minRows fontSize=12.5 depth=0.24`
+```js
+{ id: 'globals', type: 'table', at: [2, -2], title: 'globals', rows: [['x', '42'], ['name', "'Ada'"]], highlight: 'x' }
+```
+
+#### `code` — an upright editor panel with highlighted Python
+`code: string` or `lines: string[]`, `title='hello.py' highlight` (1-based line or array; `0` = none)
+`lineNumbers=true w` (auto) `fontSize=12.5 lineH=0.5 reveal` (lines shown)
+```js
+{ id: 'editor', type: 'code', at: [2, -2], title: 'loop.py', code: 'for i in range(3):\n    print(i)', highlight: 2 }
+```
+
+#### `screen` — a terminal/monitor showing program output
+`lines: string[] typing` (a partial line with a caret, for the `type` track) `title='Terminal'
+w=4.2 rows` (auto: lines + 1) `lineH=0.5 fontSize=12 caret=true reveal`.
+`$ `, `>>> `, `... ` prefixes are colored as prompts; `Traceback…`/`…Error` lines turn red.
+```js
+{ id: 'term', type: 'screen', at: [9, -1], lines: ['$ python3 hi.py', 'Hi!'] }
+```
+
+#### `tree` — nodes and edges (ASTs, class hierarchies, recursion trees)
+`root: { label, color?, id?, children?: [...] }` (required) `gapX=1.2` (min leaf spacing)
+`gapZ=1.15` (level height) `highlight` (node ids or labels) `highlightColor='accent' reveal`
+(nodes shown, breadth-first) `title fontSize=12.5`.
+The tree faces the viewer and floats above `at` (its floor shadow). Leaves are packed by width.
+```js
+{ id: 'ast', type: 'tree', at: [4, 0], title: 'syntax tree',
+  root: { label: 'BinOp +', children: [{ label: '1', color: 'mint' }, { label: '2', color: 'mint' }] } }
+```
+
+#### `machine` (aliases `cpu`, `pvm`) — the interpreter / an engine block
+`w=3.2 d=3.2 h=0.7 color='sand' label` (front face) `chipLabel='PVM'` (on the dark chip)
+`chipColor='dark' busy` (spinning ring + blinking LED) `sub` (small top-face caption) `labelSize=18`
+```js
+{ id: 'cpython', type: 'machine', at: [4, 1], label: 'CPython', chipLabel: 'PVM', busy: true }
+```
+
+#### `file` (alias `document`) — a standing document (.py, .pyc, .txt, .csv …)
+`name='hello.py' kind` (badge; default from the extension: `py` blue, `pyc` lilac, others grey)
+`label` (floor text; default name) `text` (up to 7 tiny lines drawn on the page) `w=1.35 h=1.75 color='paper'`
+```js
+{ id: 'data', type: 'file', at: [0, 2], name: 'scores.csv', text: ['name,score', 'ada,9'] }
+```
+
+#### `disk` (alias `db`) — a cylinder (storage, a database)
+`r=0.75 h=1.2 platters=3 color='gray' label busy`
+
+#### `zone` — a flat outlined area on the floor (grouping: "my-project/", "heap")
+`w=6 d=4 r=0.4 color='accent' label dashed=true fill=0.12`
+
+#### `arrow` — a flat arrow on the floor between two points
+`from: [x,y,z?]`, `to: [x,y,z?]` (required) `color='accent' width=0.24 head=0.5 dashed label`
+
+#### `label` — text painted on the floor (or floating)
+`text` (required) `face='top'|'top-y'|'front'|'side'|'screen'` (`screen` = not skewed)
+`size=14 weight=700 anchor='start'|'middle'|'end' upper mono color`
+
+#### `bubble` (alias `callout`) — speech bubble with a leader line to a point
+`text` (required; `\n` for 2 lines) `offset=[0,-80]` (px from the anchor to the bubble centre)
+`tone='light'|'accent'|'dark' size=15`. `at` is the point the leader touches — usually the
+top of an item (its `z` = the item's height).
+```js
+{ id: 'b1', type: 'bubble', at: [0, 2, 1.8], text: 'new objects land here', offset: [-60, -70] }
+```
+
+### 3.5 Links
+
+```js
+links: [
+  { id: 'l1', from: 'src', to: 'cpython', kind: 'flow', label: 'reads' },
+  { id: 'l2', from: 'cpython', to: 'term', kind: 'pipe', route: 'xy', arrow: true },
+]
+```
+
+| field   | values                                                                             |
+| ------- | ---------------------------------------------------------------------------------- |
+| `from`/`to` | item ids (or `[x, y, z]` points). Ends are clipped at the items' footprints.     |
+| `kind`  | `line` (default) · `dashed` (marching dashes) · `flow` (dots moving along) · `pipe` (thick orange wire with flowing light) |
+| `route` | `direct` (default, straight) · `xy` (along x, then y) · `yx` (along y, then x) — L-shaped routes look tidier in iso |
+| `arrow` | `true` → arrowhead at `to`                                                          |
+| `label` | text at the middle / corner                                                         |
+| `z`     | height above the floor (default 0.18)                                               |
+| `color` | palette name for `line`/`dashed`/`flow`                                             |
+
+Give links an `id` when they persist across steps so they fade smoothly.
+
+### 3.6 Focus
+
+`focus: ['a', 'b']` — those items get a pulsing glow ring and stay bright; every other item
+(and links not touching a focused item) dims to 50%. Bubbles are never dimmed. Use focus on
+**every step** to tell the eye where to look. Omit it to show everything evenly (good for recaps).
+
+### 3.7 Timeline — the looping animation inside a step
+
+```js
+timeline: {
+  duration: 5000,        // loop length in ms (default: last track end + 1400)
+  loop: true,            // default true
+  tracks: [
+    { target: 'tok', do: 'move', path: [[0, 4, 0.5], [4, 4, 0.5]], at: 0, dur: 1200 },
+    { target: 'tok', do: 'hide', at: 1200 },
+    { target: 'editor', do: 'steps', prop: 'highlight', values: [1, 2, 3], at: 0, dur: 3000 },
+    { target: 'term', do: 'type', text: 'Hello, world!', at: 1500, dur: 1000 },
+  ],
+}
+```
+(`timeline: [ …tracks ]` is accepted as a shorthand.)
+
+Every track: `target` (item id), `do`, `at` (start, ms from step start), `dur` (ms),
+`ease` (`'inOut'` default · `'out'` · `'in'` · `'linear'`).
+
+| `do`    | fields                                   | effect                                                    |
+| ------- | ---------------------------------------- | --------------------------------------------------------- |
+| `move`  | `path: [[x,y,z], …]`                     | moves the item along the points (sets `at`)               |
+| `tween` | `prop`, `to`, `from?`                    | animates any numeric / `#hex` / `[x,y,z]` / `color` prop (`h`, `w`, `reveal`, `opacity`, `at` …) |
+| `steps` | `prop`, `values: []`                     | sets the prop to each value in turn, evenly over `dur`. Arrays/objects (stack `layers`, table `rows`, screen `lines`) blend so additions animate |
+| `count` | `to`, `from=0`, `prop='text'`, `format='{n}'`, `decimals=0` | counts a number into a text prop (e.g. a chip) |
+| `type`  | `text`, `prop='typing'`                  | typewriter: reveals the text letter by letter (use on `screen`) |
+| `show`  | —                                        | fades in; the item is **hidden until `at`**               |
+| `hide`  | —                                        | fades out                                                 |
+| `pulse` | —                                        | quick bounce + ring (attention)                           |
+| `blink` | `times=3`                                | flashes on/off                                            |
+
+Rules of the timeline:
+* Tracks are pure functions of time, so the loop always restarts cleanly.
+* For one item + prop, the track with the latest `at` that has started wins; before the first
+  track starts, the prop holds that track's **start** value (e.g. `path[0]`, `from`, `values[0]`,
+  hidden for `show`). Sequence several `move` tracks to make multi-leg journeys.
+* `reveal` (cells, table, stack, code, screen, tree) shows the first *n* parts — tween it
+  `from: 0, to: n` with `ease: 'linear'` to build things up piece by piece.
+* Keep loops **3–8 s**, leave ~1–1.5 s of rest at the end so the final state can be read.
+* Readers can press **Space** to pause. With `prefers-reduced-motion`, the timeline is frozen at
+  its final state and step changes are instant — make sure the **final state tells the story**.
+
+### 3.8 Recipes
+
+* **Names → objects:** `box`/`chip` for objects, `tag` with `to:` for each name. Rebinding a
+  name = change the tag's `to` in the next step (the string re-routes smoothly).
+* **A list:** `cells` with `label: 'numbers'`, a `tag` pointing to it; `append` = add a value in
+  the next step (it drops in).
+* **Executing code line by line:** `code` panel + `steps` track on `highlight`, synced with
+  `steps` tracks on the things that change (see step 6 of the sample: `RUN.map(...)`).
+* **Function calls:** `stack` of frames (`layers`), each frame's locals in a `table`.
+* **Output:** `screen` + `steps` on `lines`, or `type` for a typewriter.
+* **Data moving:** a `chip` + `move` along a `flow`/`pipe` link, `show` at start, `hide` at the end.
+
+---
+
+## 4. Tone & style
+
+* Audience: beginners (the MOOC.fi Python course). Friendly, precise, no jargon without a definition.
+* **One idea per step.** If you need "also", make a new step.
+* **4–8 steps per lesson**, 6–7 is typical. 6–10 minutes.
+* Body: **1–3 short paragraphs** (≤ 45 words each). Bold the 1–3 key terms of the step.
+  Put code in blocks, not in long body text.
+* **The scene must change on every step** — something moves, appears, or is highlighted.
+  Every step should have a small looping timeline.
+* Use the same item ids across steps so objects glide rather than pop.
+* Show real, runnable Python and real output. Prefer Python 3.12 behaviour; when simplifying
+  (e.g. bytecode listings), say so.
+* Titles: sentence case, ≤ 40 chars, state the idea ("Assignment binds a name", not "Assignment").
+* `short` labels: one or two words.
+* Content is adapted from [MOOC.fi programming-26](https://github.com/rage/programming-26)
+  (CC BY-NC-SA 4.0): rewrite in your own words, keep their examples' spirit, don't paste text.
+* Add new terms to `src/reference/glossary.js` with `lesson: '<your-lesson-id>'`.
+
+---
+
+## 5. Self-verification checklist
+
+Before you report a lesson as done:
+
+1. `npm run check` → **no errors**; fix warnings unless you have a reason.
+2. `npm run build` → passes.
+3. `npm run dev`, open `http://localhost:5173/#/<lesson-id>/1`.
+4. Step through **every step** with → (and back with ←): items glide, nothing pops
+   unexpectedly, no text overlaps another item, bubbles don't cover the focused thing.
+5. Watch each step's loop at least once; it restarts cleanly.
+6. Toggle the **dark theme** (moon button) and check again.
+7. Take a screenshot of each step (light theme at least) and look at them side by side.
+8. Check the step card: no block overflows awkwardly, code blocks are short (≤ 10 lines).
+9. Browser console has no errors (`[scene] …` warnings point to unknown types or bad ids).
+
+---
+
+## 6. Engine internals (for maintainers)
+
+```
+src/scene/
+  iso.js          projection P(x,y,z), rounded footprints, prism extrusion, face text matrices
+  palette.js      named colors for both themes + stage colors
+  schema.js       plain-data API description (validator + docs)
+  engine.js       normalize → interp (deep tween) → timeline (pure fn of t) → camera fit
+  Scene.jsx       <Scene scene sceneKey theme paused/>: rAF loop, depth sort, links, overlays
+  primitives/     solids.jsx · panels.jsx · marks.jsx · common.jsx · index.js (registry)
+```
+
+A primitive is `{ defaults, bounds(p) → [x0,y0,z0,x1,y1,z1], render(p, ctx) → SVG,
+overlay?(p, ctx), screenBox?(p), layer?, noRing? }`. To add one: implement it, register it in
+`primitives/index.js`, describe its props in `schema.js`, and document it here.

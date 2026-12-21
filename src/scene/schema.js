@@ -1,0 +1,48 @@
+// Plain-data description of the scene API. Used by the content validator
+// (scripts/check-content.mjs) and kept in sync with src/scene/primitives/*.
+// No JSX here so Node can import it directly.
+
+/** Props every scene item accepts. */
+export const COMMON_PROPS = ['id', 'type', 'at', 'color', 'opacity', 'layer', 'dim'];
+
+/** Primitive name → { required, props } (props = optional, besides COMMON_PROPS). */
+export const PRIMITIVES = {
+  slab: { required: [], props: ['w', 'd', 'h', 'r', 'label', 'labelFace', 'labelSize', 'labelAlign', 'caption'] },
+  box: { required: [], props: ['w', 'd', 'h', 'r', 'label', 'sub', 'title', 'topText', 'labelSize', 'mono'] },
+  stack: { required: ['layers'], props: ['w', 'd', 'layerH', 'gap', 'title', 'base', 'reveal', 'labelSize', 'mono', 'minLayers'] },
+  chip: { required: ['text'], props: ['face', 'size', 'w', 'd', 'h', 'mono', 'title'] },
+  tag: { required: ['name'], props: ['to', 'toPoint', 'lift', 'note', 'mono', 'stem', 'dashed', 'curve'] },
+  cells: { required: ['values'], props: ['size', 'cellW', 'gap', 'h', 'highlight', 'highlightColor', 'indices', 'label', 'reveal', 'mono', 'fontSize'] },
+  table: { required: ['rows'], props: ['title', 'w', 'rowH', 'titleH', 'depth', 'body', 'highlight', 'reveal', 'fontSize', 'minRows'] },
+  code: { required: [], props: ['code', 'lines', 'title', 'highlight', 'lineNumbers', 'w', 'fontSize', 'lineH', 'titleH', 'depth', 'reveal'] },
+  screen: { required: [], props: ['lines', 'typing', 'title', 'w', 'rows', 'lineH', 'fontSize', 'depth', 'caret', 'reveal'] },
+  tree: { required: ['root'], props: ['gapX', 'gapZ', 'highlight', 'highlightColor', 'reveal', 'title', 'fontSize'] },
+  machine: { required: [], props: ['w', 'd', 'h', 'label', 'sub', 'chipLabel', 'chipColor', 'busy', 'labelSize'] },
+  disk: { required: [], props: ['r', 'h', 'platters', 'label', 'busy'] },
+  file: { required: [], props: ['name', 'kind', 'label', 'text', 'w', 'h', 'depth'] },
+  arrow: { required: ['from', 'to'], props: ['width', 'head', 'dashed', 'label'] },
+  label: { required: ['text'], props: ['face', 'size', 'weight', 'anchor', 'upper', 'mono'] },
+  bubble: { required: ['text'], props: ['offset', 'tone', 'size'] },
+  zone: { required: [], props: ['w', 'd', 'r', 'label', 'dashed', 'fill'] },
+};
+
+/** Aliases accepted in `type` (resolved before rendering). */
+export const ALIASES = { cpu: 'machine', pvm: 'machine', document: 'file', name: 'tag', callout: 'bubble', db: 'disk' };
+
+export const LINK_KINDS = ['line', 'dashed', 'flow', 'pipe'];
+export const LINK_PROPS = ['id', 'from', 'to', 'kind', 'route', 'label', 'z', 'arrow', 'color', 'opacity'];
+
+/** Timeline track operations. */
+export const TRACK_OPS = {
+  move: { required: ['path'], note: 'move the item through world points; sets `at`' },
+  tween: { required: ['prop', 'to'], note: 'animate a numeric / color / [x,y,z] prop from `from` (default: its value) to `to`' },
+  steps: { required: ['prop', 'values'], note: 'set a prop to each value in turn, evenly over dur' },
+  count: { required: ['to'], note: 'count a number up/down into a text prop (default prop: text)' },
+  type: { required: ['text'], note: 'typewriter: reveal `text` one character at a time (default prop: typing)' },
+  show: { required: [], note: 'fade in (opacity 0 → 1); the item is hidden before `at`' },
+  hide: { required: [], note: 'fade out (opacity 1 → 0)' },
+  pulse: { required: [], note: 'a quick bounce + ring, for attention' },
+  blink: { required: [], note: 'flash the item on and off `times` times' },
+};
+
+export const PALETTE = ['sand', 'paper', 'accent', 'peach', 'butter', 'mint', 'sky', 'lilac', 'rose', 'gray', 'dark'];
