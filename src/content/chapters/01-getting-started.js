@@ -51,7 +51,7 @@ const firstProgram = {
           { id: 'cpu', type: 'machine', at: [4.6, 2.4], w: 2.6, d: 2.6, label: 'Python', chipLabel: 'python3' },
         ],
         links: [
-          { id: 'l-read', from: 'code', to: 'cpu', kind: 'flow', route: 'yx', label: 'reads' },
+          { id: 'l-read', from: 'code', to: 'cpu', kind: 'flow', route: 'direct', label: 'reads' },
           { id: 'l-out', from: 'cpu', to: 'screen', kind: 'pipe', route: 'xy', arrow: true },
         ],
         focus: ['code', 'screen'],
@@ -158,14 +158,12 @@ const firstProgram = {
         items: [
           code(THREE, { highlight: 0 }),
           screen([RUN], { rows: 5 }),
-          { id: 'pc', type: 'chip', at: [-2.2, -0.8, 0], text: 'next line', color: 'accent', size: 'sm' },
         ],
         links: [{ id: 'l-out', from: 'code', to: 'screen', kind: 'flow', route: 'xy', arrow: true }],
         focus: ['code', 'screen'],
         timeline: {
           tracks: [
             { target: 'code', do: 'steps', prop: 'highlight', values: [1, 2, 3, 0], at: 300, dur: 4400 },
-            { target: 'pc', do: 'steps', prop: 'text', values: ['line 1', 'line 2', 'line 3', 'done'], at: 300, dur: 4400 },
             init('screen', 'lines', [RUN]),
             {
               target: 'screen', do: 'steps', prop: 'lines', at: 900, dur: 4400,
@@ -256,8 +254,8 @@ const firstProgram = {
           { id: 'fn', type: 'box', at: [4.6, 2.4], w: 1.8, d: 1.8, h: 1, color: 'lilac', label: 'print', title: 'function' },
         ],
         links: [
-          { id: 'l-in', from: 'code', to: 'fn', kind: 'flow', route: 'yx' },
-          { id: 'l-out', from: 'fn', to: 'screen', kind: 'pipe', route: 'xy', arrow: true },
+          { id: 'l-in', from: 'code', to: 'fn', kind: 'flow', route: 'direct' },
+          { id: 'l-out', from: 'fn', to: 'screen', kind: 'pipe', route: 'direct', arrow: true },
         ],
         timeline: {
           tracks: [
@@ -313,16 +311,15 @@ const arithmetic = {
           screen([RUN]),
           { id: 'expr', type: 'cells', at: [3.4, 2.2], values: [N('2'), O('+'), N('5')], indices: false, fontSize: 15, size: 1 },
         ],
-        focus: ['expr'],
+        focus: ['expr', 'screen'],
         timeline: {
           tracks: [
             { target: 'expr', do: 'steps', prop: 'highlight', values: [[], [0, 1, 2], []], at: 300, dur: 2400 },
             { target: 'expr', do: 'steps', prop: 'values', values: [[N('2'), O('+'), N('5')], [N('7')]], at: 1900, dur: 200 },
             { target: 'expr', do: 'pulse', at: 2100 },
-            { target: 'expr', do: 'move', path: [[3.4, 2.2, 0], [6.4, -0.6, 0.6]], at: 3000, dur: 900 },
-            { target: 'expr', do: 'hide', at: 3800, dur: 300 },
             init('screen', 'lines', [RUN]),
-            { target: 'screen', do: 'steps', prop: 'lines', values: [[RUN, '7']], at: 3900, dur: 100 },
+            { target: 'screen', do: 'steps', prop: 'lines', values: [[RUN, '7']], at: 3200, dur: 100 },
+            { target: 'screen', do: 'pulse', at: 3300 },
           ],
           duration: 5600,
         },
@@ -378,7 +375,7 @@ const arithmetic = {
           code(['print(2 + 3 * 4)'], { highlight: 1 }),
           screen([RUN]),
           { id: 'expr', type: 'cells', at: [3.4, 2.2], values: [N('2'), O('+'), N('3'), O('*'), N('4')], indices: false, fontSize: 15, size: 1 },
-          { id: 'note', type: 'chip', at: [3.4, 4.4, 0], text: '2 + 3 * 4', color: 'paper', size: 'sm', mono: true },
+          { id: 'note', type: 'label', at: [4.4, 4.4, 0], text: '2 + 3 * 4', size: 15, weight: 750, anchor: 'middle', face: 'screen' },
         ],
         focus: ['expr', 'note'],
         timeline: {
@@ -411,20 +408,22 @@ const arithmetic = {
       ],
       scene: {
         items: [
-          { id: 'expr', type: 'cells', at: [2.6, 0.2], values: [N('2'), O('+'), N('3'), O('*'), N('4')], indices: false, fontSize: 15, size: 1 },
-          floor('f1', [-0.4, 0.2], 'without'),
-          { id: 'expr2', type: 'cells', at: [4.0, 3.4], values: [O('('), N('2'), O('+'), N('3'), O(')'), O('*'), N('4')], indices: false, fontSize: 15, size: 1 },
-          floor('f2', [0.4, 3.4], 'with ( )'),
+          {
+            id: 'expr', type: 'cells', at: [3.0, 0.2], indices: false, fontSize: 15, size: 1, label: 'without ( )', labelSide: 'left',
+            values: [N('2'), O('+'), N('3'), O('*'), N('4'), O('='), { v: '14', color: 'accent' }],
+          },
+          {
+            id: 'expr2', type: 'cells', at: [3.0, 3.4], indices: false, fontSize: 15, size: 1, label: 'with ( )', labelSide: 'left',
+            values: [O('('), N('2'), O('+'), N('3'), O(')'), O('*'), N('4'), O('='), { v: '20', color: 'accent' }],
+          },
         ],
-        focus: ['expr2'],
+        focus: ['expr', 'expr2'],
         timeline: {
           tracks: [
-            { target: 'expr', do: 'steps', prop: 'values', values: [[N('2'), O('+'), N('3'), O('*'), N('4')], [N('2'), O('+'), N('12')], [N('14')]], at: 300, dur: 3600 },
-            { target: 'expr2', do: 'steps', prop: 'highlight', values: [[], [0, 1, 2, 3, 4], [], [0, 1, 2], []], at: 300, dur: 4500 },
-            {
-              target: 'expr2', do: 'steps', prop: 'values', at: 300, dur: 4500,
-              values: [[O('('), N('2'), O('+'), N('3'), O(')'), O('*'), N('4')], [O('('), N('2'), O('+'), N('3'), O(')'), O('*'), N('4')], [N('5'), O('*'), N('4')], [N('5'), O('*'), N('4')], [N('20')]],
-            },
+            { target: 'expr', do: 'steps', prop: 'highlight', values: [[], [2, 3, 4], [6]], at: 300, dur: 2400 },
+            { target: 'expr', do: 'steps', prop: 'reveal', values: [5, 7], at: 300, dur: 2400 },
+            { target: 'expr2', do: 'steps', prop: 'highlight', values: [[], [0, 1, 2, 3, 4], [8]], at: 2700, dur: 2400 },
+            { target: 'expr2', do: 'steps', prop: 'reveal', values: [7, 9], at: 2700, dur: 2400 },
           ],
           duration: 6400,
         },
@@ -452,7 +451,7 @@ const arithmetic = {
           { id: 'a1', type: 'arrow', from: [1.8, 0.4], to: [3.4, 0.4], color: 'gray' },
           { id: 'a2', type: 'arrow', from: [1.9, 3.4], to: [3.4, 3.4], color: 'gray' },
         ],
-        focus: ['r1', 'r2'],
+        focus: ['e1', 'e2', 'r1', 'r2'],
         timeline: {
           tracks: [
             { target: 'r1', do: 'show', at: 600 },
@@ -664,9 +663,9 @@ const input = {
           { id: 'val', type: 'box', at: [3.2, 3.2], w: 1.6, d: 1.2, h: 0.7, color: 'butter', label: "'42'", sub: 'str', labelSize: 15 },
           { id: 'n-age', type: 'tag', at: [1.2, 3.4], name: 'age', to: 'val' },
           { id: 'one', type: 'box', at: [5.6, 3.4], w: 1, d: 1, h: 0.6, color: 'mint', label: '1', sub: 'int' },
-          { id: 'b-no', type: 'bubble', at: [4.4, 3.4, 0.8], text: 'str + int ?', tone: 'accent', offset: [40, -70], size: 13 },
+          { id: 'b-no', type: 'bubble', at: [5.6, 3.4, 0.6], to: 'one', text: 'str + int ?', tone: 'accent', offset: [60, -70], size: 13 },
         ],
-        focus: ['val', 'one'],
+        focus: ['val', 'one', 'screen'],
         timeline: {
           tracks: [
             { target: 'screen', do: 'steps', prop: 'typing', values: ['Age: ', 'Age: 4', 'Age: 42'], at: 300, dur: 1200 },
@@ -760,7 +759,7 @@ const input = {
 
 /* ═════════════════════════════ 4. variables ═════════════════════════════ */
 
-const VSRC = (lines, extra = {}) => code(lines, { title: 'variables.py', ...extra });
+const VSRC = (lines, extra = {}) => code(lines, { title: 'program.py', ...extra });
 const NS = (extra = {}) => ({ id: 'mem', type: 'zone', at: [3.4, 2.6], w: 7.6, d: 3.6, label: 'memory', color: 'gray', ...extra });
 
 const variables = {
@@ -830,7 +829,7 @@ const variables = {
           { id: 'dir', type: 'arrow', from: [6.0, 5.2], to: [1.0, 5.2], color: 'accent' },
           floor('f-dir', [3.5, 6.0], 'right side first, then the name', { anchor: 'middle' }),
         ],
-        focus: ['expr', 'n1'],
+        focus: ['expr', 'n1', 'dir', 'f-dir'],
         timeline: {
           tracks: [
             { target: 'expr', do: 'steps', prop: 'highlight', values: [[0, 1, 2], []], at: 300, dur: 2000 },
@@ -926,8 +925,8 @@ const variables = {
       ],
       scene: {
         items: [
-          floor('l-ok', [-1.4, 1.4], 'allowed', { color: 'mint', face: 'screen' }),
-          floor('l-bad', [1.6, 4.4], 'not allowed', { color: 'rose', face: 'screen' }),
+          { id: 'l-ok', type: 'label', at: [-1.68, -0.38, 0], text: 'Allowed', size: 15, weight: 800, face: 'screen', anchor: 'start' },
+          { id: 'l-bad', type: 'label', at: [1.32, 2.62, 0], text: 'Not allowed', size: 15, weight: 800, face: 'screen', anchor: 'start' },
           { id: 't1', type: 'tag', at: [0, 0], name: 'age', color: 'mint', lift: 8, stem: false },
           { id: 't2', type: 'tag', at: [2.2, -2.2], name: 'first_name', color: 'mint', lift: 8, stem: false },
           { id: 't3', type: 'tag', at: [4.4, -4.4], name: 'total2', color: 'mint', lift: 8, stem: false },
@@ -935,7 +934,7 @@ const variables = {
           { id: 't5', type: 'tag', at: [5.2, 0.8], name: 'first-name', color: 'rose', lift: 8, stem: false },
           { id: 't6', type: 'tag', at: [7.4, -1.4], name: 'class', color: 'rose', lift: 8, stem: false },
         ],
-        focus: ['t1', 't2', 't3', 't4', 't5', 't6'],
+        focus: ['t1', 't2', 't3', 't4', 't5', 't6', 'l-ok', 'l-bad'],
         timeline: {
           tracks: [
             { target: 't1', do: 'show', at: 200 },
@@ -1001,7 +1000,7 @@ const variables = {
           { id: 'o2', type: 'box', at: [3.8, 2.6], w: 1.2, d: 1.2, h: 0.7, color: 'mint', label: '6', sub: 'int', labelSize: 16 },
           { id: 'o3', type: 'box', at: [6.0, 2.6], w: 1.2, d: 1.2, h: 0.7, color: 'mint', label: '10', sub: 'int', labelSize: 16 },
           { id: 'nx', type: 'tag', at: [0.4, 4.2], name: 'x', to: 'o1' },
-          { id: 'ny', type: 'tag', at: [3.2, 4.4], name: 'y', to: 'o2' },
+          { id: 'ny', type: 'tag', at: [3.0, 5.0], name: 'y', to: 'o2', lift: 30 },
         ],
         timeline: {
           tracks: [
@@ -1089,16 +1088,16 @@ const dataTypes = {
       blocks: [{ type: 'terminal', lines: ['>>> 5 + 5', '10', '>>> "5" + "5"', "'55'"] }],
       scene: {
         items: [
-          intBox('a1', [-0.2, 0.6], '5'), intBox('a2', [2.6, 0.6], '5'),
-          intBox('ar', [5.6, 0.6], '10', {}),
-          strBox('b1', [-0.2, 3.6], "'5'"), strBox('b2', [2.8, 3.6], "'5'"),
-          strBox('br', [5.6, 3.6], "'55'", {}),
-          { id: 'p1', type: 'chip', at: [1.2, 0.6, 0], text: '+', color: 'gray', size: 'sm' },
-          { id: 'p2', type: 'chip', at: [1.3, 3.6, 0], text: '+', color: 'gray', size: 'sm' },
-          { id: 'x1', type: 'arrow', from: [3.6, 0.6], to: [4.7, 0.6], color: 'gray', label: 'add' },
-          { id: 'x2', type: 'arrow', from: [3.8, 3.6], to: [4.7, 3.6], color: 'gray', label: 'join' },
+          intBox('a1', [-1.2, 0.6], '5'), intBox('a2', [2.6, 0.6], '5'),
+          intBox('ar', [6.6, 0.6], '10', {}),
+          strBox('b1', [-1.2, 3.6], "'5'"), strBox('b2', [2.6, 3.6], "'5'"),
+          strBox('br', [6.6, 3.6], "'55'", {}),
+          { id: 'p1', type: 'label', at: [0.7, 0.6, 0.35], text: '+', size: 26, weight: 800, anchor: 'middle', face: 'screen', mono: true },
+          { id: 'p2', type: 'label', at: [0.7, 3.6, 0.35], text: '+', size: 26, weight: 800, anchor: 'middle', face: 'screen', mono: true },
+          { id: 'x1', type: 'arrow', from: [3.9, 0.6], to: [5.5, 0.6], color: 'gray', label: 'add' },
+          { id: 'x2', type: 'arrow', from: [3.9, 3.6], to: [5.5, 3.6], color: 'gray', label: 'join' },
         ],
-        focus: ['ar', 'br'],
+        focus: ['a1', 'a2', 'b1', 'b2', 'p1', 'p2', 'ar', 'br'],
         timeline: {
           tracks: [
             { target: 'ar', do: 'show', at: 900 },
@@ -1125,17 +1124,18 @@ const dataTypes = {
         items: [
           strBox('v', [-0.4, 2.0], "'42'"),
           fnBox('fn', [3.2, 2.0], 'int()'),
-          { id: 'b-new', type: 'bubble', at: [6.4, 2.0, 0.8], text: 'a new object', offset: [50, -60], size: 13 },
+          intBox('r', [6.6, 2.0], '42'),
+          { id: 'b-new', type: 'bubble', at: [6.6, 2.0, 0.8], to: 'r', text: 'a new object', offset: [50, -60], size: 13 },
+          { id: 'b-old', type: 'bubble', at: [-0.4, 2.0, 0.8], to: 'v', text: 'the string is unchanged', offset: [-40, -70], size: 13 },
         ],
-        focus: ['v', 'fn'],
+        focus: ['v', 'fn', 'r'],
         timeline: {
           tracks: [
-            { target: 'v', do: 'move', path: [[-0.4, 2.0, 0], [3.2, 2.0, 1.0], [6.4, 2.0, 0]], at: 400, dur: 2200 },
-            { target: 'fn', do: 'pulse', at: 1500 },
-            { target: 'v', do: 'tween', prop: 'color', from: 'butter', to: 'mint', at: 1400, dur: 300 },
-            { target: 'v', do: 'steps', prop: 'label', values: ["'42'", '42'], at: 600, dur: 1800 },
-            { target: 'v', do: 'steps', prop: 'sub', values: ['str', 'int'], at: 600, dur: 1800 },
-            { target: 'b-new', do: 'show', at: 2800 },
+            { target: 'fn', do: 'pulse', at: 600 },
+            { target: 'r', do: 'show', at: 1300 },
+            { target: 'r', do: 'move', path: [[3.2, 2.0, 1.0], [6.6, 2.0, 0]], at: 1300, dur: 1000 },
+            { target: 'b-new', do: 'show', at: 2500 },
+            { target: 'b-old', do: 'show', at: 3000 },
           ],
           duration: 5000,
         },
@@ -1201,7 +1201,7 @@ const dataTypes = {
         focus: ['v', 'fn', 'screen'],
         timeline: {
           tracks: [
-            { target: 'v', do: 'move', path: [[-0.4, 2.0, 0], [2.0, 2.0, 0.6], [1.0, 2.0, 0]], at: 400, dur: 1500 },
+            { target: 'v', do: 'move', path: [[-0.4, 2.0, 0], [2.0, 2.0, 0.6], [-0.4, 2.0, 0]], at: 400, dur: 1500 },
             { target: 'fn', do: 'blink', at: 1100, times: 2 },
             { target: 'v', do: 'tween', prop: 'color', from: 'butter', to: 'rose', at: 1100, dur: 300 },
             init('screen', 'lines', ['>>> int("hello")']),
@@ -1274,14 +1274,12 @@ const printingValues = {
       ],
       scene: {
         items: [
-          { id: 'a', type: 'cells', at: [-0.6, 1.0], values: ['H', 'i', ',', ' '].map(S), indices: false },
+          { id: 'a', type: 'cells', at: [-0.6, 1.0], values: ['H', 'i', ',', '␣'].map(S), indices: false, label: 'three parts', labelSide: 'left' },
           { id: 'b', type: 'cells', at: [3.4, 1.0], values: ['A', 'd', 'a'].map(S), indices: false },
           { id: 'c', type: 'cells', at: [6.2, 1.0], values: ['!'].map(S), indices: false },
-          floor('f1', [-2.8, 1.0], 'parts'),
-          floor('f2', [-1.8, 4.0], 'new string'),
-          { id: 'r', type: 'cells', at: [3.4, 4.0], values: ['H', 'i', ',', ' ', 'A', 'd', 'a', '!'].map(S), indices: false, reveal: 0 },
+          { id: 'r', type: 'cells', at: [3.4, 4.0], values: ['H', 'i', ',', '␣', 'A', 'd', 'a', '!'].map(S), indices: false, reveal: 0, label: 'one new string', labelSide: 'left' },
         ],
-        focus: ['r'],
+        focus: ['a', 'b', 'c', 'r'],
         timeline: {
           tracks: [
             { target: 'a', do: 'pulse', at: 300 },
@@ -1309,13 +1307,13 @@ const printingValues = {
       ],
       scene: {
         items: [
-          strBox('s', [0.0, 1.6], "'Age: '", { w: 2.0 }),
+          strBox('s', [-0.6, 1.6], "'Age: '", { w: 2.0 }),
           intBox('n', [3.0, 1.6], '30'),
-          { id: 'plus', type: 'chip', at: [1.65, 1.6, 0], text: '+', color: 'gray', size: 'sm' },
+          { id: 'plus', type: 'label', at: [1.3, 1.6, 0.35], text: '+', size: 26, weight: 800, anchor: 'middle', face: 'screen', mono: true },
           fnBox('fn', [3.0, 4.6], 'str()', { h: 0.8, d: 1.2 }),
           { id: 'b-no', type: 'bubble', at: [1.6, 1.6, 0.8], text: 'TypeError', tone: 'accent', offset: [0, -70], size: 13 },
         ],
-        focus: ['s', 'n'],
+        focus: ['s', 'n', 'plus'],
         timeline: {
           tracks: [
             { target: 'b-no', do: 'show', at: 400 },
@@ -1353,7 +1351,7 @@ const printingValues = {
           screen(['>>> print(name, "is", age)'], { at: [5.6, -1.6], w: 6.2, rows: 3, title: 'Python shell' }),
         ],
         links: [{ id: 'l-out', from: 'fn', to: 'screen', kind: 'pipe', route: 'yx', arrow: true }],
-        focus: ['a1', 'a2', 'a3', 'fn'],
+        focus: ['a1', 'a2', 'a3', 'fn', 'screen'],
         timeline: {
           tracks: [
             { target: 'a1', do: 'move', path: [[-0.4, 2.6, 0], [7.0, 2.6, 1.0]], at: 300, dur: 1100 },
@@ -1469,22 +1467,14 @@ const printingValues = {
       ],
       scene: {
         items: [
-          { id: 'w1', type: 'chip', at: [0.0, 0.0, 0], text: 'name + " is " + str(age)', color: 'paper', size: 'sm' },
-          { id: 'w2', type: 'chip', at: [0.0, 2.0, 0], text: 'name, "is", age', color: 'paper', size: 'sm' },
-          { id: 'w3', type: 'chip', at: [0.0, 4.0, 0], text: 'f"{name} is {age}"', color: 'accent', size: 'sm' },
-          screen(['Ada is 36', 'Ada is 36', 'Ada is 36'], { at: [7.0, -1.0], w: 3.2, rows: 3, reveal: 0 }),
+          code(['print(name + " is " + str(age))', 'print(name, "is", age)', 'print(f"{name} is {age}")'], { title: 'three ways' }),
+          screen([RUN, 'Ada is 36', 'Ada is 36', 'Ada is 36'], { rows: 4, reveal: 1 }),
         ],
-        links: [
-          { id: 'k1', from: 'w1', to: 'screen', kind: 'flow', route: 'xy' },
-          { id: 'k2', from: 'w2', to: 'screen', kind: 'flow', route: 'xy' },
-          { id: 'k3', from: 'w3', to: 'screen', kind: 'flow', route: 'xy' },
-        ],
+        links: [{ id: 'k', from: 'code', to: 'screen', kind: 'flow', arrow: true }],
         timeline: {
           tracks: [
-            { target: 'screen', do: 'tween', prop: 'reveal', from: 0, to: 3, at: 300, dur: 2700, ease: 'linear' },
-            { target: 'w1', do: 'pulse', at: 300 },
-            { target: 'w2', do: 'pulse', at: 1200 },
-            { target: 'w3', do: 'pulse', at: 2100 },
+            { target: 'code', do: 'steps', prop: 'highlight', values: [1, 2, 3], at: 300, dur: 2700 },
+            { target: 'screen', do: 'steps', prop: 'reveal', values: [2, 3, 4], at: 300, dur: 2700 },
           ],
           duration: 4600,
         },
@@ -1589,11 +1579,9 @@ const floats = {
       ],
       scene: {
         items: [
-          { id: 'dec', type: 'cells', at: [3.0, 0.2], values: ['0.', '3', '3', '3', '3', '3', '3', '3', '…'].map(N), indices: false, fontSize: 14, cellW: 0.62, reveal: 0 },
-          floor('f1', [-0.6, 0.9], '1/3 in decimal'),
-          floor('f2', [-2.5, 3.4], '0.1 in binary'),
+          { id: 'dec', type: 'cells', at: [3.0, 0.2], values: ['0.', '3', '3', '3', '3', '3', '3', '3', '…'].map(N), indices: false, fontSize: 14, cellW: 0.62, reveal: 0, label: '1/3 in decimal', labelSide: 'left' },
           {
-            id: 'bin', type: 'cells', at: [4.0, 3.4], indices: false, fontSize: 14, cellW: 0.52, reveal: 0,
+            id: 'bin', type: 'cells', at: [4.0, 3.4], indices: false, fontSize: 14, cellW: 0.52, reveal: 0, label: '0.1 in binary', labelSide: 'left',
             values: [N('0.'), ...BITS.map((b, i) => ({ v: b, color: i >= 3 && (i - 3) % 4 < 2 ? 'accent' : 'sky' })), N('…')],
           },
         ],
@@ -1613,7 +1601,7 @@ const floats = {
       title: 'Each float is the nearest one available',
       learn: [1, 2],
       body: [
-        'A float has room for about **17 significant digits**. Python stores the closest binary fraction it can, so `0.1` is really a hair **above** one tenth.',
+        'A float has room for roughly **15–17 significant digits**. Python stores the closest binary fraction it can, so `0.1` is really a hair **above** one tenth.',
         'Adding two slightly-off values gives a slightly-off sum. It lands on a different float than the one closest to `0.3`, so the two compare unequal.',
       ],
       blocks: [
@@ -1711,23 +1699,36 @@ const floats = {
 
 /* ═════════════════════════════ 8. if-statements ═════════════════════════════ */
 
-// The track: a token runs from the start, reaches the decision box, and takes one branch.
+// A flowchart laid out in SCREEN cells (X → right, Y ↓ down), converted to iso floor coordinates:
+// the decision diamond, the block on its True side, and the line after the if where both paths meet.
+const SC = (X, Y, z = 0) => [(X / 0.8660254 + 2 * Y) / 2, (2 * Y - X / 0.8660254) / 2, z];
 const IF_SRC = (age) => [`age = ${age}`, 'if age >= 18:', '    print("Adult")', 'print("Done")'];
-const D = [2.0, 1.0]; // decision point
-const track = () => [
-  { id: 't-in', type: 'arrow', from: [-1.6, 1.0], to: [1.1, 1.0], color: 'gray', width: 0.3, head: 0.01 },
-  { id: 't-yes', type: 'arrow', from: [2.0, 1.9], to: [2.0, 4.2], color: 'mint', width: 0.3, head: 0.01, label: 'True' },
-  { id: 't-yes2', type: 'arrow', from: [2.0, 4.2], to: [7.0, 4.2], color: 'mint', width: 0.3, head: 0.01 },
-  { id: 't-no', type: 'arrow', from: [2.9, 1.0], to: [7.0, 1.0], color: 'rose', width: 0.3, head: 0.01, label: 'False' },
-  { id: 't-join', type: 'arrow', from: [7.0, 4.2], to: [7.0, 1.6], color: 'mint', width: 0.3, head: 0.4 },
-  { id: 't-out', type: 'arrow', from: [7.4, 1.0], to: [9.4, 1.0], color: 'gray', width: 0.3, head: 0.4 },
-  { id: 'dec', type: 'box', at: D, w: 2.2, d: 1.6, h: 0.6, color: 'accent', label: 'age >= 18', labelSize: 12, mono: true, title: 'condition' },
-  { id: 'blk', type: 'box', at: [4.5, 4.2], w: 2.6, d: 1.0, h: 0.4, color: 'peach', label: 'print("Adult")', labelSize: 12, mono: true, title: 'the block' },
+const IF_RUN = '$ python3 adult.py';
+const FZ = 0.4; // diamond centre height = row height of a one-row block
+const FA = 1.85; // diamond half width (cells)
+const FB = 0.9; // diamond half height
+const FX = FA + 1.4; // just past the True / False pills
+const BX = 5.9; // the block
+const BW = 3.4; // block width
+const RX = BX + BW / 2 + 0.7; // rail back to the main line
+const DY = 3.0; // the line after the if
+const DX = 2.6; // its x
+const flowItems = () => [
+  { id: 'dec', type: 'diamond', at: SC(0, 0), h: FZ, text: 'age >= 18', yes: 'True', no: 'False' },
+  { id: 'blk', type: 'grid', at: SC(BX, 0), title: 'the block', color: 'peach', rows: [['print("Adult")']], colW: [BW] },
+  { id: 'done', type: 'grid', at: SC(DX, DY), title: 'after the if', color: 'sand', rows: [['print("Done")']], colW: [3.0] },
 ];
-const YES_PATH = [[-1.6, 1.0, 0.3], [2.0, 1.0, 0.8], [2.0, 4.2, 0.3], [4.5, 4.2, 0.6], [7.0, 4.2, 0.3], [7.0, 1.0, 0.3], [9.4, 1.0, 0.3]];
-const NO_PATH = [[-1.6, 1.0, 0.3], [2.0, 1.0, 0.8], [4.5, 1.0, 0.3], [7.0, 1.0, 0.3], [9.4, 1.0, 0.3]];
-const ifCode = (age, extra = {}) => ({ id: 'code', type: 'code', at: [2.2, -3.4], title: 'adult.py', lines: IF_SRC(age), ...extra });
-const ifScreen = (lines, extra = {}) => ({ id: 'screen', type: 'screen', at: [9.6, -2.6], w: 3.4, rows: 3, lines, title: 'Terminal', ...extra });
+const flowLinks = () => [
+  { id: 'l-yes', from: SC(FX, 0, FZ), to: { id: 'blk', row: 0, side: 'left' }, arrow: true },
+  { id: 'l-back', from: { id: 'blk', row: 0 }, to: { id: 'done', row: 0 }, via: [SC(RX, 0, FZ), SC(RX, DY, FZ)], arrow: true },
+  { id: 'l-no', from: SC(-FX, 0, FZ), to: { id: 'done', row: 0, side: 'left' }, via: [SC(-FX, DY, FZ)], arrow: true },
+];
+const TOK0 = SC(0, -FB - 1.5, FZ);
+const TOP = SC(0, -FB - 0.45, FZ);
+const YES_PATH = [TOK0, TOP, SC(FX, 0, FZ), SC(BX - BW / 2 - 0.5, 0, FZ), SC(BX, 0, FZ + 1.4), SC(RX, 0, FZ), SC(RX, DY, FZ), SC(DX + 3.0, DY, FZ)];
+const NO_PATH = [TOK0, TOP, SC(-FX, 0, FZ), SC(-FX, DY, FZ), SC(DX - 3.0, DY, FZ)];
+const ifCode = (age, extra = {}) => ({ id: 'code', type: 'code', at: SC(RX + 3.2, -0.4), title: 'adult.py', lines: IF_SRC(age), ...extra });
+const ifScreen = (lines, extra = {}) => ({ id: 'screen', type: 'screen', at: SC(RX + 3.2, 3.6), w: 4.4, rows: 3, lines, title: 'Terminal', ...extra });
 
 const ifStatements = {
   id: 'if-statements',
@@ -1753,16 +1754,24 @@ const ifStatements = {
       blocks: [{ type: 'code', title: 'adult.py', code: IF_SRC(20).join('\n') }],
       scene: {
         items: [
-          ...track(),
-          { id: 'tok', type: 'chip', at: [-1.6, 1.0, 0.3], text: 'run', color: 'sky', size: 'sm' },
+          ...flowItems(),
+          { id: 'tok', type: 'chip', at: TOK0, text: 'age = 20', color: 'sky', size: 'sm' },
+          { id: 'tok2', type: 'chip', at: TOK0, text: 'age = 15', color: 'sky', size: 'sm' },
         ],
-        focus: ['dec', 'blk'],
+        links: flowLinks(),
+        focus: ['dec', 'blk', 'done', 'tok', 'tok2'],
         timeline: {
           tracks: [
+            { target: 'tok', do: 'show', at: 100 },
             { target: 'tok', do: 'move', path: YES_PATH, at: 300, dur: 4000, ease: 'linear' },
-            { target: 'dec', do: 'pulse', at: 900 },
-            { target: 'tok', do: 'move', path: NO_PATH, at: 4800, dur: 3000, ease: 'linear' },
-            { target: 'dec', do: 'pulse', at: 5400 },
+            { target: 'dec', do: 'pulse', at: 700 },
+            { target: 'dec', do: 'set', prop: 'state', value: true, at: 900 },
+            { target: 'blk', do: 'pulse', at: 2200 },
+            { target: 'tok2', do: 'show', at: 4600 },
+            { target: 'dec', do: 'set', prop: 'state', value: null, at: 4600 },
+            { target: 'tok2', do: 'move', path: NO_PATH, at: 4800, dur: 2600, ease: 'linear' },
+            { target: 'dec', do: 'pulse', at: 5200 },
+            { target: 'dec', do: 'set', prop: 'state', value: false, at: 5400 },
           ],
           duration: 8600,
         },
@@ -1809,19 +1818,23 @@ const ifStatements = {
       blocks: [{ type: 'terminal', lines: ['Adult', 'Done'] }],
       scene: {
         items: [
-          ...track(),
+          ...flowItems(),
           ifCode(20, { highlight: 1 }),
-          ifScreen([RUN]),
-          { id: 'tok', type: 'chip', at: [-1.6, 1.0, 0.3], text: 'age = 20', color: 'sky', size: 'sm' },
+          ifScreen([IF_RUN]),
+          { id: 'tok', type: 'chip', at: TOK0, text: 'age = 20', color: 'sky', size: 'sm' },
         ],
-        focus: ['tok', 'blk', 't-yes', 't-yes2', 'code', 'screen'],
+        links: flowLinks(),
+        focus: ['tok', 'dec', 'blk', 'done', 'code', 'screen'],
         timeline: {
           tracks: [
             { target: 'tok', do: 'move', path: YES_PATH, at: 300, dur: 5000, ease: 'linear' },
             { target: 'tok', do: 'steps', prop: 'text', values: ['age = 20', 'True', 'Adult', 'Done'], at: 300, dur: 5600 },
+            { target: 'dec', do: 'set', prop: 'state', value: true, at: 1700 },
             { target: 'code', do: 'steps', prop: 'highlight', values: [1, 2, 3, 4], at: 300, dur: 5600 },
-            { target: 'screen', do: 'steps', prop: 'lines', values: [[RUN], [RUN], [RUN, 'Adult'], [RUN, 'Adult', 'Done']], at: 300, dur: 5600 },
-            { target: 'blk', do: 'pulse', at: 3000 },
+            { target: 'screen', do: 'steps', prop: 'lines', values: [[IF_RUN], [IF_RUN], [IF_RUN, 'Adult'], [IF_RUN, 'Adult', 'Done']], at: 300, dur: 5600 },
+            { target: 'blk', do: 'steps', prop: 'highlight', values: [[], 0, []], at: 3100, dur: 2800 },
+            { target: 'blk', do: 'pulse', at: 3100 },
+            { target: 'done', do: 'set', prop: 'highlight', value: 0, at: 4500 },
           ],
           duration: 7200,
         },
@@ -1839,19 +1852,22 @@ const ifStatements = {
       blocks: [{ type: 'terminal', lines: ['Done'] }],
       scene: {
         items: [
-          ...track(),
+          ...flowItems(),
           ifCode(15, { highlight: 1 }),
-          ifScreen([RUN]),
-          { id: 'tok', type: 'chip', at: [-1.6, 1.0, 0.3], text: 'age = 15', color: 'sky', size: 'sm' },
+          ifScreen([IF_RUN]),
+          { id: 'tok', type: 'chip', at: TOK0, text: 'age = 15', color: 'sky', size: 'sm' },
         ],
-        focus: ['tok', 't-no', 'dec', 'code', 'screen'],
+        links: flowLinks(),
+        focus: ['tok', 'dec', 'done', 'code', 'screen'],
         timeline: {
           tracks: [
             { target: 'tok', do: 'move', path: NO_PATH, at: 300, dur: 3600, ease: 'linear' },
             { target: 'tok', do: 'steps', prop: 'text', values: ['age = 15', 'False', 'Done'], at: 300, dur: 4200 },
+            { target: 'dec', do: 'set', prop: 'state', value: false, at: 1700 },
             { target: 'code', do: 'steps', prop: 'highlight', values: [1, 2, 4], at: 300, dur: 4200 },
-            { target: 'screen', do: 'steps', prop: 'lines', values: [[RUN], [RUN], [RUN, 'Done']], at: 300, dur: 4200 },
+            { target: 'screen', do: 'steps', prop: 'lines', values: [[IF_RUN], [IF_RUN], [IF_RUN, 'Done']], at: 300, dur: 4200 },
             { target: 'blk', do: 'tween', prop: 'opacity', from: 1, to: 0.35, at: 1800, dur: 500 },
+            { target: 'done', do: 'set', prop: 'highlight', value: 0, at: 3100 },
           ],
           duration: 6000,
         },
@@ -1875,7 +1891,7 @@ const ifStatements = {
           { id: 'code', type: 'code', at: [2.2, -1.0], title: 'adult.py', lines: ['if age >= 18:', '    print("Adult")', '    print("You may vote")', 'print("Done")'], highlight: 0, fontSize: 14, lineH: 0.6 },
           { id: 'b-blk', type: 'bubble', at: [4.02, -2.65, 1.3], text: 'the block', tone: 'accent', offset: [70, 10], size: 13 },
           { id: 'b-colon', type: 'bubble', at: [3.04, -1.67, 2.2], text: 'colon starts a block', offset: [80, -50], size: 13 },
-          { id: 'b-ind', type: 'bubble', at: [1.36, 0.01, 1.4], text: '4 spaces', offset: [-80, 10], size: 13 },
+          { id: 'b-ind', type: 'bubble', at: [1.36, 0.01, 1.4], text: '4 spaces', offset: [-40, 70], size: 13 },
         ],
         focus: ['code'],
         timeline: {
@@ -1904,8 +1920,8 @@ const ifStatements = {
         items: [
           { id: 'code', type: 'code', at: [1.6, -2.4], title: 'adult.py', lines: ['if age = 18:', '    print("Adult")'], highlight: 1 },
           screen(['$ python3 adult.py'], { at: [9.6, -2.2], w: 6.6, rows: 4 }),
-          { id: 'fix', type: 'chip', at: [1.6, 2.0, 0], text: 'if age == 18:', color: 'mint', size: 'lg' },
-          { id: 'b-fix', type: 'bubble', at: [2.8, 2.0, 0.3], text: '== compares', offset: [90, -20], size: 13, tone: 'accent' },
+          { id: 'fix', type: 'code', at: [5.0, 1.6], title: 'fixed', lines: ['if age == 18:', '    print("Adult")'], highlight: 1 },
+          { id: 'b-fix', type: 'bubble', at: [5.0, 1.6, 1.0], to: { id: 'fix', line: 1 }, text: '== compares', offset: [-100, 60], size: 13, tone: 'accent' },
         ],
         focus: ['code', 'screen', 'fix'],
         timeline: {
@@ -1932,14 +1948,16 @@ const ifStatements = {
       ],
       scene: {
         items: [
-          ...track(),
-          { id: 'tok', type: 'chip', at: [-1.6, 1.0, 0.3], text: 'age = 20', color: 'sky', size: 'sm' },
-          { id: 'tok2', type: 'chip', at: [-1.6, 1.0, 0.3], text: 'age = 15', color: 'peach', size: 'sm' },
+          ...flowItems(),
+          { id: 'tok', type: 'chip', at: TOK0, text: 'age = 20', color: 'sky', size: 'sm' },
+          { id: 'tok2', type: 'chip', at: TOK0, text: 'age = 15', color: 'peach', size: 'sm' },
         ],
+        links: flowLinks(),
         timeline: {
           tracks: [
             { target: 'tok', do: 'move', path: YES_PATH, at: 200, dur: 4400, ease: 'linear' },
             { target: 'tok2', do: 'move', path: NO_PATH, at: 1400, dur: 3200, ease: 'linear' },
+            { target: 'done', do: 'pulse', at: 4600 },
           ],
           duration: 6000,
         },

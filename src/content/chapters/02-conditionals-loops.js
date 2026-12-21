@@ -3,14 +3,12 @@
 
 /* ═════════════════════════ shared helpers ═════════════════════════ */
 
-const Z = 0.1; // height of a token riding on a lane slab
 const TRUE_C = 'mint';
 const FALSE_C = 'rose';
 
 /** Tree node shorthand. */
 const N = (id, label, color, children) => (children ? { id, label, color, children } : { id, label, color });
 const B = (v) => (v ? 'True' : 'False');
-const BC = (v) => (v ? TRUE_C : FALSE_C);
 
 /** Turn a list of [time, value] events into `steps` tracks (one per event; latest started wins). */
 function events(target, prop, list) {
@@ -29,93 +27,138 @@ function paint(target, values, at, dur, fade = 220) {
   return out;
 }
 
+/* ───────── flowchart geometry ─────────
+ * Flowcharts are laid out in SCREEN cells (X → right, Y ↓ down, 1 cell = 40 px before the camera
+ * scales) and converted to iso floor coordinates, so diamonds, blocks and arrows line up on screen. */
+const C30 = 0.8660254;
+const SC = (X, Y, z = 0) => {
+  const u = X / C30;
+  const v = 2 * Y;
+  return [(u + v) / 2, (v - u) / 2, z];
+};
+const DZ = 0.4; // float height of a diamond's centre = row height of a one-row block
+const PILL = 1.4; // room for the True / False pill beside a diamond corner
+const diaFs = (text) => (text.length > 22 ? 12 : 13.5);
+const diaA = (text) => Math.max(1.3, (text.length * diaFs(text) * 0.6) / 80 + 0.9); // half width (cells)
+const diaB = (text) => Math.max(0.65, diaA(text) * 0.48); // half height (cells)
+const blockW = (text, title = '') => Math.max(2.4, ...[text].flat().map((x) => (x.length * 7.5 + 30) / 40), (title.length * 9 + 30) / 40);
+const gate = (id, X, Y, text, extra = {}) => ({ id, type: 'diamond', at: SC(X, Y), h: DZ, text, fontSize: diaFs(text), yes: 'True', no: 'False', ...extra });
+const block = (id, X, Y, text, title, color = 'peach', extra = {}) => ({ id, type: 'grid', at: SC(X, Y), title, color, rows: [text].flat().map((x) => [x]), ...extra });
+const editorW = (lines) => (Math.max(...lines.map((l) => l.length)) * 7.5 + 52) / 40;
+const flow = (id, from, to, extra = {}) => ({ id, from, to, arrow: true, ...extra });
+// an expression tree's caption, in code case, under the tree (tree titles are drawn in capitals)
+const caption = (at, text, z = null) => ({ id: 'expr-cap', type: 'label', at: z === null ? [at[0] + 0.9, at[1] + 0.9, 0] : [at[0], at[1], z], text, mono: true, size: 14, anchor: 'middle', face: 'screen' });
+const fadeOut = (ids, at) => ids.map((id) => ({ target: id, do: 'tween', prop: 'opacity', from: 1, to: 0.3, at, dur: 500 }));
+
 /**
- * The "decision track": a lane along x, one gate per branch (behind the lane), one exit lane per
- * branch (toward the viewer), and an "after" lane where every path rejoins.
- * A value token rides the lane, is checked at each gate in order, and takes exactly one exit.
+ * A flowchart of one if / elif / else statement: diamonds stacked down the left, each branch's block
+ * to the right of its diamond, every block joining the "after" block below.
+ * A value token visits the diamonds in order and takes exactly one branch.
  *
  * gates: [{ kw, cond, out, res, line, outLine, condSteps }]
  *   res: true / false for gates that get checked (ignored for `else`)
  * taken: index of the branch that runs, or -1 if none (falls through)
  */
 function decision({
-  gates, taken, value, valueTitle, code, codeTitle = 'program.py', codeAt, afterLine, firstLine = 1,
-  ys, start = -2.4, term, termAt, extra = [], extraLinks = [], focus, gateX = -1.45, pace = 1,
+  gates, taken, value, valueTitle, code, codeTitle = 'program.py', afterLine, afterText = '# rest of the program', firstLine = 1,
+  extra = [], focus, pace = 1,
 }) {
-  ys = ys || gates.map((_, i) => i * 2.6);
-  const last = ys[ys.length - 1];
-  const hasElse = gates[gates.length - 1].kw === 'else';
-  const endY = hasElse ? last + 1.2 : last + 2.3;
-  const AX = 7.8; // x of the "after" lane
-  const OX = 3.7; // x of the outcome chips
-  const mid = (start + endY) / 2;
-  const items = [
-    { id: 'lane', type: 'slab', at: [0, (start + last) / 2 + 0.3], w: 1.1, d: last - start + 1.6, h: 0.1, color: 'sand' },
-    { id: 'after', type: 'slab', at: [AX, mid + 0.6], w: 1.0, d: endY - start + 1.2, h: 0.06, color: 'sand', label: 'after the if statement', labelSize: 12, labelFace: 'side' },
-  ];
+  const n = gates.length;
+  const A = gates.map((g) => (g.kw === 'else' ? 0.6 : diaA(g.cond)));
+  const B = gates.map((g) => (g.kw === 'else' ? 0.6 : diaB(g.cond)));
+  const Y = [0];
+  for (let i = 1; i < n; i++) Y.push(Y[i - 1] + B[i - 1] + B[i] + 1.5);
+  const XL = A.map((a) => -(a + PILL)); // left pill end (False exit)
+  const titles = gates.map((g) => `${g.kw} block`);
+  const BW = gates.map((g, i) => blockW(g.out, titles[i]));
+  const maxBW = Math.max(...BW);
+  const OX = Math.max(...A) + PILL + 1.0 + maxBW / 2;
+  const RX = OX + maxBW / 2 + 0.8;
+  const YA = Y[n - 1] + B[n - 1] + 1.8; // the "after" row
+  const AW = blockW(afterText, 'after the if');
+
+  const items = [];
+  const links = [];
   gates.forEach((g, i) => {
-    items.push({ id: `g${i}`, type: 'box', at: [gateX, ys[i]], w: 1.3, d: 1.1, h: 0.5, color: 'paper', label: g.kw, labelSize: 13, mono: true, title: g.cond ?? '' });
-    items.push({ id: `x${i}`, type: 'slab', at: [(0.55 + AX - 0.5) / 2, ys[i]], w: AX - 1.05, d: 0.9, h: 0.06, color: 'sand' });
-    items.push({ id: `o${i}`, type: 'chip', at: [OX, ys[i], 0.06], text: g.out, color: 'peach', size: 'sm' });
+    if (g.kw === 'else') items.push({ id: `g${i}`, type: 'label', at: SC(0, Y[i], DZ + 0.42), text: 'else', mono: true, size: 14, anchor: 'middle', face: 'screen' });
+    else items.push(gate(`g${i}`, 0, Y[i], g.cond));
+    items.push(block(`b${i}`, OX, Y[i], g.out, titles[i], g.kw === 'else' ? 'peach' : 'butter'));
+    links.push(flow(`lb${i}`, { id: `b${i}`, row: 0 }, { id: 'after', row: 0 }, { via: [SC(RX, Y[i], DZ), SC(RX, YA, DZ)], arrow: false }));
+    if (g.kw === 'else') return;
+    links.push(flow(`ly${i}`, SC(A[i] + PILL, Y[i], DZ), { id: `b${i}`, row: 0, side: 'left' }, {}));
+    if (i < n - 1 && gates[i + 1].kw === 'else') {
+      links.push(flow(`ln${i}`, SC(XL[i], Y[i], DZ), { id: `b${i + 1}`, row: 0, side: 'left' }, { via: [SC(XL[i], Y[i + 1], DZ)] }));
+    } else if (i < n - 1) {
+      const ym = Y[i + 1] - B[i + 1] - 0.55;
+      links.push(flow(`ln${i}`, SC(XL[i], Y[i], DZ), { id: `g${i + 1}`, side: 'top' }, { via: [SC(XL[i], ym, DZ), SC(0, ym, DZ)] }));
+    } else {
+      links.push(flow(`ln${i}`, SC(XL[i], Y[i], DZ), { id: 'after', row: 0, side: 'left' }, { via: [SC(XL[i], YA, DZ)], label: 'nothing matched' }));
+    }
   });
-  if (!hasElse) {
-    items.push({ id: 'xf', type: 'slab', at: [(AX - 0.5) / 2, endY], w: AX + 0.5, d: 0.9, h: 0.06, color: 'sand', label: 'no branch matched', labelSize: 11 });
+  items.push(block('after', OX, YA, afterText, 'after the if', 'sand'));
+  const top = (i) => SC(0, Y[i] - B[i] - 0.5, DZ);
+  items.push({ id: 'tok', type: 'chip', at: SC(0, -B[0] - 1.6, DZ), text: value, color: 'sky', size: 'lg', title: valueTitle });
+  if (code) {
+    const ew = editorW(code);
+    const H = 0.5 + code.length * 0.5 + 0.34;
+    items.push({ id: 'editor', type: 'code', at: SC(RX + 1.2 + ew / 2, -B[0] - 1.4 + H), title: codeTitle, lines: code, highlight: 0 });
   }
-  items.push({ id: 'tok', type: 'chip', at: [0, start + 0.4, Z], text: value, color: 'sky', size: 'lg', title: valueTitle });
-  if (code) items.push({ id: 'editor', type: 'code', at: codeAt || [4.2, start - 3.2], title: codeTitle, lines: code, highlight: 0 });
-  if (term) items.push({ id: 'term', type: 'screen', at: termAt || [11.4, start + 0.6], w: 4.2, lines: term.base, rows: term.rows || term.base.length + 2, title: 'Terminal' });
   items.push(...extra);
 
   const tracks = [{ target: 'tok', do: 'show', at: 100 }];
   const hl = [[0, firstLine]];
   let t = 400 * pace;
-  let pos = [0, start + 0.4, Z];
-  const lastChecked = taken >= 0 ? taken : gates.length - 1;
+  let pos = SC(0, -B[0] - 1.6, DZ);
+  const lastChecked = taken >= 0 ? taken : n - 1;
   for (let i = 0; i <= lastChecked; i++) {
     const g = gates[i];
-    const to = [0, ys[i], Z];
-    tracks.push({ target: 'tok', do: 'move', path: [pos, to], at: t, dur: 650 * pace });
-    pos = to;
-    t += 650 * pace;
-    const res = g.kw === 'else' ? TRUE_C : BC(g.res);
-    tracks.push(...paint(`g${i}`, ['paper', 'accent', 'accent', res], t - 380 * pace, 1520 * pace));
-    if (g.condSteps) tracks.push({ target: `g${i}`, do: 'steps', prop: 'title', values: g.condSteps, at: t, dur: 900 * pace });
+    if (g.kw === 'else') break;
+    const path = i === 0 ? [pos, top(0)] : [pos, SC(XL[i - 1], Y[i - 1], DZ), SC(XL[i - 1], Y[i] - B[i] - 0.55, DZ), top(i)];
+    tracks.push({ target: 'tok', do: 'move', path, at: t, dur: (i === 0 ? 650 : 1100) * pace });
+    pos = top(i);
+    t += (i === 0 ? 650 : 1100) * pace;
     hl.push([t, g.line]);
-    t += 1050 * pace;
+    tracks.push({ target: `g${i}`, do: 'pulse', at: t });
+    if (g.condSteps) {
+      tracks.push({ target: `g${i}`, do: 'steps', prop: 'text', values: g.condSteps, at: t, dur: 1200 * pace });
+      t += 1200 * pace;
+    } else t += 500 * pace;
+    tracks.push({ target: `g${i}`, do: 'set', prop: 'state', value: !!g.res, at: t });
+    t += 600 * pace;
     if (i === taken) break;
   }
+  const bl = (i) => SC(OX - BW[i] / 2 - 0.55, Y[i], DZ);
   if (taken >= 0) {
-    for (let j = taken + 1; j < gates.length; j++) {
-      for (const p of ['g', 'x', 'o']) tracks.push({ target: `${p}${j}`, do: 'tween', prop: 'opacity', from: 1, to: 0.3, at: t, dur: 500 });
-    }
-    const y = ys[taken];
-    tracks.push({ target: 'tok', do: 'move', path: [pos, [1.6, y, Z]], at: t, dur: 500 * pace });
-    t += 500 * pace;
-    tracks.push(...paint(`o${taken}`, ['peach', 'accent'], t - 300, 600));
-    tracks.push({ target: `o${taken}`, do: 'pulse', at: t });
+    for (let j = 0; j < n; j++) if (j !== taken) tracks.push(...fadeOut([`b${j}`], t));
+    for (let j = taken + 1; j < n; j++) tracks.push(...fadeOut([`g${j}`], t));
+    const path = gates[taken].kw === 'else'
+      ? [pos, SC(XL[taken - 1], Y[taken - 1], DZ), SC(XL[taken - 1], Y[taken], DZ), bl(taken)]
+      : [pos, SC(A[taken] + PILL, Y[taken], DZ), bl(taken)];
+    tracks.push({ target: 'tok', do: 'move', path, at: t, dur: 900 * pace });
+    t += 900 * pace;
+    tracks.push({ target: `b${taken}`, do: 'set', prop: 'highlight', value: 0, at: t });
+    tracks.push({ target: `b${taken}`, do: 'pulse', at: t });
     hl.push([t, gates[taken].outLine]);
-    if (term) tracks.push(...events('term', 'lines', [[0, term.base], [t, [...term.base, ...term.out]]]));
-    t += 800 * pace;
-    tracks.push({ target: 'tok', do: 'move', path: [[1.6, y, Z], [OX, y, 0.55], [AX, y, Z], [AX, endY, Z]], at: t, dur: 1100 * pace });
-    t += 1100 * pace;
-  } else {
-    tracks.push({ target: 'xf', do: 'pulse', at: t });
-    tracks.push({ target: 'tok', do: 'move', path: [pos, [0, endY, Z], [AX, endY, Z]], at: t, dur: 1300 * pace });
+    t += 900 * pace;
+    const y = Y[taken];
+    tracks.push({ target: 'tok', do: 'move', path: [bl(taken), SC(OX, y, DZ + 1.6), SC(RX, y, DZ), SC(RX, YA, DZ), SC(OX + AW / 2 + 1.8, YA, DZ)], at: t, dur: 1300 * pace });
     t += 1300 * pace;
+  } else {
+    tracks.push(...fadeOut(gates.map((_, j) => `b${j}`), t));
+    tracks.push({ target: 'tok', do: 'move', path: [pos, SC(XL[n - 1], Y[n - 1], DZ), SC(XL[n - 1], YA, DZ), SC(OX - AW / 2 - 1.8, YA, DZ)], at: t, dur: 1400 * pace });
+    t += 1400 * pace;
   }
   hl.push([t, afterLine]);
-  if (term && term.after) {
-    const before = [...term.base, ...(taken >= 0 ? term.out : [])];
-    tracks.push(...events('term', 'lines', [[t, [...before, ...term.after]]]));
-  }
+  tracks.push({ target: 'after', do: 'set', prop: 'highlight', value: 0, at: t });
   tracks.push({ target: 'after', do: 'pulse', at: t });
   if (code) tracks.push(...events('editor', 'highlight', hl));
   t += 400;
 
+  const checked = gates.map((_, i) => `g${i}`).slice(0, lastChecked + 1);
   return {
     items,
-    links: extraLinks,
-    focus: focus || ['tok', ...gates.map((_, i) => `g${i}`), ...(taken >= 0 ? [`o${taken}`] : ['xf']), ...(term ? ['term'] : [])],
+    links,
+    focus: focus || ['tok', ...checked, ...(taken >= 0 ? [`b${taken}`] : []), 'after', ...(code ? ['editor'] : [])],
     timeline: { duration: t + 1600, tracks },
   };
 }
@@ -239,13 +282,14 @@ const terminology = {
       ],
       scene: {
         items: [
-          { id: 'expr', type: 'tree', at: [3.2, 0.4], root: EXPR_T0, title: '3 * x + x ** 2', gapX: 1.7, gapZ: 1.4, fontSize: 15 },
+          { id: 'expr', type: 'tree', at: [3.2, 0.4], root: EXPR_T0, gapX: 1.7, gapZ: 1.4, fontSize: 15 },
+          caption([3.2, 0.4], '3 * x + x ** 2'),
           { id: 'xv', type: 'box', at: [-1.2, 3.4], w: 1.1, d: 1.1, h: 0.8, color: 'mint', label: '2', sub: 'int' },
           { id: 'n-x', type: 'tag', at: [-1.2, 5.0], name: 'x', to: 'xv' },
           { id: 'yv', type: 'box', at: [6.6, 3.4], w: 1.1, d: 1.1, h: 0.8, color: 'mint', label: '10', sub: 'int' },
           { id: 'n-y', type: 'tag', at: [6.6, 5.0], name: 'y', to: 'yv' },
         ],
-        focus: ['expr'],
+        focus: ['expr', 'expr-cap'],
         timeline: {
           tracks: [
             { target: 'expr', do: 'steps', prop: 'root', values: [EXPR_T0, EXPR_T1, EXPR_T2, EXPR_T3, EXPR_T4], at: 600, dur: 5000 },
@@ -306,7 +350,7 @@ const terminology = {
           { id: 'fn', type: 'machine', at: [3.4, 2.4], w: 2.6, d: 2.6, label: 'input', chipLabel: 'function', chipColor: 'dark' },
           { id: 'arg', type: 'chip', at: [-1.6, 2.4, 0.4], text: '"Name: "', color: 'butter', size: 'sm' },
           { id: 'ret', type: 'chip', at: [3.4, 2.4, 0.9], text: "'Anna'", color: 'butter', size: 'md' },
-          { id: 'n-name', type: 'tag', at: [8.6, 4.2], name: 'name', toPoint: [8.6, 2.4, 0.3] },
+          { id: 'n-name', type: 'tag', at: [8.6, 4.6], name: 'name', to: 'ret' },
           { id: 'term', type: 'screen', at: [4.4, -2.4], w: 4.2, rows: 3, lines: [], title: 'Terminal' },
         ],
         links: [{ id: 'l-io', from: 'fn', to: 'term', kind: 'dashed' }],
@@ -347,7 +391,7 @@ const terminology = {
             id: 'toks', type: 'cells', at: [2.2, 2.4], indices: false, label: 'tokens of line 1', fontSize: 13,
             values: [{ v: 'if', color: 'lilac' }, { v: 'name', color: 'sky' }, { v: '==', color: 'gray' }, { v: '"Anna"', color: 'butter' }, { v: ' ? ', color: 'rose' }],
           },
-          { id: 'term', type: 'screen', at: [8.6, -1.2], w: 4.6, rows: 5, lines: ['$ python3 hello.py'], title: 'Terminal' },
+          { id: 'term', type: 'screen', at: [9.6, -1.4], w: 6.4, rows: 5, lines: ['$ python3 hello.py'], title: 'Terminal' },
           { id: 'b-colon', type: 'bubble', at: [4.3, 2.4, 0.4], text: 'expected ":" here', offset: [40, 70], tone: 'accent', size: 13 },
         ],
         focus: ['toks', 'term'],
@@ -394,7 +438,7 @@ const terminology = {
           { id: 'v0', type: 'box', at: [0, 3.6], w: 1.4, d: 1, h: 0.7, color: 'mint', label: '9', sub: 'int' },
           { id: 'v1', type: 'box', at: [2.2, 3.6], w: 1.6, d: 1, h: 0.7, color: 'butter', label: "'abc'", sub: 'str', labelSize: 13 },
           { id: 'fn', type: 'machine', at: [5.6, 3.6], w: 2, d: 2, label: 'function', chipLabel: 'f()', labelSize: 14 },
-          { id: 'bug', type: 'box', at: [8.8, 3.6], w: 1.4, d: 1.1, h: 0.7, color: 'rose', label: 'bug', title: 'syntax OK, result wrong' },
+          { id: 'bug', type: 'box', at: [9.6, 4.6], w: 1.4, d: 1.1, h: 0.7, color: 'rose', label: 'bug', title: 'syntax OK, result wrong' },
         ],
         timeline: {
           tracks: [
@@ -454,7 +498,7 @@ const elseElif = {
       ],
       blocks: [{ type: 'code', title: 'sign.py', code: SIGN.join('\n') }],
       scene: decision({
-        code: SIGN, codeTitle: 'sign.py', afterLine: 6, value: '7', valueTitle: 'number',
+        code: SIGN, codeTitle: 'sign.py', afterLine: 6, afterText: 'print("done")', value: '7', valueTitle: 'number',
         gates: [
           { kw: 'if', cond: 'number < 0', out: 'print("negative")', res: false, line: 2, outLine: 3 },
           { kw: 'else', cond: '(no condition)', out: 'print("zero or positive")', line: 4, outLine: 5 },
@@ -475,9 +519,9 @@ const elseElif = {
         { type: 'terminal', lines: ['Number: 7', 'odd', 'done'] },
       ],
       scene: decision({
-        code: PARITY, codeTitle: 'parity.py', afterLine: 6, value: '7', valueTitle: 'number',
+        code: PARITY, codeTitle: 'parity.py', afterLine: 6, afterText: 'print("done")', value: '7', valueTitle: 'number',
         gates: [
-          { kw: 'if', cond: 'number % 2 == 0', condSteps: ['number % 2 == 0', '7 % 2 == 0', '1 == 0', 'False'], out: 'print("even")', res: false, line: 2, outLine: 3 },
+          { kw: 'if', cond: 'number % 2 == 0', condSteps: ['number % 2 == 0', '7 % 2 == 0', '1 == 0'], out: 'print("even")', res: false, line: 2, outLine: 3 },
           { kw: 'else', cond: '(no condition)', out: 'print("odd")', line: 4, outLine: 5 },
         ],
         taken: 1,
@@ -524,7 +568,7 @@ const elseElif = {
           { kw: 'else', cond: '(no condition)', out: 'print("fail")', line: 6, outLine: 7 },
         ],
         taken: 0,
-        extra: [{ id: 'b-never', type: 'bubble', at: [-1.45, 2.6, 0.5], text: 'never checked', offset: [-110, -20], tone: 'accent', size: 13 }],
+        extra: [{ id: 'b-never', type: 'bubble', at: SC(0, 3.5, 0.4), to: { id: 'g1', side: 'bottom' }, text: 'never checked', offset: [-150, 40], tone: 'accent', size: 13 }],
       }),
     },
     {
@@ -564,11 +608,11 @@ const elseElif = {
         { type: 'terminal', lines: ['Date: Dec 25', 'Bye!'] },
       ],
       scene: decision({
-        code: HOLIDAY, codeTitle: 'holiday.py', afterLine: 8, value: '"Dec 25"', valueTitle: 'date',
+        code: HOLIDAY, codeTitle: 'holiday.py', afterLine: 8, afterText: 'print("Bye!")', value: '"Dec 25"', valueTitle: 'date',
         gates: [
-          { kw: 'if', cond: 'date == "Dec 26"', out: 'print("Boxing…")', res: false, line: 2, outLine: 3 },
-          { kw: 'elif', cond: 'date == "Dec 31"', out: 'print("…Eve")', res: false, line: 4, outLine: 5 },
-          { kw: 'elif', cond: 'date == "Jan 1"', out: 'print("…Day")', res: false, line: 6, outLine: 7 },
+          { kw: 'if', cond: 'date == "Dec 26"', out: 'print("Boxing Day")', res: false, line: 2, outLine: 3 },
+          { kw: 'elif', cond: 'date == "Dec 31"', out: 'print("New Year\'s Eve")', res: false, line: 4, outLine: 5 },
+          { kw: 'elif', cond: 'date == "Jan 1"', out: 'print("New Year\'s Day")', res: false, line: 6, outLine: 7 },
         ],
         taken: -1,
       }),
@@ -638,6 +682,12 @@ const CH_1 = N('op', 'and', 'lilac', [cmp('L', '<=', N('l1', '5', 'mint'), N('l2
 const CH_2 = N('op', 'and', 'lilac', [cmp('L', '<=', N('l1', '5', 'mint'), N('l2', '7', 'mint')), cmp('R', '<=', N('r1', '7', 'mint'), N('r2', '8', 'mint'))]);
 const CH_3 = N('op', 'True', TRUE_C, []);
 
+// truth tables (grid heads keep code case; titles are drawn in capitals)
+const TF = ['False', 'True'];
+const TT_ROWS = [[0, 0], [1, 0], [0, 1], [1, 1]];
+const TT_AND = { id: 't-and', type: 'grid', at: SC(-5.9, 0), title: 'both must be true', head: ['a', 'b', 'a and b'], colW: [1.2, 1.2, 1.7], rows: TT_ROWS.map(([a, b]) => [TF[a], TF[b], TF[a & b]]) };
+const TT_OR = { id: 't-or', type: 'grid', at: SC(-0.4, 0), title: 'one is enough', color: 'sky', head: ['a', 'b', 'a or b'], colW: [1.2, 1.2, 1.7], rows: TT_ROWS.map(([a, b]) => [TF[a], TF[b], TF[a | b]]) };
+const TT_NOT = { id: 't-not', type: 'grid', at: SC(4.2, -0.92), title: 'flips it', color: 'lilac', head: ['a', 'not a'], colW: [1.2, 1.4], rows: [['True', 'False'], ['False', 'True']] };
 const treeAt = [3.6, 1.2];
 
 const logicalOperators = {
@@ -664,11 +714,12 @@ const logicalOperators = {
       blocks: [{ type: 'code', code: 'number = 7\nif number >= 5 and number <= 8:\n    print("between 5 and 8")' }],
       scene: {
         items: [
-          { id: 'expr', type: 'tree', at: treeAt, root: AND_0, title: 'number >= 5 and number <= 8' },
+          { id: 'expr', type: 'tree', at: treeAt, root: AND_0 },
+          caption(treeAt, 'number >= 5 and number <= 8', 3.4),
           numberLine(range(5, 8)),
           marker(7, {}),
         ],
-        focus: ['expr', 'mark'],
+        focus: ['expr', 'expr-cap', 'mark'],
         timeline: {
           tracks: [
             { target: 'expr', do: 'steps', prop: 'root', values: [AND_0, AND_1, AND_2, AND_3, AND_4], at: 400, dur: 5000 },
@@ -693,11 +744,12 @@ const logicalOperators = {
       blocks: [{ type: 'code', code: 'number = 10\nif number < 5 or number > 8:\n    print("outside 5 to 8")' }],
       scene: {
         items: [
-          { id: 'expr', type: 'tree', at: treeAt, root: OR_0, title: 'number < 5 or number > 8' },
+          { id: 'expr', type: 'tree', at: treeAt, root: OR_0 },
+          caption(treeAt, 'number < 5 or number > 8', 3.4),
           numberLine([...range(0, 4), ...range(9, 12)]),
           marker(10, {}),
         ],
-        focus: ['expr', 'mark'],
+        focus: ['expr', 'expr-cap', 'mark'],
         timeline: {
           tracks: [
             { target: 'expr', do: 'steps', prop: 'root', values: [OR_0, OR_1, OR_2, OR_3, OR_4], at: 400, dur: 5000 },
@@ -723,11 +775,11 @@ const logicalOperators = {
       ],
       scene: {
         items: [
-          { id: 't-and', type: 'table', at: [0, 0], w: 3.6, title: 'a and b', rows: [['False, False', 'False'], ['True, False', 'False'], ['False, True', 'False'], ['True, True', 'True']] },
-          { id: 't-or', type: 'table', at: [4.6, 0], w: 3.6, title: 'a or b', color: 'sky', rows: [['False, False', 'False'], ['True, False', 'True'], ['False, True', 'True'], ['True, True', 'True']] },
-          { id: 't-not', type: 'table', at: [9.0, 0], w: 2.8, title: 'not a', color: 'lilac', rows: [['True', 'False'], ['False', 'True']] },
-          { id: 'ca', type: 'chip', at: [1.4, 3], text: 'a', color: 'mint', size: 'lg', title: 'a' },
-          { id: 'cb', type: 'chip', at: [3.4, 3], text: 'b', color: 'mint', size: 'lg', title: 'b' },
+          { ...TT_AND },
+          { ...TT_OR },
+          { ...TT_NOT },
+          { id: 'ca', type: 'chip', at: SC(-1.6, 2.6), text: 'a', color: 'mint', size: 'lg', title: 'a' },
+          { id: 'cb', type: 'chip', at: SC(0.8, 2.6), text: 'b', color: 'mint', size: 'lg', title: 'b' },
         ],
         focus: ['t-and', 't-or', 't-not'],
         timeline: {
@@ -756,11 +808,12 @@ const logicalOperators = {
       blocks: [{ type: 'code', code: 'number = 10\nif not (number >= 5 and number <= 8):\n    print("outside 5 to 8")' }],
       scene: {
         items: [
-          { id: 'expr', type: 'tree', at: treeAt, root: NOT_0, title: 'not (number >= 5 and number <= 8)' },
+          { id: 'expr', type: 'tree', at: treeAt, root: NOT_0 },
+          caption(treeAt, 'not (number >= 5 and number <= 8)', 4.6),
           numberLine(range(5, 8)),
           marker(10),
         ],
-        focus: ['expr', 'nline'],
+        focus: ['expr', 'expr-cap', 'nline'],
         timeline: {
           tracks: [
             { target: 'expr', do: 'steps', prop: 'root', values: [NOT_0, NOT_1, NOT_2, NOT_3], at: 400, dur: 4400 },
@@ -787,10 +840,11 @@ const logicalOperators = {
       ],
       scene: {
         items: [
-          { id: 'expr', type: 'tree', at: treeAt, root: SC_0, title: 'x != 0 and 10 / x > 1' },
+          { id: 'expr', type: 'tree', at: treeAt, root: SC_0 },
+          caption(treeAt, 'x != 0 and 10 / x > 1', 4.7),
           { id: 'b-skip', type: 'bubble', at: [5.2, 0.2, 2.2], text: 'skipped: 10 / 0\nnever happens', offset: [90, -40], tone: 'accent', size: 13 },
         ],
-        focus: ['expr'],
+        focus: ['expr', 'expr-cap'],
         timeline: {
           tracks: [
             { target: 'expr', do: 'steps', prop: 'root', values: [SC_0, SC_1, SC_2, SC_3], at: 400, dur: 4400 },
@@ -813,11 +867,12 @@ const logicalOperators = {
       blocks: [{ type: 'terminal', title: 'Python shell', lines: ['>>> number = 7', '>>> 5 <= number <= 8', 'True', '>>> 5 <= number and number <= 8', 'True'] }],
       scene: {
         items: [
-          { id: 'expr', type: 'tree', at: treeAt, root: CH_0, title: '5 <= number <= 8' },
+          { id: 'expr', type: 'tree', at: treeAt, root: CH_0 },
+          caption(treeAt, '5 <= number <= 8', 3.4),
           numberLine(range(5, 8)),
           marker(7),
         ],
-        focus: ['expr', 'mark'],
+        focus: ['expr', 'expr-cap', 'mark'],
         timeline: {
           tracks: [
             { target: 'expr', do: 'steps', prop: 'root', values: [CH_0, CH_1, CH_2, CH_3], at: 400, dur: 4800 },
@@ -841,10 +896,10 @@ const logicalOperators = {
       ],
       scene: {
         items: [
-          { id: 't-and', type: 'table', at: [0, 0], w: 3.6, title: 'a and b', rows: [['False, False', 'False'], ['True, False', 'False'], ['False, True', 'False'], ['True, True', 'True']], highlight: 3 },
-          { id: 't-or', type: 'table', at: [4.6, 0], w: 3.6, title: 'a or b', color: 'sky', rows: [['False, False', 'False'], ['True, False', 'True'], ['False, True', 'True'], ['True, True', 'True']], highlight: [1, 2, 3] },
-          { id: 't-not', type: 'table', at: [9.0, 0], w: 2.8, title: 'not a', color: 'lilac', rows: [['True', 'False'], ['False', 'True']] },
-          numberLine(range(5, 8), { at: [4.6, 3.4] }),
+          { ...TT_AND, highlight: 3 },
+          { ...TT_OR, highlight: [1, 2, 3] },
+          { ...TT_NOT },
+          numberLine(range(5, 8), { at: SC(0, 4.6) }),
         ],
         timeline: {
           tracks: [
@@ -881,34 +936,55 @@ const NEST_FLAT = [
   '    print("not positive")',
 ];
 
-// geometry of the two-level decision track (outer lane runs along y; exits run along x)
-const NY = { oIf: 0, oElse: 6.2, iIf: 1.3, iElse: 3.1 };
-const IX = 3; // x of the inner lane
-const AX2 = 9.8; // x of the "after" lane
-const nestItems = (value) => [
-  { id: 'lane', type: 'slab', at: [0, 2], w: 1.1, d: 9.4, h: 0.1, color: 'sand' },
-  { id: 'g0', type: 'box', at: [-1.45, NY.oIf], w: 1.3, d: 1.1, h: 0.5, color: 'paper', label: 'if', mono: true, labelSize: 13, title: 'number > 0' },
-  { id: 'g1', type: 'box', at: [-1.45, NY.oElse], w: 1.3, d: 1.1, h: 0.5, color: 'paper', label: 'else', mono: true, labelSize: 13, title: '(no condition)' },
-  { id: 'inner', type: 'zone', at: [5.2, 1.65], w: 8.2, d: 4.7, color: 'lilac', label: 'inner if statement', fill: 0.1 },
-  { id: 'x0', type: 'slab', at: [1.55, 0], w: 2.0, d: 0.9, h: 0.06, color: 'sand' },
-  { id: 'lane2', type: 'slab', at: [IX, 1.6], w: 0.9, d: 4.2, h: 0.08, color: 'sand' },
-  { id: 'h0', type: 'box', at: [1.75, NY.iIf], w: 1.1, d: 0.9, h: 0.45, color: 'paper', label: 'if', mono: true, labelSize: 12, title: 'number % 2 == 0' },
-  { id: 'h1', type: 'box', at: [1.75, NY.iElse], w: 1.1, d: 0.9, h: 0.45, color: 'paper', label: 'else', mono: true, labelSize: 12 },
-  { id: 'hx0', type: 'slab', at: [6.4, NY.iIf], w: 5.8, d: 0.8, h: 0.06, color: 'sand' },
-  { id: 'hx1', type: 'slab', at: [6.4, NY.iElse], w: 5.8, d: 0.8, h: 0.06, color: 'sand' },
-  { id: 'ho0', type: 'chip', at: [5.8, NY.iIf, 0.06], text: 'print("even")', color: 'peach', size: 'sm' },
-  { id: 'ho1', type: 'chip', at: [5.8, NY.iElse, 0.06], text: 'print("odd")', color: 'peach', size: 'sm' },
-  { id: 'x1', type: 'slab', at: [4.95, NY.oElse], w: 8.8, d: 0.9, h: 0.06, color: 'sand' },
-  { id: 'o1', type: 'chip', at: [5.8, NY.oElse, 0.06], text: 'print("not positive")', color: 'peach', size: 'sm' },
-  { id: 'after', type: 'slab', at: [AX2, 3.4], w: 1, d: 7.9, h: 0.06, color: 'sand', label: 'after the outer if', labelSize: 12, labelFace: 'side' },
-  { id: 'tok', type: 'chip', at: [0, -2.6, Z], text: value, color: 'sky', size: 'lg', title: 'number' },
-  { id: 'editor', type: 'code', at: [5.2, -4.4], title: 'nested.py', lines: NEST, highlight: 0 },
-];
-// token journeys
-const toInner = { target: 'tok', do: 'move', path: [[0, 0, Z], [IX, 0, Z], [IX, NY.iIf, Z]], at: 2000, dur: 900 };
-const exitAt = (y, at) => ({ target: 'tok', do: 'move', path: [[y === NY.oElse ? 0 : IX, y, Z], [5.8, y, 0.55], [AX2, y, Z], [AX2, 7.2, Z]], at, dur: 1200 });
-const gateTrack = (id, at, res) => paint(id, ['paper', 'accent', 'accent', res], at - 380, 1520);
-const fade = (ids, at) => ids.map((id) => ({ target: id, do: 'tween', prop: 'opacity', from: 1, to: 0.3, at, dur: 500 }));
+// Two-level flowchart: outer diamond g0, inner diamond h0 inside g0's True branch.
+const NA0 = diaA('number > 0');
+const NB0 = diaB('number > 0');
+const NA1 = diaA('number % 2 == 0');
+const NB1 = diaB('number % 2 == 0');
+const NX1 = NA0 + PILL + 0.8; // inner diamond
+const NY1 = NB1 + 1.2; // even row
+const NY2 = NY1 + NB1 + 1.2; // odd row
+const NY3 = NY2 + 1.7; // not positive row
+const NYA = NY3 + 1.9; // after row
+const NBW = blockW('print("not positive")');
+const NX2 = NX1 + NA1 + PILL + 0.9 + NBW / 2; // blocks column
+const NRX = NX2 + NBW / 2 + 0.8; // join rail
+const NAW = blockW('# rest of the program', 'after the outer if');
+const nrow = { ho0: NY1, ho1: NY2, o1: NY3 };
+const nestScene = (value) => ({
+  items: [
+    gate('g0', 0, 0, 'number > 0'),
+    gate('h0', NX1, NY1, 'number % 2 == 0', { color: 'lilac' }),
+    { id: 'inner', type: 'label', at: SC(NX1 + NA1 + 0.9, NY1 + 1.05), text: 'inner if statement', size: 12, anchor: 'middle', face: 'screen', weight: 750 },
+    block('ho0', NX2, NY1, 'print("even")', 'inner if block', 'lilac'),
+    block('ho1', NX2, NY2, 'print("odd")', 'inner else block', 'lilac'),
+    block('o1', NX2, NY3, 'print("not positive")', 'outer else block', 'butter'),
+    block('after', NX2, NYA, '# rest of the program', 'after the outer if', 'sand'),
+    { id: 'tok', type: 'chip', at: SC(0, -NB0 - 1.6, DZ), text: value, color: 'sky', size: 'lg', title: 'number' },
+    { id: 'editor', type: 'code', at: SC(NX2 - 0.6, NY1 - 2.1), title: 'nested.py', lines: NEST, highlight: 0 },
+  ],
+  links: [
+    flow('l-g0y', SC(NA0 + PILL, 0, DZ), { id: 'h0', side: 'top' }, { via: [SC(NX1, 0, DZ)] }),
+    flow('l-g0n', SC(-NA0 - PILL, 0, DZ), { id: 'o1', row: 0, side: 'left' }, { via: [SC(-NA0 - PILL, NY3, DZ)] }),
+    flow('l-h0y', SC(NX1 + NA1 + PILL, NY1, DZ), { id: 'ho0', row: 0, side: 'left' }),
+    flow('l-h0n', SC(NX1 - NA1 - PILL, NY1, DZ), { id: 'ho1', row: 0, side: 'left' }, { via: [SC(NX1 - NA1 - PILL, NY2, DZ)] }),
+    ...['ho0', 'ho1', 'o1'].map((b) => flow(`l-${b}`, { id: b, row: 0 }, { id: 'after', row: 0 }, { via: [SC(NRX, nrow[b], DZ), SC(NRX, NYA, DZ)], arrow: false })),
+  ],
+});
+// token journeys (screen-aligned)
+const NP0 = SC(0, -NB0 - 0.5, DZ);
+const NP1 = SC(NX1, NY1 - NB1 - 0.5, DZ);
+const nbl = (b) => SC(NX2 - blockW(b === 'o1' ? 'print("not positive")' : 'print("even")', 'inner else block') / 2 - 0.55, nrow[b], DZ);
+const nTok = {
+  start: (at) => [{ target: 'tok', do: 'show', at: 100 }, { target: 'tok', do: 'move', path: [SC(0, -NB0 - 1.6, DZ), NP0], at, dur: 600 }],
+  toInner: (at) => ({ target: 'tok', do: 'move', path: [NP0, SC(NA0 + PILL, 0, DZ), SC(NX1, 0, DZ), NP1], at, dur: 1000 }),
+  toEven: (at) => ({ target: 'tok', do: 'move', path: [NP1, SC(NX1 + NA1 + PILL, NY1, DZ), nbl('ho0')], at, dur: 900 }),
+  toOdd: (at) => ({ target: 'tok', do: 'move', path: [NP1, SC(NX1 - NA1 - PILL, NY1, DZ), SC(NX1 - NA1 - PILL, NY2, DZ), nbl('ho1')], at, dur: 1100 }),
+  toOuterElse: (at) => ({ target: 'tok', do: 'move', path: [NP0, SC(-NA0 - PILL, 0, DZ), SC(-NA0 - PILL, NY3, DZ), nbl('o1')], at, dur: 1300 }),
+  exit: (b, at) => ({ target: 'tok', do: 'move', path: [nbl(b), SC(NX2, nrow[b], DZ + 1.6), SC(NRX, nrow[b], DZ), SC(NRX, NYA, DZ), SC(NX2 + NAW / 2 + 1.8, NYA, DZ)], at, dur: 1200 }),
+};
+const decide = (id, at, res) => [{ target: id, do: 'pulse', at }, { target: id, do: 'set', prop: 'state', value: res, at: at + 600 }];
+const runBlock = (id, at) => [{ target: id, do: 'set', prop: 'highlight', value: 0, at }, { target: id, do: 'pulse', at }];
 
 const nestedConditionals = {
   id: 'nested-conditionals',
@@ -933,16 +1009,17 @@ const nestedConditionals = {
       ],
       blocks: [{ type: 'code', title: 'nested.py', code: NEST.join('\n'), highlight: [3, 4, 5, 6] }],
       scene: {
-        items: nestItems('3'),
-        focus: ['inner', 'h0', 'h1', 'g0', 'g1', 'editor'],
+        ...nestScene('3'),
+        focus: ['inner', 'h0', 'ho0', 'ho1', 'g0', 'editor'],
         timeline: {
           tracks: [
             ...events('editor', 'highlight', [[0, [2, 7]], [1800, [3, 4, 5, 6]], [4200, [2, 7]]]),
             { target: 'g0', do: 'pulse', at: 300 },
-            { target: 'g1', do: 'pulse', at: 800 },
+            { target: 'o1', do: 'pulse', at: 800 },
             { target: 'inner', do: 'blink', at: 1800, dur: 1200 },
-            { target: 'h0', do: 'pulse', at: 3000 },
-            { target: 'h1', do: 'pulse', at: 3400 },
+            { target: 'h0', do: 'pulse', at: 2400 },
+            { target: 'ho0', do: 'pulse', at: 3000 },
+            { target: 'ho1', do: 'pulse', at: 3400 },
           ],
           duration: 5800,
         },
@@ -959,24 +1036,23 @@ const nestedConditionals = {
       ],
       blocks: [{ type: 'terminal', lines: ['Number: 3', 'odd'] }],
       scene: {
-        items: nestItems('3'),
-        focus: ['tok', 'g0', 'h0', 'h1', 'ho1'],
+        ...nestScene('3'),
+        focus: ['tok', 'g0', 'h0', 'ho1', 'after', 'editor'],
         timeline: {
           tracks: [
-            { target: 'tok', do: 'show', at: 100 },
-            { target: 'tok', do: 'move', path: [[0, -2.6, Z], [0, 0, Z]], at: 300, dur: 600 },
-            ...gateTrack('g0', 900, TRUE_C),
-            ...fade(['g1', 'x1', 'o1'], 2000),
-            toInner,
-            ...gateTrack('h0', 2900, FALSE_C),
-            { target: 'tok', do: 'move', path: [[IX, NY.iIf, Z], [IX, NY.iElse, Z]], at: 3900, dur: 500 },
-            ...gateTrack('h1', 4400, TRUE_C),
-            exitAt(NY.iElse, 5200),
-            ...paint('ho1', ['peach', 'accent'], 5000, 600),
-            { target: 'ho1', do: 'pulse', at: 5300 },
-            ...events('editor', 'highlight', [[0, 1], [900, 2], [2900, 3], [4400, 5], [5300, 6], [6200, 0]]),
+            ...nTok.start(300),
+            ...decide('g0', 900, true),
+            ...fadeOut(['o1'], 2000),
+            nTok.toInner(2000),
+            ...decide('h0', 3000, false),
+            ...fadeOut(['ho0'], 3900),
+            nTok.toOdd(3900),
+            ...runBlock('ho1', 5000),
+            nTok.exit('ho1', 5700),
+            ...runBlock('after', 6900),
+            ...events('editor', 'highlight', [[0, 1], [900, 2], [3000, 3], [3900, 5], [5000, 6], [6900, 0]]),
           ],
-          duration: 7600,
+          duration: 8400,
         },
       },
     },
@@ -991,22 +1067,20 @@ const nestedConditionals = {
       ],
       blocks: [{ type: 'terminal', lines: ['Number: -4', 'not positive'] }],
       scene: {
-        items: nestItems('-4'),
-        focus: ['tok', 'g0', 'g1', 'o1'],
+        ...nestScene('-4'),
+        focus: ['tok', 'g0', 'o1', 'after', 'editor'],
         timeline: {
           tracks: [
-            { target: 'tok', do: 'show', at: 100 },
-            { target: 'tok', do: 'move', path: [[0, -2.6, Z], [0, 0, Z]], at: 300, dur: 600 },
-            ...gateTrack('g0', 900, FALSE_C),
-            ...fade(['inner', 'lane2', 'h0', 'h1', 'hx0', 'hx1', 'ho0', 'ho1', 'x0'], 2000),
-            { target: 'tok', do: 'move', path: [[0, 0, Z], [0, NY.oElse, Z]], at: 2000, dur: 900 },
-            ...gateTrack('g1', 2900, TRUE_C),
-            exitAt(NY.oElse, 3700),
-            ...paint('o1', ['peach', 'accent'], 3700, 600),
-            { target: 'o1', do: 'pulse', at: 4000 },
-            ...events('editor', 'highlight', [[0, 1], [900, 2], [2900, 7], [3900, 8], [4800, 0]]),
+            ...nTok.start(300),
+            ...decide('g0', 900, false),
+            ...fadeOut(['inner', 'h0', 'ho0', 'ho1'], 2000),
+            nTok.toOuterElse(2000),
+            ...runBlock('o1', 3300),
+            nTok.exit('o1', 4000),
+            ...runBlock('after', 5200),
+            ...events('editor', 'highlight', [[0, 1], [900, 2], [2000, 7], [3300, 8], [5200, 0]]),
           ],
-          duration: 6400,
+          duration: 6800,
         },
       },
     },
@@ -1024,14 +1098,14 @@ const nestedConditionals = {
       ],
       scene: {
         items: [
-          { id: 'codeA', type: 'code', at: [-0.4, -2.6], title: 'A', lines: ['if number > 0:', '    if number % 2 == 0:', '        print("even")', '    else:', '        print("odd")'], highlight: 4 },
-          { id: 'codeB', type: 'code', at: [7.0, -2.6], title: 'B', lines: ['if number > 0:', '    if number % 2 == 0:', '        print("even")', 'else:', '    print("odd")'], highlight: 4 },
+          { id: 'codeA', type: 'code', at: SC(-4.2, 0), title: 'A', lines: ['if number > 0:', '    if number % 2 == 0:', '        print("even")', '    else:', '        print("odd")'], highlight: 4 },
+          { id: 'codeB', type: 'code', at: SC(4.2, 0), title: 'B', lines: ['if number > 0:', '    if number % 2 == 0:', '        print("even")', 'else:', '    print("odd")'], highlight: 4 },
           {
-            id: 'treeA', type: 'tree', at: [-0.4, 3.4], title: 'structure A', fontSize: 12,
+            id: 'treeA', type: 'tree', at: SC(-4.2, 6.2), title: 'structure A', fontSize: 12,
             root: N('a0', 'if number > 0', 'lilac', [N('a1', 'if even?', 'lilac', [N('a2', 'print even', 'peach'), N('a3', 'else: odd', 'accent')])]),
           },
           {
-            id: 'treeB', type: 'tree', at: [7.0, 3.4], title: 'structure B', fontSize: 12,
+            id: 'treeB', type: 'tree', at: SC(4.2, 6.2), title: 'structure B', fontSize: 12,
             root: N('b0', 'if number > 0', 'lilac', [N('b1', 'if even?', 'lilac', [N('b2', 'print even', 'peach')]), N('b3', 'else: odd', 'accent')]),
           },
         ],
@@ -1064,7 +1138,6 @@ const nestedConditionals = {
           { kw: 'elif', cond: 'number > 0 and number % 2 != 0', out: 'print("odd")', res: true, line: 3, outLine: 4 },
           { kw: 'else', cond: '(no condition)', out: 'print("not positive")', line: 5, outLine: 6 },
         ],
-        ys: [0, 3.6, 7.2],
         taken: 1,
       }),
     },
@@ -1079,20 +1152,23 @@ const nestedConditionals = {
         { type: 'checklist', items: ['An `if` can sit inside any block', 'Inner conditions are checked only on the outer branch that contains them', 'An `else` pairs with the `if` at the same indentation', 'Nested and flat (`and`) forms can express the same logic'] },
       ],
       scene: {
-        items: nestItems('18'),
-        focus: ['tok', 'ho0'],
+        ...nestScene('18'),
+        focus: ['tok', 'g0', 'h0', 'ho0', 'after'],
         timeline: {
           tracks: [
-            { target: 'tok', do: 'show', at: 100 },
-            { target: 'tok', do: 'move', path: [[0, -2.6, Z], [0, 0, Z]], at: 300, dur: 600 },
-            ...gateTrack('g0', 900, TRUE_C),
-            toInner,
-            ...gateTrack('h0', 2900, TRUE_C),
-            exitAt(NY.iIf, 3900),
-            ...paint('ho0', ['peach', 'accent'], 3800, 600),
-            ...events('editor', 'highlight', [[0, 1], [900, 2], [2900, 3], [4000, 4], [4900, 0]]),
+            ...nTok.start(300),
+            ...decide('g0', 900, true),
+            ...fadeOut(['o1'], 2000),
+            nTok.toInner(2000),
+            ...decide('h0', 3000, true),
+            ...fadeOut(['ho1'], 3900),
+            nTok.toEven(3900),
+            ...runBlock('ho0', 4800),
+            nTok.exit('ho0', 5500),
+            ...runBlock('after', 6700),
+            ...events('editor', 'highlight', [[0, 1], [900, 2], [3000, 3], [4800, 4], [6700, 0]]),
           ],
-          duration: 6400,
+          duration: 8200,
         },
       },
     },
@@ -1102,106 +1178,146 @@ const nestedConditionals = {
 /* ═════════════════════════ loop track helper ═════════════════════════ */
 
 /**
- * The "loop track": a square ring of lane slabs. The token starts at the back-left corner,
- * passes the input station (back edge), the condition gate (inside the right edge), the body
- * station (front edge) and returns up the left edge — one lap per iteration.
- * When a lap's gate is True the token leaves along the exit lane (break).
+ * The loop flowchart: `while True:` → (input) → exit test → body, and a "next lap" arrow from the body
+ * back up to the loop header. The block that is running lights up, the diamond shows the condition
+ * with the current value filled in, and the exit (`break`) leads to the block after the loop.
  *
  * laps: [{ val, out: [lines printed this lap], exit, vars: rows after the body }]
  * L: code line numbers { start, header, input, cond, brk, body, after }
  */
-const LAP = 3800;
 function ring({
-  laps, code, codeTitle = 'loop.py', L, gateCond, inputLabel = 'input()', bodyLabel, afterLabel, valueTitle = 'number',
+  laps, code, codeTitle = 'loop.py', L, gateCond, inputText = 'number = int(input(…))', bodyLabel, afterLabel,
   termBase = [], termRows = 9, termW = 4.6, prompt = (v) => v, vars, extra = [], focus, noInput = false, noGate = false,
-  startVal = '?', afterOut = [], codeAt = [1.6, -5.0], termAt = [13.4, -0.4], varsAt = [-3.6, -1.6], exitLabel = 'break',
+  startVal = '?', afterOut = [], exitLabel = 'break', condVar = 'number', condVal = (v) => v,
 }) {
+  const A = noGate ? 0 : diaA(gateCond);
+  const Bd = noGate ? 0 : diaB(gateCond);
+  const col = Math.max(blockW('while True:', 'loop'), noInput ? 0 : blockW(inputText, 'input'), blockW(bodyLabel, 'body')) / 2;
+  const Yh = 0;
+  const Yi = noInput ? Yh : Yh + 1.9;
+  const Yg = noGate ? Yi : Yi + 0.6 + DZ + Bd;
+  const Yb = noGate ? Yh + 1.9 : Yg - DZ + Bd + 1.85;
+  const XB = -(Math.max(col, A) + 1.0);
+  const OW = noGate ? 0 : blockW(afterLabel, 'after the loop');
+  const OXL = A + PILL + 1.0 + OW / 2;
   const items = [
-    { id: 'rt', type: 'slab', at: [3, 0], w: 7, d: 1, h: 0.1, color: 'sand' },
-    { id: 'rr', type: 'slab', at: [6, 2], w: 1, d: 3, h: 0.1, color: 'sand' },
-    { id: 'rb', type: 'slab', at: [3, 4], w: 7, d: 1, h: 0.1, color: 'sand' },
-    { id: 'rl', type: 'slab', at: [0, 2], w: 1, d: 3, h: 0.1, color: 'sand' },
-    { id: 'back', type: 'arrow', from: [0, 3.4, 0.1], to: [0, 0.6, 0.1], color: 'gray', width: 0.16, head: 0.4 },
-    { id: 'hdr', type: 'box', at: [-1.6, 2], w: 1.7, d: 1.1, h: 0.5, color: 'lilac', label: 'while', mono: true, labelSize: 14, title: 'while True:' },
-    { id: 'st-body', type: 'box', at: [3, 5.4], w: 2.2, d: 0.9, h: 0.5, color: 'peach', label: bodyLabel, labelSize: 12, mono: true },
-    { id: 'lap', type: 'chip', at: [1.6, 2.6], text: 'lap 1', color: 'paper', size: 'sm', title: 'iteration' },
-    { id: 'tok', type: 'chip', at: [0, 0, Z], text: startVal, color: 'sky', size: 'lg', title: valueTitle },
+    block('hdr', 0, Yh, 'while True:', 'loop', 'lilac'),
+    block('st-body', 0, Yb, bodyLabel, 'loop body', 'peach'),
+    { id: 'lap', type: 'label', at: SC(XB - 0.3, Yh - 0.55), text: 'lap 1', size: 13, anchor: 'end', face: 'screen', weight: 800, color: 'accent' },
   ];
-  if (!noInput) items.push({ id: 'st-in', type: 'box', at: [3, -1.3], w: 1.7, d: 0.9, h: 0.5, color: 'sky', label: 'input', mono: true, labelSize: 13, title: inputLabel });
-  if (!noGate) {
-    items.push({ id: 'gate', type: 'box', at: [4.5, 2], w: 1.4, d: 1, h: 0.5, color: 'paper', label: 'if', mono: true, labelSize: 14, title: gateCond });
-    items.push({ id: 'exit', type: 'slab', at: [9.2, 2], w: 5.4, d: 0.9, h: 0.06, color: 'sand', label: exitLabel, labelSize: 12 });
-    items.push({ id: 'out', type: 'chip', at: [11.6, 2, 0.06], text: afterLabel, color: 'peach', size: 'sm' });
+  const top = (Y) => SC(0, Y - 1.25);
+  const links = [];
+  if (!noInput) {
+    items.push(block('st-in', 0, Yi, inputText, 'input', 'sky'));
+    links.push(flow('l-in', SC(0, Yh + 0.05), top(Yi)));
   }
-  if (code) items.push({ id: 'editor', type: 'code', at: codeAt, title: codeTitle, lines: code, highlight: 0 });
-  items.push({ id: 'term', type: 'screen', at: termAt, w: termW, rows: termRows, lines: termBase, title: 'Terminal' });
-  if (vars) items.push({ id: 'vars', type: 'table', at: varsAt, title: 'variables', rows: vars.init, w: 2.8 });
+  if (!noGate) {
+    items.push(gate('gate', 0, Yg, gateCond, { no: undefined }));
+    items.push(block('out', OXL, Yg, afterLabel, 'after the loop', 'sand'));
+    links.push(flow('l-gate', SC(0, (noInput ? Yh : Yi) + 0.05), { id: 'gate', side: 'top' }));
+    links.push(flow('l-body', { id: 'gate', side: 'bottom' }, top(Yb), { label: 'False' }));
+    links.push(flow('l-exit', SC(A + PILL, Yg, DZ), { id: 'out', row: 0, side: 'left' }, { label: exitLabel }));
+  } else {
+    links.push(flow('l-body', SC(0, Yh + 0.05), top(Yb)));
+  }
+  links.push(flow('l-back', { id: 'st-body', row: 0, side: 'left' }, { id: 'hdr', row: 0, side: 'left' }, { via: [SC(XB, Yb, DZ), SC(XB, Yh, DZ)], label: 'next lap', kind: 'dashed' }));
+
+  const rightX = noGate ? col : Math.max(col, OXL + OW / 2);
+  let EX = rightX + 1.0;
+  if (code) {
+    const ew = editorW(code);
+    const H = 0.5 + code.length * 0.5 + 0.34;
+    EX = col + 1.4 + ew / 2;
+    const baseY = noGate ? Yh - 1.0 + H : Yg - 2.2;
+    items.push({ id: 'editor', type: 'code', at: SC(EX, baseY), title: codeTitle, lines: code, highlight: 0 });
+    EX += ew / 2 + 0.8;
+  }
+  items.push({ id: 'term', type: 'screen', at: SC(EX + termW / 2, Yb), w: termW, rows: termRows, lines: termBase, title: 'Terminal' });
+  if (vars) items.push({ id: 'vars', type: 'table', at: SC(noGate ? XB - 2 : OXL, Yb + 0.2), title: 'variables', rows: vars.init, w: 2.8 });
   items.push(...extra);
 
-  const tracks = [{ target: 'tok', do: 'show', at: 100 }];
+  // what is running: one block lit at a time (the diamond shows its own state)
+  const lit = {};
+  let cur = null;
+  const run = (id, t) => {
+    if (cur && cur !== 'gate') lit[cur].push([t, []]);
+    if (id !== 'gate') (lit[id] = lit[id] || [[0, []]]).push([t, 0]);
+    cur = id;
+  };
+  const tracks = [];
   const hl = [[0, L.start ?? L.header]];
   const lines = [...termBase];
   const view = () => lines.slice(-(termRows - 1));
   const termEv = [[0, view()]];
   const varEv = [];
-  const tokEv = [[0, startVal]];
+  const gateText = [];
+  const gateState = [];
   const lapEv = [];
-  let prevRes = 'paper';
+  const inEv = [[0, [[inputText]]]];
   let t = 400;
   for (let k = 0; k < laps.length; k++) {
     const lp = laps[k];
     const t0 = t;
     lapEv.push([t0, `lap ${k + 1}`]);
     hl.push([t0, L.header]);
-    tracks.push({ target: 'tok', do: 'move', path: [[0, 0, Z], [3, 0, Z]], at: t0, dur: 500 });
-    if (!noInput) {
-      tokEv.push([t0 + 500, lp.val]);
-      tracks.push({ target: 'st-in', do: 'pulse', at: t0 + 500 });
-      lines.push(prompt(lp.val));
-      termEv.push([t0 + 500, view()]);
-      hl.push([t0 + 500, L.input]);
-    }
-    tracks.push({ target: 'tok', do: 'move', path: [[3, 0, Z], [6, 0, Z], [6, 2, Z]], at: t0 + 800, dur: 700 });
+    run('hdr', t0);
+    tracks.push({ target: 'hdr', do: 'pulse', at: t0 });
     if (!noGate) {
-      tracks.push(...paint('gate', [prevRes, 'accent', 'accent', lp.exit ? TRUE_C : FALSE_C], t0 + 1500 - 380, 1520));
-      prevRes = lp.exit ? TRUE_C : FALSE_C;
-      hl.push([t0 + 1500, L.cond]);
+      gateText.push([t0, gateCond]);
+      gateState.push([t0, null]);
     }
+    let tg = t0 + 600;
+    if (!noInput) {
+      run('st-in', t0 + 600);
+      inEv.push([t0 + 600, [[`${condVar} = ${condVal(lp.val)}`]]]);
+      lines.push(prompt(lp.val));
+      termEv.push([t0 + 600, view()]);
+      hl.push([t0 + 600, L.input]);
+      tg = t0 + 1300;
+    }
+    if (!noGate) {
+      run('gate', tg);
+      hl.push([tg, L.cond]);
+      tracks.push({ target: 'gate', do: 'pulse', at: tg });
+      gateText.push([tg + 300, gateCond.replace(condVar, condVal(lp.val ?? startVal))]);
+      gateState.push([tg + 800, !!lp.exit]);
+    }
+    const tb = noGate ? t0 + 700 : tg + 1100;
     if (lp.exit) {
-      hl.push([t0 + 2300, L.brk]);
-      tracks.push({ target: 'tok', do: 'move', path: [[6, 2, Z], [8.2, 2, Z]], at: t0 + 2300, dur: 800 });
-      tracks.push({ target: 'out', do: 'pulse', at: t0 + 3100 });
-      tracks.push(...paint('out', ['peach', 'accent'], t0 + 2800, 600));
-      hl.push([t0 + 3100, L.after]);
+      hl.push([tb, L.brk]);
+      run('out', tb + 600);
+      tracks.push({ target: 'out', do: 'pulse', at: tb + 600 });
+      hl.push([tb + 600, L.after]);
       if (afterOut.length) {
         lines.push(...afterOut);
-        termEv.push([t0 + 3100, view()]);
+        termEv.push([tb + 600, view()]);
       }
-      if (lp.vars) varEv.push([t0 + 3100, lp.vars]);
-      t = t0 + 3100;
+      if (lp.vars) varEv.push([tb + 600, lp.vars]);
+      t = tb + 600;
       break;
     }
-    tracks.push({ target: 'tok', do: 'move', path: [[6, 2, Z], [6, 4, Z], [3, 4, Z]], at: t0 + 2300, dur: 600 });
-    tracks.push({ target: 'st-body', do: 'pulse', at: t0 + 2900 });
-    hl.push([t0 + 2900, L.body]);
+    run('st-body', tb);
+    tracks.push({ target: 'st-body', do: 'pulse', at: tb });
+    hl.push([tb, L.body]);
     if (lp.out && lp.out.length) {
       lines.push(...lp.out);
-      termEv.push([t0 + 2900, view()]);
+      termEv.push([tb, view()]);
     }
-    if (lp.vars) varEv.push([t0 + 2900, lp.vars]);
-    tracks.push({ target: 'tok', do: 'move', path: [[3, 4, Z], [0, 4, Z], [0, 0, Z]], at: t0 + 3100, dur: 700 });
-    tracks.push({ target: 'back', do: 'pulse', at: t0 + 3400 });
-    t = t0 + LAP;
+    if (lp.vars) varEv.push([tb, lp.vars]);
+    t = tb + 1000;
   }
+  for (const [id, ev] of Object.entries(lit)) tracks.push(...events(id, 'highlight', ev));
   if (code) tracks.push(...events('editor', 'highlight', hl));
   tracks.push(...events('term', 'lines', termEv));
-  tracks.push(...events('tok', 'text', tokEv));
   tracks.push(...events('lap', 'text', lapEv));
+  if (!noInput) tracks.push(...events('st-in', 'rows', inEv));
+  if (!noGate) tracks.push(...events('gate', 'text', gateText), ...events('gate', 'state', gateState));
   if (vars) tracks.push(...events('vars', 'rows', [[0, vars.init], ...varEv]));
 
   return {
     items,
-    focus: focus || ['tok', 'lap', ...(noGate ? [] : ['gate']), 'term'],
+    links,
+    focus: focus || ['hdr', 'st-body', 'lap', ...(noInput ? [] : ['st-in']), ...(noGate ? [] : ['gate', 'out']), 'term', ...(code ? ['editor'] : [])],
     timeline: { duration: t + 1600, tracks },
   };
 }
@@ -1262,9 +1378,8 @@ const whileLoops = {
       ],
       scene: ring({
         code: HI, codeTitle: 'hi.py', L: { header: 1, body: 2 }, noInput: true, noGate: true, bodyLabel: 'print("hi")',
-        startVal: '·', valueTitle: 'execution', termBase: ['$ python3 hi.py'], termRows: 6,
+        termBase: ['$ python3 hi.py'], termRows: 6,
         laps: [{ out: ['hi'] }, { out: ['hi'] }, { out: ['hi'] }],
-        focus: ['tok', 'lap', 'st-body', 'back', 'term'],
       }),
     },
     {
@@ -1278,7 +1393,7 @@ const whileLoops = {
       ],
       blocks: [{ type: 'code', title: 'squares.py', code: SQUARES.join('\n'), highlight: [3, 4] }],
       scene: ring({
-        code: SQUARES, codeTitle: 'squares.py', L: SQ_L, gateCond: 'number == -1', bodyLabel: 'print(n ** 2)',
+        code: SQUARES, codeTitle: 'squares.py', L: SQ_L, gateCond: 'number == -1', bodyLabel: 'print(number ** 2)',
         afterLabel: 'print("Thanks and bye!")', termBase: ['$ python3 squares.py'], prompt: (v) => `Number, -1 quits: ${v}`,
         laps: [{ val: '2', out: ['4'] }, { val: '4', out: ['16'] }, { val: '-1', exit: true }],
         afterOut: ['Thanks and bye!'],
@@ -1299,10 +1414,10 @@ const whileLoops = {
       ],
       scene: ring({
         code: SQUARES_BAD, codeTitle: 'squares.py', L: { start: 1, header: 2, cond: 3, body: 5 }, noInput: true, gateCond: 'number == -1',
-        bodyLabel: 'print(n ** 2)', afterLabel: 'print("Thanks and bye!")', termBase: ['Number, -1 quits: 2'], termRows: 6, startVal: '2',
+        bodyLabel: 'print(number ** 2)', afterLabel: 'print("Thanks and bye!")', termBase: ['Number, -1 quits: 2'], termRows: 6, startVal: '2',
         laps: [{ out: ['4'] }, { out: ['4'] }, { out: ['4'] }],
-        extra: [{ id: 'b-never', type: 'bubble', at: [4.5, 2, 0.5], text: 'number is still 2:\nalways False', offset: [150, -20], tone: 'accent', size: 13 }],
-        focus: ['gate', 'tok', 'term'],
+        extra: [{ id: 'b-never', type: 'bubble', at: SC(0, 3.2, 0.4), to: { id: 'gate', side: 'bottom' }, text: 'number is still 2:\nalways False', offset: [200, 40], tone: 'accent', size: 13 }],
+        focus: ['gate', 'st-body', 'lap', 'term', 'editor'],
       }),
     },
     {
@@ -1319,7 +1434,7 @@ const whileLoops = {
         { type: 'terminal', lines: ['PIN: 0000', 'Incorrect, try again', 'PIN: 9999', 'Incorrect, try again', 'PIN: 1234', 'Correct PIN entered!'] },
       ],
       scene: ring({
-        code: PIN, codeTitle: 'pin.py', L: SQ_L, gateCond: 'code == "1234"', bodyLabel: 'print("Incorrect…")', valueTitle: 'code',
+        code: PIN, codeTitle: 'pin.py', L: SQ_L, gateCond: 'code == "1234"', bodyLabel: 'print("Incorrect, try again")', inputText: 'code = input("PIN: ")', condVar: 'code', condVal: (v) => `"${v}"`,
         afterLabel: 'print("Correct PIN entered!")', prompt: (v) => `PIN: ${v}`, termRows: 8,
         laps: [{ val: '0000', out: ['Incorrect, try again'] }, { val: '9999', out: ['Incorrect, try again'] }, { val: '1234', exit: true }],
         afterOut: ['Correct PIN entered!'],
@@ -1337,7 +1452,7 @@ const whileLoops = {
         { type: 'checklist', items: ['`break` jumps to the first line after the loop', 'Every loop needs a reachable way out'] },
       ],
       scene: ring({
-        L: SQ_L, gateCond: 'number == -1', bodyLabel: 'print(n ** 2)', afterLabel: 'print("Thanks and bye!")',
+        L: SQ_L, gateCond: 'number == -1', bodyLabel: 'print(number ** 2)', afterLabel: 'print("Thanks and bye!")',
         termBase: ['$ python3 squares.py'], prompt: (v) => `Number, -1 quits: ${v}`, termRows: 6,
         laps: [{ val: '5', out: ['25'] }, { val: '-1', exit: true }],
         afterOut: ['Thanks and bye!'],
@@ -1382,14 +1497,19 @@ const MEAN_BAD = [
 ];
 const INPUTS = [4, 7, 1];
 
-// trace table built from rows of cells
-const TCOL = { cellW: 1.35, gap: 0.08, indices: false, fontSize: 14 };
-const TR_X = 2.4;
-const TR_Y0 = 0;
-const traceRow = (id, vals, i, color = 'paper', extra = {}) => ({
-  id, type: 'cells', at: [TR_X, TR_Y0 + i * 0.95], ...TCOL, values: vals.map((v) => ({ v: String(v), color })), ...extra,
+// trace table: one row per lap
+const TRACE_HEAD = ['lap', 'number', 'count', 'total'];
+const trace = (rows, extra = {}) => ({
+  id: 'trace', type: 'grid', at: SC(-1.2, 4.6), title: 'trace table', color: 'accent', head: TRACE_HEAD, rows,
+  colW: [1.3, 1.6, 1.4, 1.4], fontSize: 14, minRows: rows.length, ...extra,
 });
-const TRACE_HEAD = (i = 0) => traceRow('th', ['lap', 'number', 'count', 'total'], i, 'accent');
+const TRACE_EDITOR = (lines, title, hl = 0) => ({ id: 'editor', type: 'code', at: SC(6.4, 5.6), title, lines, highlight: hl });
+const BAD_ROWS = [
+  ['1', '4', '1', '4'],
+  ['2', '7', '1', '7'],
+  ['3', '1', '1', '1'],
+  ['4', '0', '0', '0'],
+];
 const TRACE_ROWS = [
   ['start', '–', '0', '0'],
   ['1', '4', '1', '4'],
@@ -1426,7 +1546,7 @@ const helperVariables = {
       blocks: [{ type: 'code', title: 'count.py', code: COUNT.join('\n'), highlight: [1, 6] }],
       scene: ring({
         code: COUNT, codeTitle: 'count.py', L: { start: 1, header: 2, input: 3, cond: 4, brk: 5, body: 6, after: 7 },
-        gateCond: 'number == 0', bodyLabel: 'count += 1', afterLabel: 'print(…, count)', prompt: (v) => `Number: ${v}`, termRows: 7,
+        gateCond: 'number == 0', bodyLabel: 'count += 1', afterLabel: 'print("Numbers typed:", count)', prompt: (v) => `Number: ${v}`, termRows: 7,
         vars: { init: [['count', '0']] },
         laps: [
           { val: '4', vars: [['count', '1']] },
@@ -1435,7 +1555,7 @@ const helperVariables = {
           { val: '0', exit: true },
         ],
         afterOut: ['Numbers typed: 3'],
-        focus: ['vars', 'st-body', 'tok'],
+        focus: ['vars', 'st-body', 'gate', 'lap', 'out', 'term', 'editor'],
       }),
     },
     {
@@ -1450,7 +1570,7 @@ const helperVariables = {
       blocks: [{ type: 'code', title: 'mean.py', code: MEAN.join('\n'), highlight: [1, 2, 7, 8] }],
       scene: ring({
         code: MEAN, codeTitle: 'mean.py', L: { start: [1, 2], header: 3, input: 4, cond: 5, brk: 6, body: [7, 8], after: 9 },
-        gateCond: 'number == 0', bodyLabel: 'count += 1 …', afterLabel: 'print(…)', prompt: (v) => `Number: ${v}`, termRows: 7,
+        gateCond: 'number == 0', bodyLabel: ['count += 1', 'total += number'], afterLabel: 'print("Mean:", total / count)', prompt: (v) => `Number: ${v}`, termRows: 7,
         vars: { init: [['count', '0'], ['total', '0']] },
         laps: [
           { val: '4', vars: [['count', '1'], ['total', '4']] },
@@ -1459,7 +1579,7 @@ const helperVariables = {
           { val: '0', exit: true },
         ],
         afterOut: ['Mean: 4.0'],
-        focus: ['vars', 'st-body', 'tok'],
+        focus: ['vars', 'st-body', 'gate', 'lap', 'out', 'term', 'editor'],
       }),
     },
     {
@@ -1474,14 +1594,16 @@ const helperVariables = {
       blocks: [{ type: 'table', head: ['iteration', 'number', 'count', 'total'], rows: TRACE_ROWS.map((r) => r.map((c) => c || '–')) }],
       scene: {
         items: [
-          { id: 'editor', type: 'code', at: [2.6, -4.2], title: 'mean.py', lines: MEAN, highlight: 0 },
-          TRACE_HEAD(0),
-          ...TRACE_ROWS.map((r, i) => traceRow(`tr${i}`, r, i + 1, i === 4 ? 'rose' : 'paper', {})),
+          TRACE_EDITOR(MEAN, 'mean.py'),
+          trace(TRACE_ROWS, { reveal: 5, highlight: 4, mark: [[4, 2]] }),
         ],
-        focus: ['th', 'tr0', 'tr1', 'tr2', 'tr3', 'tr4'],
+        focus: ['trace', 'editor'],
         timeline: {
           tracks: [
-            ...TRACE_ROWS.map((_, i) => ({ target: `tr${i}`, do: 'show', at: 400 + i * 1200 })),
+            { target: 'trace', do: 'set', prop: 'reveal', value: 0, at: 0 },
+            ...TRACE_ROWS.map((_, i) => ({ target: 'trace', do: 'set', prop: 'reveal', value: i + 1, at: 400 + i * 1200 })),
+            ...events('trace', 'highlight', [[0, []], [5200, 4]]),
+            ...events('trace', 'mark', [[0, []], [5200, [[4, 2]]]]),
             ...events('editor', 'highlight', [[0, 0], [400, [1, 2]], [1600, [4, 7, 8]], [2800, [4, 7, 8]], [4000, [4, 7, 8]], [5200, [4, 5, 6]], [6400, 0]]),
           ],
           duration: 7800,
@@ -1505,10 +1627,10 @@ const helperVariables = {
         items: [
           { id: 'editor', type: 'code', at: [2.6, -4.2], title: 'mean.py', lines: MEAN, highlight: 9 },
           { id: 'vars', type: 'table', at: [-3.6, -1.6], title: 'variables', rows: [['count', '3'], ['total', '12']], w: 2.8 },
-          { id: 'expr', type: 'tree', at: [3.0, 1.8], root: MEAN_T0, title: 'total / count', fontSize: 15, gapX: 1.8, gapZ: 1.4 },
+          { id: 'expr', type: 'tree', at: [3.0, 1.8], root: MEAN_T0, fontSize: 15, gapX: 1.8, gapZ: 1.4 },
           { id: 'term', type: 'screen', at: [10.6, -1.2], w: 4.2, rows: 3, lines: ['Number: 0'], title: 'Terminal' },
         ],
-        focus: ['expr', 'vars', 'term'],
+        focus: ['expr', 'vars', 'term', 'editor'],
         timeline: {
           tracks: [
             { target: 'expr', do: 'steps', prop: 'root', values: [MEAN_T0, MEAN_T1, MEAN_T2], at: 500, dur: 3300 },
@@ -1535,21 +1657,17 @@ const helperVariables = {
       ],
       scene: {
         items: [
-          { id: 'editor', type: 'code', at: [2.6, -4.2], title: 'mean.py (buggy)', lines: MEAN_BAD, highlight: [2, 3] },
-          TRACE_HEAD(0),
-          traceRow('tr1', ['1', '4', '1', '4'], 1, 'paper', {}),
-          traceRow('tr2', ['2', '7', '1', '7'], 2, 'rose', {}),
-          traceRow('tr3', ['3', '1', '1', '1'], 3, 'rose', {}),
-          traceRow('tr4', ['4', '0', '0', '0'], 4, 'rose', {}),
-          { id: 'b-reset', type: 'bubble', at: [TR_X + 0.66, 4 * 0.95, 0.35], text: 'reset, then break:\n0 / 0 crashes', offset: [150, 30], tone: 'accent', size: 13 },
+          TRACE_EDITOR(MEAN_BAD, 'mean.py (buggy)', [2, 3]),
+          trace(BAD_ROWS, { reveal: 4, highlight: 3, mark: [[1, 2], [2, 2], [3, 2], [3, 3]] }),
+          { id: 'b-reset', type: 'bubble', at: SC(-0.4, 4.6, 0.4), to: { id: 'trace', row: 3, col: 3 }, text: 'reset, then break:\n0 / 0 crashes', offset: [-40, 100], tone: 'accent', size: 13 },
         ],
-        focus: ['tr1', 'tr2', 'tr3', 'tr4', 'editor'],
+        focus: ['trace', 'editor'],
         timeline: {
           tracks: [
-            { target: 'tr1', do: 'show', at: 400 },
-            { target: 'tr2', do: 'show', at: 1600 },
-            { target: 'tr3', do: 'show', at: 2800 },
-            { target: 'tr4', do: 'show', at: 4000 },
+            { target: 'trace', do: 'set', prop: 'reveal', value: 0, at: 0 },
+            ...BAD_ROWS.map((_, i) => ({ target: 'trace', do: 'set', prop: 'reveal', value: i + 1, at: 400 + i * 1200 })),
+            ...events('trace', 'mark', [[0, []], [1600, [[1, 2]]], [2800, [[1, 2], [2, 2]]], [4000, [[1, 2], [2, 2], [3, 2], [3, 3]]]]),
+            ...events('trace', 'highlight', [[0, []], [4000, 3]]),
             { target: 'b-reset', do: 'show', at: 4500 },
             ...events('editor', 'highlight', [[0, [2, 3]], [400, [2, 3, 7, 8]], [1600, [2, 3, 7, 8]], [2800, [2, 3, 7, 8]], [4000, [2, 3, 6]], [4800, 9]]),
           ],
@@ -1570,18 +1688,13 @@ const helperVariables = {
       ],
       scene: {
         items: [
-          { id: 'editor', type: 'code', at: [2.6, -4.2], title: 'mean.py', lines: MEAN, highlight: 0 },
-          TRACE_HEAD(0),
-          ...TRACE_ROWS.map((r, i) => traceRow(`tr${i}`, r, i + 1, i === 4 ? 'rose' : 'paper')),
+          TRACE_EDITOR(MEAN, 'mean.py'),
+          trace(TRACE_ROWS),
         ],
         timeline: {
           tracks: [
             ...events('editor', 'highlight', [[0, 0], [300, [1, 2]], [1800, [7, 8]], [3300, 9], [4800, 0]]),
-            { target: 'tr0', do: 'pulse', at: 300 },
-            { target: 'tr1', do: 'pulse', at: 1800 },
-            { target: 'tr2', do: 'pulse', at: 2100 },
-            { target: 'tr3', do: 'pulse', at: 2400 },
-            { target: 'tr4', do: 'pulse', at: 3300 },
+            ...events('trace', 'highlight', [[0, []], [300, 0], [1800, [1, 2, 3]], [3300, 4]]),
           ],
           duration: 6000,
         },
@@ -1707,7 +1820,7 @@ const debugPrints = {
         items: [
           dbgEditor(PRICE_1),
           dbgTerm([]),
-          { id: 'expect', type: 'chip', at: [8.4, 2.4], text: 'expected: Price: 10.0', color: 'mint', size: 'sm', face: 'front' },
+          { id: 'expect', type: 'label', at: [10.0, 1.2, 0], text: 'expected: Price: 10.0', mono: true, size: 14, weight: 750, anchor: 'middle', face: 'screen' },
           { id: 'b-wrong', type: 'bubble', at: [8.6, -1.0, 2.2], text: 'wrong!', offset: [90, -40], tone: 'accent', size: 14 },
         ],
         focus: ['term', 'expect', 'editor'],
@@ -1766,12 +1879,10 @@ const debugPrints = {
         items: [
           dbgEditor(PRICE_4),
           dbgTerm([]),
-          { id: 'cmp-a', type: 'chip', at: [6.4, 3.4], text: '"Saturday"', color: 'butter', size: 'md' },
-          { id: 'cmp-b', type: 'chip', at: [11.2, 3.4], text: '"saturday"', color: 'butter', size: 'md' },
-          { id: 'cmp', type: 'chip', at: [8.8, 3.4], text: '==', color: 'gray', size: 'sm', title: 'False' },
+          { id: 'cmp', type: 'grid', at: [10.4, 2.4], title: 'case matters', color: 'rose', head: ['comparison', 'value'], rows: [['"Saturday" == "saturday"', 'False']] },
         ],
-        focus: ['term', 'cmp-a', 'cmp-b', 'cmp'],
-        timeline: { tracks: [...debug4.tracks, ...paint('cmp', ['gray', FALSE_C], 1900, 400), { target: 'cmp-a', do: 'pulse', at: 2100 }, { target: 'cmp-b', do: 'pulse', at: 2300 }], duration: debug4.end + 1600 },
+        focus: ['term', 'cmp', 'editor'],
+        timeline: { tracks: [...debug4.tracks, ...events('cmp', 'highlight', [[0, []], [1900, 0]]), { target: 'cmp', do: 'pulse', at: 1900 }], duration: debug4.end + 1600 },
       },
     },
     {
@@ -1823,7 +1934,7 @@ const debugPrints = {
         items: [
           { id: 'editor', type: 'code', at: [0.6, -2.4], title: 'pin.py', lines: PIN_BUG, highlight: 0, fontSize: 12 },
           dbgTerm([], { rows: 9, at: [8.6, -0.6] }),
-          { id: 'vars', type: 'table', at: [8.6, 3.6], title: 'variables', w: 2.8, rows: [['attempts', '0'], ['code', '–']] },
+          { id: 'vars', type: 'table', at: [13.0, 1.6], title: 'variables', w: 2.8, rows: [['attempts', '0'], ['code', '–']] },
         ],
         focus: ['editor', 'term', 'vars'],
         timeline: (() => {
@@ -1854,12 +1965,12 @@ const debugPrints = {
         items: [
           dbgEditor(PRICE_1.map((l) => l.replace('"saturday"', '"Saturday"').replace('    price * 0.5', '    price = price * 0.5'))),
           dbgTerm([]),
-          { id: 'expect', type: 'chip', at: [8.4, 2.4], text: 'expected: Price: 10.0', color: 'mint', size: 'sm', face: 'front' },
+          { id: 'expect', type: 'label', at: [10.0, 1.2, 0], text: 'expected: Price: 10.0', mono: true, size: 14, weight: 750, anchor: 'middle', face: 'screen' },
         ],
         focus: ['term', 'expect'],
         timeline: (() => {
           const r = runTrace([[1, 'Price: 20'], [2, 'Day: Saturday'], [3], [4], [5, 'Price: 10.0']]);
-          return { tracks: [...r.tracks, ...paint('expect', ['paper', 'mint'], r.end - 600, 400), { target: 'expect', do: 'pulse', at: r.end - 300 }], duration: r.end + 1600 };
+          return { tracks: [...r.tracks, { target: 'expect', do: 'pulse', at: r.end - 300 }], duration: r.end + 1600 };
         })(),
       },
     },
