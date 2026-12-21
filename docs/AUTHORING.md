@@ -119,7 +119,7 @@ Blocks appear under the body paragraphs, in order. Use 0–3 per step.
 | `table`     | `rows: string[][]`, `head?: string[]` (every row as long as head)       |
 | `sequence`  | `items: string[]` — numbered steps joined by a line                   |
 | `checklist` | `items: string[]` — ticked list                                        |
-| `code`      | `code: string`, `highlight?: n \| n[]` (1-based lines), `dim?: n[]`, `title?` |
+| `code`      | `code: string`, `highlight?: n \| n[]` (1-based lines), `dim?: n[]`, `title?`, `runnable?` — complete snippets get an **Open in Playground** button; fragments (`…`, `<placeholder>`, shell transcripts, open blocks) are skipped automatically; set `runnable: false` for snippets that can't run on their own (undefined names, missing files) |
 | `terminal`  | `lines: string[]` — lines starting `$ `, `>>> `, `... ` get a prompt; `Traceback`/`…Error` lines turn red. `title?` |
 | `compare`   | `left: { title, items[] }`, `right: { title, items[] }`                 |
 | `number`    | `value: string` (big), `caption: string`                               |
@@ -525,7 +525,8 @@ Rules of the timeline:
 * `short` labels: one or two words.
 * Content is adapted from [MOOC.fi programming-26](https://github.com/rage/programming-26)
   (CC BY-NC-SA 4.0): rewrite in your own words, keep their examples' spirit, don't paste text.
-* Add new terms to `src/reference/glossary.js` with `lesson: '<your-lesson-id>'`.
+* Add new terms to `src/reference/glossary.js` with `lesson: '<your-lesson-id>'` and `step: n` (the step that
+  teaches it). `npm run check` verifies the links.
 
 ---
 
