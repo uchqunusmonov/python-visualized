@@ -2,7 +2,7 @@
 // Every entry has: top (lit top face), left (face toward +y), right (face toward +x),
 // line (outline), ink (text painted on it) and deep (a strong variant for accents).
 
-import { mixHex } from './iso.js';
+import { mixHex, parseHex } from './iso.js';
 
 const LINE = '#463830';
 const INK = '#2a221d';
@@ -55,6 +55,34 @@ export const STAGE = {
     codeBg: '#fbf4ee', screenBg: '#141211', halo: '#1a1817', screenInk: '#f2ece6',
   },
 };
+
+/** Relative luminance (WCAG) of a #hex color. */
+export function luminance(hex) {
+  const c = parseHex(hex);
+  if (!c) return 0.5;
+  const [r, g, b] = c.map((v) => {
+    const s = v / 255;
+    return s <= 0.03928 ? s / 12.92 : Math.pow((s + 0.055) / 1.055, 2.4);
+  });
+  return 0.2126 * r + 0.7152 * g + 0.0722 * b;
+}
+export const contrast = (a, b) => {
+  const la = luminance(a), lb = luminance(b);
+  return (Math.max(la, lb) + 0.05) / (Math.min(la, lb) + 0.05);
+};
+const DARK_INK = '#2a1d16', LIGHT_INK = '#fff7f0';
+/**
+ * Ink that reads on `fill`: the preferred ink when it has enough contrast (≥ `min`),
+ * otherwise a near-black or near-white ink, whichever contrasts more.
+ */
+export function inkOn(fill, preferred, min = 4.2) {
+  if (preferred && parseHex(preferred) && parseHex(fill) && contrast(fill, preferred) >= min) return preferred;
+  return contrast(fill, DARK_INK) >= contrast(fill, LIGHT_INK) ? DARK_INK : LIGHT_INK;
+}
+/** Muted ink for small floor text painted on a surface of color `fill`. */
+export function floorInkOn(fill) {
+  return luminance(fill) > 0.35 ? '#6f5444' : '#d9c6b8';
+}
 
 /** Resolve a color: a palette name, or a '#hex' string (turned into a palette entry). */
 export function pal(name, theme = 'light') {

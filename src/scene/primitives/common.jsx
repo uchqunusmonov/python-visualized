@@ -1,5 +1,7 @@
 import { P, prism, pathOf, faceMatrix, rrect } from '../iso.js';
 export const MONO = 'ui-monospace, "SF Mono", Menlo, Consolas, monospace';
+/** Sans text that may hold symbols (✓ ⇄ →): system fonts with symbol fallbacks (Inter's web subset lacks them). */
+export const SYMBOL_FONT = '"Inter Variable", Inter, system-ui, -apple-system, "Segoe UI", "Apple Symbols", "Segoe UI Symbol", "Noto Sans Symbols 2", "DejaVu Sans", sans-serif';
 
 /** An extruded convex footprint with shaded sides, outline and an optional soft shadow. */
 export function Prism({ foot, z0, z1, pal, ctx, shadow = true, sw = 1.4, topFill, opacity }) {
@@ -30,7 +32,7 @@ export function Block({ cx, cy, z = 0, w, d, h, r = 0.1, pal, ctx, shadow, sw, o
 }
 
 /** Text painted on a face. face: 'front' | 'side' | 'top' | 'top-y' | 'screen'. */
-export function FaceText({ face = 'front', x, y, z, children, size = 14, weight = 700, fill, anchor = 'start', mono, upper, spacing, opacity, italic }) {
+export function FaceText({ face = 'front', x, y, z, children, size = 14, weight = 700, fill, anchor = 'start', mono, upper, spacing, opacity, italic, family }) {
   if (children === undefined || children === null || children === '') return null;
   return (
     <text
@@ -42,7 +44,7 @@ export function FaceText({ face = 'front', x, y, z, children, size = 14, weight 
       dominantBaseline="central"
       opacity={opacity}
       fontStyle={italic ? 'italic' : undefined}
-      fontFamily={mono ? MONO : undefined}
+      fontFamily={mono ? MONO : family}
       letterSpacing={spacing ?? (upper ? '0.06em' : undefined)}
       style={upper ? { textTransform: 'uppercase' } : undefined}
     >

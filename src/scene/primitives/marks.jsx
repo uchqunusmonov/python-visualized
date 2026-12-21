@@ -1,6 +1,7 @@
 // Marks: tag (a Python name pinned in the scene, with a string to an object), arrow, label, bubble.
 import { P, U, C, S, fmt, pathOf, textWidth } from '../iso.js';
-import { FaceText, MONO } from './common.jsx';
+import { FaceText, MONO, SYMBOL_FONT } from './common.jsx';
+import { pal as palOf, inkOn } from '../palette.js';
 
 const xyz = (at) => [at?.[0] ?? 0, at?.[1] ?? 0, at?.[2] ?? 0];
 
@@ -107,7 +108,7 @@ export const arrow = {
         <g>
           <path d={pathOf([at(0, 0), at(len - hl * 0.6, 0)], false)} stroke={pal.deep} strokeWidth={2.2} strokeDasharray="7 6" strokeLinecap="round" className="pv-dash" fill="none" />
           <path d={pathOf([at(len - hl, hh), tip, at(len - hl, -hh)])} fill={pal.deep} />
-          {p.label && <text x={mid[0]} y={mid[1] - 10} fontSize={12.5} fontWeight={700} fill={ctx.stage.floorInk} textAnchor="middle">{p.label}</text>}
+          {p.label && <text x={mid[0]} y={mid[1] - 10} fontSize={12.5} fontWeight={700} fill={ctx.floorInk ? ctx.floorInk(ax + dx / 2, ay + dy / 2, az, p.id) : ctx.stage.floorInk} textAnchor="middle">{p.label}</text>}
         </g>
       );
     }
@@ -115,7 +116,7 @@ export const arrow = {
     return (
       <g>
         <path d={pathOf(poly)} fill={pal.top} stroke={pal.line} strokeWidth={1.2} strokeLinejoin="round" />
-        {p.label && <text x={mid[0]} y={mid[1] - 12} fontSize={12.5} fontWeight={700} fill={ctx.stage.floorInk} textAnchor="middle">{p.label}</text>}
+        {p.label && <text x={mid[0]} y={mid[1] - 12} fontSize={12.5} fontWeight={700} fill={ctx.floorInk ? ctx.floorInk(ax + dx / 2, ay + dy / 2, az, p.id) : ctx.stage.floorInk} textAnchor="middle">{p.label}</text>}
       </g>
     );
   },
@@ -146,7 +147,7 @@ export const label = {
   },
   render(p, ctx) {
     const [x, y, z] = xyz(p.at);
-    const fill = p.color ? (typeof p.color === 'object' ? p.color.deep : p.color) : p.face === 'screen' ? ctx.stage.ink : ctx.stage.floorInk;
+    const fill = p.color ? (typeof p.color === 'object' ? p.color.deep : p.color) : p.face === 'screen' ? ctx.stage.ink : ctx.floorInk ? ctx.floorInk(x, y, z, p.id) : ctx.stage.floorInk;
     if (p.face === 'screen') {
       const [sx, sy] = P(x, y, z);
       return (
@@ -210,6 +211,55 @@ export const bubble = {
             {l}
           </text>
         ))}
+      </g>
+    );
+  },
+};
+
+/* ───────────────────────── caption ─────────────────────────
+   Upright text facing the viewer, without a tile: one-line results such as `72 == 72 → found`.
+   `plate` adds a backing plate (true → the bubble colors, or a palette name). */
+const captionBox = (p) => {
+  const [x, y, z] = xyz(p.at);
+  const [ax, ay] = P(x, y, z);
+  const [dx, dy] = p.offset ?? [0, 0];
+  const mono = p.mono !== false;
+  const tw = textWidth(p.text, p.size, mono) * (mono ? 1 : 1.04);
+  const padX = p.plate ? 12 : 2, h = p.size * 1.3 + (p.plate ? 10 : 2);
+  const cx = ax + dx + (p.anchor === 'start' ? tw / 2 : p.anchor === 'end' ? -tw / 2 : 0), cy = ay + dy;
+  return { cx, cy, tw, h, x0: cx - tw / 2 - padX, y0: cy - h / 2, x1: cx + tw / 2 + padX, y1: cy + h / 2, mono };
+};
+export const caption = {
+  layer: 12,
+  noRing: true,
+  defaults: { size: 15, weight: 750, anchor: 'middle' },
+  bounds(p) {
+    const [x, y, z] = xyz(p.at);
+    return [x, y, z, x, y, z];
+  },
+  screenBox(p) {
+    const b = captionBox(p);
+    return [b.x0, b.y0, b.x1, b.y1];
+  },
+  render(p, ctx) {
+    const b = captionBox(p);
+    const plate = p.plate ? (p.plate === true ? null : palOf(p.plate, ctx.theme)) : undefined;
+    const fill = plate ? plate.top : ctx.stage.bubble;
+    const textColor = p.color && typeof p.color === 'object' ? p.color : null;
+    let ink = textColor ? textColor.deep : ctx.stage.ink;
+    if (plate) ink = textColor ? inkOn(plate.top, textColor.deep, 3) : inkOn(plate.top, plate.ink);
+    return (
+      <g>
+        {p.plate && (
+          <g filter="url(#pv-lift)">
+            <rect x={b.x0} y={b.y0} width={b.x1 - b.x0} height={b.h} rx={Math.min(10, b.h / 2)} fill={fill} stroke={plate ? plate.deep : ctx.stage.bubbleLine} strokeWidth={1.3} />
+          </g>
+        )}
+        <text x={b.cx} y={b.cy + 0.5} fontSize={p.size} fontWeight={p.weight} fill={ink} textAnchor="middle" dominantBaseline="central"
+          fontFamily={b.mono ? MONO : SYMBOL_FONT} xmlSpace="preserve"
+          paintOrder={p.plate ? undefined : 'stroke'} stroke={p.plate ? undefined : ctx.stage.halo} strokeWidth={p.plate ? undefined : 4} strokeLinejoin="round">
+          {String(p.text ?? '')}
+        </text>
       </g>
     );
   },

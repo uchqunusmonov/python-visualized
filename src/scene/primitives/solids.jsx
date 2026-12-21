@@ -1,7 +1,7 @@
 // Solid isometric primitives: slab, box, stack, chip, cells, machine, disk, zone.
 import { P, U, C, S, rrect, pathOf, textWidth, fmt } from '../iso.js';
-import { pal as palOf } from '../palette.js';
-import { Prism, Block, FaceText, Billboard, revealOf, growOf, asArray, highlightSet, MONO } from './common.jsx';
+import { pal as palOf, inkOn } from '../palette.js';
+import { Prism, Block, FaceText, Billboard, revealOf, growOf, asArray, highlightSet, titleLook, MONO, SYMBOL_FONT } from './common.jsx';
 
 const xyz = (at) => [at?.[0] ?? 0, at?.[1] ?? 0, at?.[2] ?? 0];
 const boxBounds = (cx, cy, z, w, d, h) => [cx - w / 2, cy - d / 2, z, cx + w / 2, cy + d / 2, z + h];
@@ -52,12 +52,16 @@ export const box = {
   render(p, ctx) {
     const [cx, cy, z] = xyz(p.at);
     const pal = p.color;
-    const fs = Math.min(p.labelSize, p.h * U * 0.55, (p.w * U) / Math.max(1, String(p.label ?? '').length) * 1.5);
+    // the label shrinks to fit the front face (like machine labels)
+    const room = Math.max(0.3, p.w - 0.24) * U;
+    const fs = Math.max(7.5, Math.min(p.labelSize, p.h * U * 0.55, room / Math.max(1, textWidth(p.label ?? '', 1, !!p.mono) * 1.04)));
+    const subRoom = Math.max(0.3, p.d - 0.2) * U;
+    const sfs = Math.max(7, Math.min(12, fs, subRoom / Math.max(1, textWidth(p.sub ?? '', 1, !!p.mono) * 1.04)));
     return (
       <g>
         <Block cx={cx} cy={cy} z={z} w={p.w} d={p.d} h={p.h} r={p.r} pal={pal} ctx={ctx} />
-        <FaceText face="front" x={cx} y={cy + p.d / 2} z={z + p.h / 2} size={fs} fill={pal.ink} anchor="middle" mono={p.mono}>{p.label}</FaceText>
-        <FaceText face="side" x={cx + p.w / 2} y={cy} z={z + p.h / 2} size={Math.min(12, fs)} weight={650} fill={pal.ink} anchor="middle" opacity={0.8} mono={p.mono}>{p.sub}</FaceText>
+        <FaceText face="front" x={cx} y={cy + p.d / 2} z={z + p.h / 2} size={fs} fill={inkOn(pal.left, pal.ink)} anchor="middle" mono={p.mono}>{p.label}</FaceText>
+        <FaceText face="side" x={cx + p.w / 2} y={cy} z={z + p.h / 2} size={sfs} weight={650} fill={pal.ink} anchor="middle" opacity={0.8} mono={p.mono}>{p.sub}</FaceText>
         <FaceText face="top" x={cx} y={cy} z={z + p.h} size={Math.min(14, p.w * U * 0.3)} weight={700} fill={pal.ink} anchor="middle" mono>{p.topText}</FaceText>
       </g>
     );
@@ -94,6 +98,8 @@ export const stack = {
     const hl = highlightSet(p.highlight);
     const step = p.layerH + p.gap;
     const fs = Math.min(p.labelSize, p.layerH * U * 0.8);
+    // the side-face caption shrinks to fit the layer's depth (narrow layers keep it readable)
+    const sfs = (sub) => Math.max(8, Math.min(12.5, fs, ((p.d - 0.22) * U) / Math.max(1, textWidth(sub ?? '', 1, true) * 1.02)));
     const drawLayer = (L, i, k, gone) => {
       const lay = layerOf(L);
       const on = !gone && (lay.highlight || hl.has(i));
@@ -107,8 +113,8 @@ export const stack = {
       return (
         <g key={k} opacity={g}>
           <Block cx={cx} cy={cy} z={zz} w={p.w} d={p.d} h={p.layerH} r={0.1} pal={on ? { ...pal, line: ctx.stage.glow } : pal} ctx={ctx} shadow={i === 0} sw={on ? 2.4 : 1.4} />
-          <FaceText face="front" x={cx} y={cy + p.d / 2} z={zz + p.layerH / 2} size={lfs} weight={on ? 800 : 720} fill={pal.ink} anchor="middle" mono={p.mono}>{lay.label}</FaceText>
-          <FaceText face="side" x={cx + p.w / 2} y={cy} z={zz + p.layerH / 2} size={Math.min(12.5, fs)} weight={700} fill={pal.ink} anchor="middle" mono opacity={0.85}>{lay.sub}</FaceText>
+          <FaceText face="front" x={cx} y={cy + p.d / 2} z={zz + p.layerH / 2} size={lfs} weight={on ? 800 : 720} fill={inkOn(pal.left, pal.ink)} anchor="middle" mono={p.mono}>{lay.label}</FaceText>
+          <FaceText face="side" x={cx + p.w / 2} y={cy} z={zz + p.layerH / 2} size={sfs(lay.sub)} weight={720} fill={inkOn(pal.right, pal.ink)} anchor="middle" mono>{lay.sub}</FaceText>
         </g>
       );
     };
@@ -150,32 +156,82 @@ const chipSize = (p) => {
 };
 /** Upright (billboard) chip text: asked for, or automatic for operators. */
 const chipUpright = (p) => p.upright ?? isOperator(p.text);
+/** `upright: true` chips are billboard pills: a keycap that faces the viewer, as wide as its text. */
+const isPill = (p) => p.upright === true && p.face !== 'front';
+const PILL_T = 5;
+const pillGeom = (p) => {
+  const fs = (p.size === 'sm' ? 12 : p.size === 'lg' ? 16 : 14) + 0.5;
+  const ph = p.size === 'sm' ? 22 : p.size === 'lg' ? 30 : 26;
+  const pw = Math.max(ph + 6, textWidth(p.text, fs, p.mono !== false) + (p.size === 'sm' ? 18 : 24));
+  const [cx, cy, z] = xyz(p.at);
+  const [sx, sy] = P(cx, cy, z);
+  return { fs, ph, pw, cx, cy, z, sx, sy, x0: sx - pw / 2, y0: sy - 2 - PILL_T - ph };
+};
 export const chip = {
   defaults: { color: 'peach', face: 'top', size: 'md' },
   bounds(p) {
     const [cx, cy, z] = xyz(p.at);
+    if (isPill(p)) {
+      const g = pillGeom(p);
+      const u = g.pw / U / (4 * C) + 0.15;
+      return [cx - u, cy - u, z, cx + u, cy + u, z + (g.ph + PILL_T + 2) / U];
+    }
     const { w, d, h } = chipSize(p);
     return boxBounds(cx, cy, z, w, d, h);
   },
+  screenBox(p) {
+    if (!isPill(p)) return null;
+    const g = pillGeom(p);
+    return [g.x0 - 2, g.y0 - (p.title ? 22 : 2), g.x0 + g.pw + 2, g.sy + 5];
+  },
+  /** Pills draw their own focus / pulse outline around the keycap (no floor ring). */
+  ringFoot(p) {
+    return isPill(p) ? [] : null;
+  },
   render(p, ctx) {
-    const [cx, cy, z] = xyz(p.at);
-    const { fs, w, d, h } = chipSize(p);
     const pal = p.color;
     const mono = p.mono !== false;
+    if (isPill(p)) {
+      const g = pillGeom(p);
+      const ink = inkOn(pal.top, pal.ink);
+      const r = g.ph / 2;
+      return (
+        <g>
+          <ellipse cx={g.sx} cy={g.sy} rx={g.pw * 0.42} ry={4.5} fill={ctx.stage.shadow} filter="url(#pv-soft)" />
+          {((p._focus || 0) > 0.01 || (p._pulse || 0) > 0) && (
+            <rect className={(p._focus || 0) > 0.01 ? 'pv-ring' : undefined} x={g.x0 - 5} y={g.y0 - 5} width={g.pw + 10} height={g.ph + PILL_T + 10} rx={r + 5}
+              fill={ctx.stage.glow} fillOpacity={0.08 * (p._focus || 0)} stroke={ctx.stage.glow} strokeWidth={2.2} strokeOpacity={Math.max(p._focus || 0, p._pulse || 0)} />
+          )}
+          <rect x={g.x0} y={g.y0 + PILL_T} width={g.pw} height={g.ph} rx={r} fill={pal.right} stroke={pal.line} strokeWidth={1.2} />
+          <rect x={g.x0} y={g.y0} width={g.pw} height={g.ph} rx={r} fill={pal.top} stroke={pal.line} strokeWidth={1.2} />
+          <text x={g.sx} y={g.y0 + g.ph / 2 + 0.5} fontSize={g.fs} fontWeight={750} fill={ink} textAnchor="middle" dominantBaseline="central" fontFamily={mono ? MONO : undefined} xmlSpace="preserve">
+            {String(p.text ?? '')}
+          </text>
+        </g>
+      );
+    }
+    const [cx, cy, z] = xyz(p.at);
+    const { fs, w, d, h } = chipSize(p);
+    const ink = inkOn(pal.top, pal.ink);
     return (
       <g>
         <Block cx={cx} cy={cy} z={z} w={w} d={d} h={h} r={Math.min(0.16, d / 3)} pal={pal} ctx={ctx} sw={1.2} />
         {p.face === 'front' ? (
-          <FaceText face="front" x={cx} y={cy + d / 2} z={z + h / 2} size={Math.min(fs, h * U * 0.62)} fill={pal.ink} anchor="middle" mono={mono}>{p.text}</FaceText>
+          <FaceText face="front" x={cx} y={cy + d / 2} z={z + h / 2} size={Math.min(fs, h * U * 0.62)} fill={inkOn(pal.left, pal.ink)} anchor="middle" mono={mono}>{p.text}</FaceText>
         ) : chipUpright(p) ? (
-          <FaceText face="screen" x={cx} y={cy} z={z + h} size={fs + 1} weight={800} fill={pal.ink} anchor="middle" mono={mono}>{p.text}</FaceText>
+          <FaceText face="screen" x={cx} y={cy} z={z + h} size={fs + 1} weight={800} fill={ink} anchor="middle" mono={mono}>{p.text}</FaceText>
         ) : (
-          <FaceText face="top" x={cx} y={cy} z={z + h} size={fs} fill={pal.ink} anchor="middle" mono={mono}>{p.text}</FaceText>
+          <FaceText face="top" x={cx} y={cy} z={z + h} size={fs} fill={ink} anchor="middle" mono={mono}>{p.text}</FaceText>
         )}
       </g>
     );
   },
   overlay(p, ctx) {
+    if (!p.title) return null;
+    if (isPill(p)) {
+      const g = pillGeom(p);
+      return <Billboard x={g.cx} y={g.cy} z={g.z} dy={g.y0 - g.sy - 13} size={11.5} ctx={ctx} muted>{p.title}</Billboard>;
+    }
     const [cx, cy, z] = xyz(p.at);
     const { d, h } = chipSize(p);
     return <Billboard x={cx} y={cy} z={z + h} dy={-10 - d * U * 0.25} size={11.5} ctx={ctx} muted>{p.title}</Billboard>;
@@ -183,33 +239,43 @@ export const chip = {
 };
 
 /* ───────────────────────── cells ─────────────────────────
-   A row of cells along x. Floor text in front of the row (toward +y), top to bottom:
-   indices (or boundary indices), negative indices, span labels, the label. */
+   A row of cells along x (or, with `vertical`, a column along y). Floor text in front of the
+   row (toward +y; beside a column, toward +x), top to bottom: indices (or boundary indices),
+   negative indices, the label. Layout works in (u, v): u along the run, v across it. */
 const cellText = (v) => (typeof v === 'object' && v ? v.v ?? v.text ?? '' : v);
+/** (u along, v across) → world [x, y]. */
+const cmap = (p, u, v) => (p.vertical ? [v, u] : [u, v]);
+const cellLabelLook = (p) => titleLook(p.label, p.labelCase);
+const cellLabelW = (p) => {
+  const look = cellLabelLook(p);
+  const s = String(p.label ?? '');
+  return (textWidth(look.style ? s.toUpperCase() : s, 12, look.mono) * (look.style ? 1.12 : 1.06)) / U;
+};
 const cellLayout = (p) => {
   const vals = asArray(p.values);
   const fs = p.fontSize || 13;
   const widths = vals.map((v) => p.cellW ?? Math.max(p.size, textWidth(cellText(v), fs, p.mono !== false) / U + 0.36));
   const total = widths.reduce((a, b) => a + b, 0) + Math.max(0, vals.length - 1) * p.gap;
   const [cx, cy] = xyz(p.at);
+  const ca = p.vertical ? cy : cx, cc = p.vertical ? cx : cy;
   const mids = [];
-  let x = cx - total / 2;
+  let x = ca - total / 2;
   for (const w of widths) {
     mids.push(x + w / 2);
     x += w + p.gap;
   }
-  // floor rows in front of the cells
-  const y0 = cy + p.size / 2;
-  let y = y0 + 0.32;
+  // floor rows in front of the cells (v coordinates)
+  const y0 = cc + p.size / 2;
+  let y = y0 + (p.vertical ? 0.3 : 0.32);
   const rows = {};
-  if (p.indices) { rows.idx = y; y += 0.3; }
-  if (p.negIndices) { rows.neg = y; y += 0.3; }
-  const label = p.label && (p.labelSide ?? 'front') === 'front';
+  if (p.indices) { rows.idx = y; y += p.vertical ? 0.42 : 0.3; }
+  if (p.negIndices) { rows.neg = y; y += p.vertical ? 0.42 : 0.3; }
+  const label = p.label && (p.labelSide ?? 'front') === 'front' && !p.vertical;
   if (label) { rows.label = y + 0.04; y += 0.34; }
-  return { vals, widths, mids, total, fs, rows, front: Object.keys(rows).length ? y - 0.02 : y0 };
+  return { vals, widths, mids, total, fs, rows, ca, cc, front: Object.keys(rows).length ? y - 0.02 : y0 };
 };
 const spansOf = (p) => asArray(p.span).filter((s) => s && typeof s === 'object');
-/** x of the left edge of cell i (i = n → the right edge of the last cell); fractional i interpolates. */
+/** u of the left edge of cell i (i = n → the right edge of the last cell); fractional i interpolates. */
 const cellEdge = (L, i) => {
   const n = L.vals.length;
   const at = (k) => (k >= n ? L.mids[n - 1] + L.widths[n - 1] / 2 : L.mids[k] - L.widths[k] / 2);
@@ -217,7 +283,7 @@ const cellEdge = (L, i) => {
   const k0 = Math.floor(c), f = c - k0;
   return f < 1e-6 ? at(k0) : at(k0) + (at(Math.min(n, k0 + 1)) - at(k0)) * f;
 };
-/** x of the right edge of cell i (fractional i interpolates). */
+/** u of the right edge of cell i (fractional i interpolates). */
 const cellRight = (L, i) => {
   const n = L.vals.length;
   const c = Math.max(0, Math.min(n - 1, i));
@@ -225,14 +291,22 @@ const cellRight = (L, i) => {
   const at = (k) => L.mids[k] + L.widths[k] / 2;
   return f < 1e-6 ? at(k0) : at(k0) + (at(Math.min(n - 1, k0 + 1)) - at(k0)) * f;
 };
-/** Centre x of cell i (fractional i interpolates, so anchors and spans can glide). */
+/** Centre u of cell i (fractional i interpolates, so anchors and spans can glide). */
 const cellMid = (L, i) => {
   const n = L.vals.length;
   const c = Math.max(0, Math.min(n - 1, i));
   const k0 = Math.floor(c), f = c - k0;
   return f < 1e-6 ? L.mids[k0] : L.mids[k0] + (L.mids[Math.min(n - 1, k0 + 1)] - L.mids[k0]) * f;
 };
-/** Edges [x0, x1] covered by cells from..to-1 (Python slice style); fractional bounds glide. */
+/** u of boundary k (0 … n): the outer edges at the ends, the middle of the gap in between; fractional k glides. */
+const boundaryAt = (L, k) => {
+  const n = L.vals.length;
+  const at = (j) => (j <= 0 ? L.mids[0] - L.widths[0] / 2 : j >= n ? L.mids[n - 1] + L.widths[n - 1] / 2 : (L.mids[j - 1] + L.widths[j - 1] / 2 + L.mids[j] - L.widths[j] / 2) / 2);
+  const c = Math.max(0, Math.min(n, k));
+  const k0 = Math.floor(c), f = c - k0;
+  return f < 1e-6 ? at(k0) : at(k0) + (at(Math.min(n, k0 + 1)) - at(k0)) * f;
+};
+/** Edges [u0, u1] covered by cells from..to-1 (Python slice style); fractional bounds glide. */
 const spanEdges = (L, sp) => {
   const n = L.vals.length;
   if (!n) return null;
@@ -246,40 +320,56 @@ export const cells = {
   bounds(p) {
     const [cx, cy, z] = xyz(p.at);
     const L = cellLayout(p);
-    const left = p.label && p.labelSide === 'left' ? (textWidth(String(p.label).toUpperCase(), 12) * 1.1) / U + 0.4 : 0;
-    const back = p.label && p.labelSide === 'back' ? 0.6 : 0;
     const top = spansOf(p).length ? 0.75 : 0;
+    if (p.vertical) {
+      const end = p.label ? 0.75 : 0;
+      return [cx - p.size / 2, cy - L.total / 2, z, Math.max(cx + p.size / 2, L.front), cy + L.total / 2 + end, z + p.h + top];
+    }
+    const left = p.label && p.labelSide === 'left' ? cellLabelW(p) + 0.4 : 0;
+    const back = p.label && p.labelSide === 'back' ? 0.6 : 0;
     return [cx - L.total / 2 - left, cy - p.size / 2 - back, z, cx + L.total / 2, Math.max(cy + p.size / 2, L.front), z + p.h + top];
   },
   screenBox(p) {
     // a front / back label starts at the row's left edge and may run past its right edge
-    if (!p.label || p.labelSide === 'left') return null;
+    if (!p.label || (p.labelSide === 'left' && !p.vertical)) return null;
     const [cx, cy, z] = xyz(p.at);
     const L = cellLayout(p);
-    const w = (textWidth(String(p.label).toUpperCase(), 12) * 1.12) / U;
-    const ly = p.labelSide === 'back' ? cy - p.size / 2 - 0.32 : L.rows.label;
-    const x0 = cx - L.total / 2;
-    const pts = [P(x0, ly - 0.2, z), P(x0 + w, ly - 0.2, z), P(x0, ly + 0.2, z), P(x0 + w, ly + 0.2, z)];
+    const w = cellLabelW(p);
+    let pts;
+    if (p.vertical) {
+      const ly = cy + L.total / 2 + 0.45, x0 = cx - p.size / 2;
+      pts = [P(x0, ly - 0.2, z), P(x0 + w, ly - 0.2, z), P(x0, ly + 0.2, z), P(x0 + w, ly + 0.2, z)];
+    } else {
+      const ly = p.labelSide === 'back' ? cy - p.size / 2 - 0.32 : L.rows.label;
+      const x0 = cx - L.total / 2;
+      pts = [P(x0, ly - 0.2, z), P(x0 + w, ly - 0.2, z), P(x0, ly + 0.2, z), P(x0 + w, ly + 0.2, z)];
+    }
     const xs = pts.map((q) => q[0]), ys = pts.map((q) => q[1]);
     return [Math.min(...xs), Math.min(...ys), Math.max(...xs), Math.max(...ys)];
   },
   anchor(p, ref) {
-    if (ref.cell === undefined) return null;
-    const [, cy, z] = xyz(p.at);
+    const [, , z] = xyz(p.at);
     const L = cellLayout(p);
     const n = L.vals.length;
     if (!n) return null;
+    if (ref.edge !== undefined) {
+      const k = ref.edge < 0 ? n + 1 + ref.edge : ref.edge;
+      return [...cmap(p, boundaryAt(L, k), L.cc), z + p.h];
+    }
+    if (ref.cell === undefined) return null;
     const i = Math.max(0, Math.min(n - 1, ref.cell < 0 ? n + ref.cell : ref.cell));
-    return [cellMid(L, i), cy, z + p.h];
+    return [...cmap(p, cellMid(L, i), L.cc), z + p.h];
   },
   render(p, ctx) {
     const [cx, cy, z] = xyz(p.at);
     const L = cellLayout(p);
-    const { vals, widths, mids, total, fs, rows } = L;
+    const { vals, widths, mids, total, fs, rows, cc } = L;
     const n = vals.length;
     const hl = highlightSet(p.highlight);
-    const ink = ctx.stage.floorInk;
+    const vert = !!p.vertical;
+    const ink = ctx.floorInk ? ctx.floorInk(...cmap(p, L.ca, rows.idx ?? cc + p.size / 2 + 0.3), z, p.id) : ctx.stage.floorInk;
     const out = [];
+    const at = (u, v) => cmap(p, u, v);
     vals.forEach((v, i) => {
       const cell = typeof v === 'object' && v ? v : { v };
       const w = widths[i];
@@ -289,24 +379,28 @@ export const cells = {
       const on = hl.has(i);
       const faint = (cell.dim || cell.empty) && !on;
       const idxLabel = cell.index ?? (Array.isArray(p.indices) ? p.indices[i] : i);
+      const [ix, iy] = at(mx, rows.idx);
       const index = p.indices && !p.boundaries && (
-        <FaceText face="top" x={mx} y={rows.idx} z={z} size={11} weight={700} fill={ink} anchor="middle" mono opacity={faint ? 0.5 : 1}>
+        <FaceText face="top" x={ix} y={iy} z={z} size={11} weight={700} fill={ink} anchor="middle" mono opacity={faint ? 0.5 : 1}>
           {idxLabel}
         </FaceText>
       );
+      const [nx, ny] = at(mx, rows.neg);
       const neg = p.negIndices && !p.boundaries && (
-        <FaceText face="top" x={mx} y={rows.neg} z={z} size={10.5} weight={650} fill={ink} anchor="middle" mono opacity={faint ? 0.4 : 0.72}>
+        <FaceText face="top" x={nx} y={ny} z={z} size={10.5} weight={650} fill={ink} anchor="middle" mono opacity={faint ? 0.4 : 0.72}>
           {i - n}
         </FaceText>
       );
+      const [bx, by] = at(mx, cc);
+      const bw = vert ? p.size : w, bd = vert ? w : p.size;
       if (cell.empty && !on) {
         // spare capacity: a dashed outline on the floor, no block
-        const d = pathOf(rrect(mx, cy, w, p.size, 0.1, 3).map((q) => P(q[0], q[1], z)));
+        const d = pathOf(rrect(bx, by, bw, bd, 0.1, 3).map((q) => P(q[0], q[1], z)));
         out.push(
           <g key={i} opacity={g}>
             <path d={d} fill={ctx.stage.halo} fillOpacity={0.5} stroke={ink} strokeOpacity={0.55} strokeWidth={1.2} strokeDasharray="4 4" />
             {cellText(cell) !== '' && (
-              <FaceText face="top" x={mx} y={cy} z={z} size={fs} fill={ink} anchor="middle" mono={p.mono !== false} opacity={0.55}>{cellText(cell)}</FaceText>
+              <FaceText face="top" x={bx} y={by} z={z} size={fs} fill={ink} anchor="middle" mono={p.mono !== false} opacity={0.55}>{cellText(cell)}</FaceText>
             )}
             {index}
             {neg}
@@ -315,15 +409,16 @@ export const cells = {
         return;
       }
       const pal = palOf(on ? p.highlightColor : cell.color || (cell.dim ? 'gray' : p.color), ctx.theme);
+      const tink = inkOn(pal.top, pal.ink);
       const lift = (1 - g) * 0.9;
       out.push(
         <g key={i} opacity={g}>
           <g opacity={faint ? 0.45 : 1}>
-            <Block cx={mx} cy={cy} z={z + lift} w={w} d={p.size} h={p.h} r={0.1} pal={pal} ctx={ctx} sw={1.2} />
+            <Block cx={bx} cy={by} z={z + lift} w={bw} d={bd} h={p.h} r={0.1} pal={pal} ctx={ctx} sw={1.2} />
             {isOperator(cellText(cell)) ? (
-              <FaceText face="screen" x={mx} y={cy} z={z + lift + p.h} size={fs + 1} weight={800} fill={pal.ink} anchor="middle" mono={p.mono !== false}>{cellText(cell)}</FaceText>
+              <FaceText face="screen" x={bx} y={by} z={z + lift + p.h} size={fs + 1} weight={800} fill={tink} anchor="middle" mono={p.mono !== false}>{cellText(cell)}</FaceText>
             ) : (
-              <FaceText face="top" x={mx} y={cy} z={z + lift + p.h} size={fs} fill={pal.ink} anchor="middle" mono={p.mono !== false}>{cellText(cell)}</FaceText>
+              <FaceText face="top" x={bx} y={by} z={z + lift + p.h} size={fs} fill={tink} anchor="middle" mono={p.mono !== false}>{cellText(cell)}</FaceText>
             )}
           </g>
           {index}
@@ -335,30 +430,34 @@ export const cells = {
     const bounds = [];
     if (p.boundaries && n) {
       for (let k = 0; k <= n; k++) {
-        const bx = k === 0 ? mids[0] - widths[0] / 2 : k === n ? mids[n - 1] + widths[n - 1] / 2 : (mids[k - 1] + widths[k - 1] / 2 + mids[k] - widths[k] / 2) / 2;
-        const t0 = P(bx, cy + p.size / 2 + 0.04, z), t1 = P(bx, cy + p.size / 2 + 0.2, z);
+        const bu = boundaryAt(L, k);
+        const t0 = P(...at(bu, cc + p.size / 2 + 0.04), z), t1 = P(...at(bu, cc + p.size / 2 + 0.2), z);
         bounds.push(
           <g key={'b' + k}>
             <path d={`M${fmt(t0[0])} ${fmt(t0[1])}L${fmt(t1[0])} ${fmt(t1[1])}`} stroke={ink} strokeWidth={1.4} strokeLinecap="round" />
             {p.indices && (
-              <FaceText face="top" x={bx} y={rows.idx} z={z} size={11} weight={750} fill={ink} anchor="middle" mono>{k}</FaceText>
+              <FaceText face="top" x={at(bu, rows.idx)[0]} y={at(bu, rows.idx)[1]} z={z} size={11} weight={750} fill={ink} anchor="middle" mono>{k}</FaceText>
             )}
             {p.negIndices && k < n && (
-              <FaceText face="top" x={bx} y={rows.neg} z={z} size={10.5} weight={650} fill={ink} anchor="middle" mono opacity={0.72}>{k - n}</FaceText>
+              <FaceText face="top" x={at(bu, rows.neg)[0]} y={at(bu, rows.neg)[1]} z={z} size={10.5} weight={650} fill={ink} anchor="middle" mono opacity={0.72}>{k - n}</FaceText>
             )}
           </g>,
         );
       }
     }
-    const side = p.labelSide ?? 'front';
+    const side = vert ? 'end' : p.labelSide ?? 'front';
     let label = null;
     if (p.label) {
-      if (side === 'left')
-        label = <FaceText face="top" x={cx - total / 2 - 0.5} y={cy} z={z} size={12} weight={750} fill={ink} anchor="end" upper>{p.label}</FaceText>;
+      const look = cellLabelLook(p);
+      const common = { face: 'top', z, size: look.mono ? 12.5 : 12, fill: ink, mono: look.mono, upper: !!look.style };
+      if (side === 'end')
+        label = <FaceText {...common} x={cx - p.size / 2} y={cy + total / 2 + 0.45} weight={750}>{p.label}</FaceText>;
+      else if (side === 'left')
+        label = <FaceText {...common} x={cx - total / 2 - 0.5} y={cy} weight={750} anchor="end">{p.label}</FaceText>;
       else if (side === 'back')
-        label = <FaceText face="top" x={cx - total / 2} y={cy - p.size / 2 - 0.32} z={z} size={12} weight={700} fill={ink} upper>{p.label}</FaceText>;
+        label = <FaceText {...common} x={cx - total / 2} y={cy - p.size / 2 - 0.32} weight={700}>{p.label}</FaceText>;
       else
-        label = <FaceText face="top" x={cx - total / 2} y={rows.label} z={z} size={12} weight={750} fill={ink} upper>{p.label}</FaceText>;
+        label = <FaceText {...common} x={cx - total / 2} y={rows.label} weight={750}>{p.label}</FaceText>;
     }
     return (
       <g>
@@ -372,7 +471,7 @@ export const cells = {
   overlay(p, ctx) {
     const spans = spansOf(p);
     if (!spans.length) return null;
-    const [, cy, z] = xyz(p.at);
+    const [, , z] = xyz(p.at);
     const L = cellLayout(p);
     const zt = z + p.h;
     return (
@@ -382,16 +481,22 @@ export const cells = {
           if (!e) return null;
           const pal = palOf(sp.color || 'accent', ctx.theme);
           const zb = zt + 0.42 + (sp.level ?? 0) * 0.45;
-          const yb = cy - p.size / 2 + 0.08;
-          const x0 = e[0] + 0.06, x1 = e[1] - 0.06;
-          const pts = [P(x0, yb, zt + 0.14), P(x0, yb, zb), P(x1, yb, zb), P(x1, yb, zt + 0.14)];
-          const [mx, my] = P((x0 + x1) / 2, yb, zb);
+          const vb = L.cc - p.size / 2 + 0.08;
+          const u0 = e[0] + 0.06, u1 = e[1] - 0.06;
+          const W = (u, v, zz) => P(...cmap(p, u, v), zz);
+          const pts = [W(u0, vb, zt + 0.14), W(u0, vb, zb), W(u1, vb, zb), W(u1, vb, zt + 0.14)];
+          const [mx, my] = W((u0 + u1) / 2, vb, zb);
+          const [ox, oy] = sp.labelOffset ?? [0, 0];
+          const ls = sp.labelSide ?? 'above';
+          const lp = ls === 'left' ? { x: pts[1][0] - 6, y: pts[1][1], a: 'end', b: 'central' }
+            : ls === 'right' ? { x: pts[2][0] + 6, y: pts[2][1], a: 'start', b: 'central' }
+            : { x: mx, y: my - 10, a: 'middle', b: undefined };
           return (
             <g key={k}>
               <path d={pathOf(pts, false)} fill="none" stroke={ctx.stage.halo} strokeWidth={5} strokeLinejoin="round" strokeLinecap="round" />
               <path d={pathOf(pts, false)} fill="none" stroke={pal.deep} strokeWidth={2.2} strokeLinejoin="round" strokeLinecap="round" />
               {sp.label && (
-                <text x={mx} y={my - 10} fontSize={12.5} fontWeight={750} fill={pal.deep} textAnchor="middle" fontFamily={MONO}
+                <text x={lp.x + ox} y={lp.y + oy} fontSize={12.5} fontWeight={750} fill={pal.deep} textAnchor={lp.a} dominantBaseline={lp.b} fontFamily={MONO}
                   paintOrder="stroke" stroke={ctx.stage.halo} strokeWidth={4} strokeLinejoin="round">
                   {sp.label}
                 </text>
@@ -403,7 +508,6 @@ export const cells = {
     );
   },
 };
-
 /* ───────────────────────── machine ───────────────────────── */
 export const machine = {
   defaults: { w: 3.2, d: 3.2, h: 0.7, color: 'sand', chipColor: 'dark', chipLabel: 'PVM', busy: false, labelSize: 18 },
@@ -428,6 +532,9 @@ export const machine = {
       const c1 = P(cx + cw / 2, py, zt + 0.04), c2 = P(cx + cw / 2 + 0.16, py, zt + 0.02);
       pins.push(<path key={'b' + i} d={`M${fmt(c1[0])} ${fmt(c1[1])}L${fmt(c2[0])} ${fmt(c2[1])}`} />);
     }
+    // 1–2 characters or symbols (✓ ⇄ #) stand upright and large: skewed small on the top face they garble
+    const cl = String(p.chipLabel ?? '');
+    const symbolic = cl.length > 0 && (cl.trim().length <= 2 || /[^\x20-\x7e]/.test(cl) && cl.length <= 3);
     const ringR = Math.min(p.w, p.d) * 0.43;
     const [rx0, ry0] = P(cx, cy, zt);
     const rx = ringR * U * C * Math.SQRT2, ry = ringR * U * S * Math.SQRT2;
@@ -445,7 +552,11 @@ export const machine = {
         )}
         <g stroke="#cfc6bf" strokeWidth={1.6} strokeLinecap="round">{pins}</g>
         <Block cx={cx} cy={cy} z={zt} w={cw} d={cd} h={ch} r={0.08} pal={chipPal} ctx={ctx} shadow={false} sw={1.2} />
-        <FaceText face="top" x={cx} y={cy} z={zt + ch} size={Math.min(20, cw * U * 0.22)} weight={800} fill={chipPal.ink} anchor="middle" spacing="0.04em">{p.chipLabel}</FaceText>
+        {symbolic ? (
+          <FaceText face="screen" x={cx} y={cy} z={zt + ch} size={Math.min(26, cw * U * 0.42)} weight={800} fill={chipPal.ink} anchor="middle" family={SYMBOL_FONT}>{p.chipLabel}</FaceText>
+        ) : (
+          <FaceText face="top" x={cx} y={cy} z={zt + ch} size={Math.min(20, cw * U * 0.22, (cw * U * 0.92) / Math.max(1, textWidth(p.chipLabel ?? '', 1) * 1.05))} weight={800} fill={chipPal.ink} anchor="middle" spacing="0.04em" family={SYMBOL_FONT}>{p.chipLabel}</FaceText>
+        )}
         <FaceText face="front" x={cx - p.w / 2 + 0.38} y={cy + p.d / 2} z={z + p.h / 2} size={fs} fill={base.ink}>{p.label}</FaceText>
         <circle cx={led[0]} cy={led[1]} r={3.2} fill={p.busy ? '#57c46a' : '#9b958f'} className={p.busy ? 'pv-blink' : undefined} stroke={base.line} strokeWidth={0.8} />
         {p.sub && (
@@ -505,7 +616,7 @@ export const disk = {
         {p.busy && <ellipse className="pv-spin" cx={sx0} cy={ytop} rx={rx * 0.62} ry={ry * 0.62} fill="none" stroke="#8f8b87" strokeWidth={1.4} strokeDasharray="5 6" />}
         <circle cx={sx0} cy={ytop} r={2.6} fill={pal.line} />
         {p.label && (
-          <FaceText face="top" x={cx} y={cy + p.r + 0.42} z={z} size={13} weight={700} fill={ctx.stage.floorInk} anchor="middle">{p.label}</FaceText>
+          <FaceText face="top" x={cx} y={cy + p.r + 0.42} z={z} size={13} weight={700} fill={ctx.floorInk ? ctx.floorInk(cx, cy + p.r + 0.42, z, p.id) : ctx.stage.floorInk} anchor="middle">{p.label}</FaceText>
         )}
       </g>
     );
@@ -525,11 +636,12 @@ export const zone = {
     const [cx, cy, z] = xyz(p.at);
     const pal = p.color;
     const d = pathOf(rrect(cx, cy, p.w, p.d, p.r, 6).map((q) => P(q[0], q[1], z)));
+    const look = titleLook(p.label, p.labelCase);
     return (
       <g>
         <path d={d} fill={pal.top} fillOpacity={p.fill} stroke={pal.deep} strokeOpacity={0.75} strokeWidth={1.6} strokeDasharray={p.dashed ? '7 6' : undefined} strokeLinejoin="round" />
         {p.label && (
-          <FaceText face="top" x={cx - p.w / 2 + 0.35} y={cy + p.d / 2 - 0.38} z={z} size={12.5} weight={750} fill={pal.deep} upper>{p.label}</FaceText>
+          <FaceText face="top" x={cx - p.w / 2 + 0.35} y={cy + p.d / 2 - 0.38} z={z} size={p.fontSize ?? (look.mono ? 13 : 12.5)} weight={750} fill={pal.deep} upper={!!look.style} mono={look.mono}>{p.label}</FaceText>
         )}
       </g>
     );

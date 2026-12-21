@@ -2,7 +2,7 @@
 // Panels stand in the x–z plane and face +y (toward the lower-left of the screen),
 // so their text reads along the x axis. Put them toward the back of a scene.
 import { P, U, C, rrect, textWidth, fmt, pathOf } from '../iso.js';
-import { pal as palOf } from '../palette.js';
+import { pal as palOf, inkOn } from '../palette.js';
 import { tokenizeLines } from '../../lib/pyhighlight.js';
 import { Prism, Block, FaceText, FrontPlane, Billboard, revealOf, growOf, asArray, highlightSet, titleLook, MONO } from './common.jsx';
 
@@ -76,6 +76,8 @@ function Panel({ cx, cy, z, w, H, depth, pal, ctx, children, foot = true, lift =
 
 /* ───────────────────────── table ───────────────────────── */
 const rowKV = (row) => (Array.isArray(row) ? row : [row.k ?? row.key, row.v ?? row.value]);
+/** Per-row options: `[k, v, { dim, color }]` or `{ k, v, dim, color }`. */
+const rowOpts = (row) => (Array.isArray(row) ? (row[2] && typeof row[2] === 'object' ? row[2] : {}) : row || {});
 const tableH = (p) => (p.title ? p.titleH : 0.12) + Math.max(1, asArray(p.rows).length, p.minRows || 0) * p.rowH + 0.24;
 const tableGeom = (p) => {
   const rows = asArray(p.rows);
@@ -103,13 +105,22 @@ export const table = {
     return panelScreen(cx, cy, z, tableGeom(p).w, p.depth, tableH(p) + 0.1);
   },
   anchor(p, ref) {
-    if (ref.row === undefined) return null;
     const [cx, cy, z] = xyz(p.at);
     const { rows, w } = tableGeom(p);
+    const top = z + 0.1 + tableH(p);
+    if (ref.row === undefined) {
+      // { id, side: 'top' | 'bottom' } → the middle of the panel's top / bottom edge
+      if (ref.side === 'top') return panelPoint(cx, cy, w, p.depth, 0.5, top + 0.06);
+      if (ref.side === 'bottom') return panelPoint(cx, cy, w, p.depth, 0.5, z + 0.1);
+      return null;
+    }
     let i = typeof ref.row === 'number' ? ref.row : rows.findIndex((r) => rowKV(r)[0] === ref.row);
     if (i < 0) i += typeof ref.row === 'number' ? rows.length : 1;
     const th = p.title ? p.titleH : 0.12;
-    const zz = z + 0.1 + tableH(p) - (th + 6 / U + (i + 0.5) * p.rowH);
+    const zz = top - (th + 6 / U + (i + 0.5) * p.rowH);
+    // side 'top' / 'bottom': the middle of the row's upper / lower edge
+    if (ref.side === 'top') return panelPoint(cx, cy, w, p.depth, 0.5, zz + p.rowH / 2);
+    if (ref.side === 'bottom') return panelPoint(cx, cy, w, p.depth, 0.5, zz - p.rowH / 2);
     return panelPoint(cx, cy, w, p.depth, ref.side === 'left' ? 0 : 1, zz);
   },
   render(p, ctx) {
@@ -120,7 +131,8 @@ export const table = {
     const W = w * U, th = p.title ? p.titleH * U : 0.12 * U, rh = p.rowH * U;
     const tl = titleLook(p.title, p.titleCase);
     const hl = highlightSet(p.highlight);
-    const accent = palOf('accent', ctx.theme);
+    const accent = palOf(p.highlightColor || 'accent', ctx.theme);
+    const hiInk = p.highlightColor && p.highlightColor !== 'accent' ? inkOn(accent.top, accent.ink) : '#fff';
     return (
       <Panel cx={cx} cy={cy} z={z} w={w} H={tableH(p)} depth={p.depth} pal={body} ctx={ctx}>
         {p.title && (
@@ -137,14 +149,17 @@ export const table = {
           if (g <= 0.001) return null;
           const y = th + 6 + i * rh;
           const on = hl.has(i) || hl.has(k);
+          const o = rowOpts(row);
+          const rp = !on && o.color ? palOf(o.color, ctx.theme) : null;
           return (
-            <g key={i} opacity={g} transform={g < 1 ? `translate(${fmt((1 - g) * -18)},0)` : undefined}>
-              {i % 2 === 0 && !on && <rect x={4} y={y + 1} width={W - 8} height={rh - 2} rx={4} fill={body.right} opacity={0.55} />}
+            <g key={i} opacity={g * (o.dim && !on ? 0.42 : 1)} transform={g < 1 ? `translate(${fmt((1 - g) * -18)},0)` : undefined}>
+              {i % 2 === 0 && !on && !rp && <rect x={4} y={y + 1} width={W - 8} height={rh - 2} rx={4} fill={body.right} opacity={0.55} />}
+              {rp && <rect x={3} y={y + 1} width={W - 6} height={rh - 2} rx={5} fill={rp.top} />}
               {on && <rect x={3} y={y + 1} width={W - 6} height={rh - 2} rx={5} fill={accent.top} />}
-              <text x={11} y={y + rh / 2} fontFamily={MONO} fontSize={fs} fontWeight={700} fill={on ? '#fff' : '#8a5a40'} dominantBaseline="central">
+              <text x={11} y={y + rh / 2} fontFamily={MONO} fontSize={fs} fontWeight={700} fill={on ? hiInk : rp ? rp.ink : '#8a5a40'} dominantBaseline="central">
                 {k}
               </text>
-              <text x={keyW} y={y + rh / 2} fontFamily={MONO} fontSize={fs} fontWeight={600} fill={on ? '#fff' : '#2a221d'} dominantBaseline="central" xmlSpace="preserve">
+              <text x={keyW} y={y + rh / 2} fontFamily={MONO} fontSize={fs} fontWeight={600} fill={on ? hiInk : rp ? rp.ink : '#2a221d'} dominantBaseline="central" xmlSpace="preserve">
                 {v}
               </text>
             </g>
@@ -345,6 +360,11 @@ export const screen = {
 };
 
 /* ───────────────────────── file ───────────────────────── */
+/** Floor-label ink: `labelColor` (palette name → its deep tone, or #hex), else contrast-aware. */
+function labelInk(p, ctx, x, y, z) {
+  if (p.labelColor) return typeof p.labelColor === 'string' && p.labelColor[0] === '#' ? p.labelColor : palOf(p.labelColor, ctx.theme).deep;
+  return ctx.floorInk ? ctx.floorInk(x, y, z, p.id) : ctx.stage.floorInk;
+}
 export const file = {
   defaults: { w: 1.35, h: 1.75, depth: 0.08, color: 'paper' },
   bounds(p) {
@@ -386,7 +406,7 @@ export const file = {
             {kind.toUpperCase()}
           </text>
         </FrontPlane>
-        <FaceText face="top" x={cx} y={cy + 0.55} z={z} size={13} weight={700} fill={ctx.stage.floorInk} anchor="middle" mono>
+        <FaceText face="top" x={cx} y={cy + 0.55} z={z} size={13} weight={700} fill={labelInk(p, ctx, cx, cy + 0.55, z)} anchor="middle" mono>
           {p.label ?? name}
         </FaceText>
       </g>

@@ -7,7 +7,7 @@
 // loops while the step is shown. See docs/AUTHORING.md for the full API.
 import { useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
 import { P, U, C, S, fmt, pathOf, rrect, easeInOut } from './iso.js';
-import { STAGE, pal } from './palette.js';
+import { STAGE, pal, floorInkOn, contrast } from './palette.js';
 import { LINK, normalize, interp, indexTimeline, applyTimeline, fitBoxOf, fitView, topOf, boundsOf, refId, anchorOf, linkPoints, placeLinkLabel, panelBoxes, refKey, TRANSITION_MS } from './engine.js';
 
 const fitCache = new WeakMap();
@@ -152,6 +152,12 @@ export default function Scene({ scene, sceneKey, theme = 'light', paused = false
     },
     get: (id) => lookup.get(id),
     lookup,
+    /**
+     * Ink for small text painted flat at world point (x, y, z): on the bare floor the stage's
+     * floor ink; on top of a raised surface (a slab, a tray, a box…) an ink that contrasts with
+     * that surface's top color — light slabs stay light in the dark theme.
+     */
+    floorInk: (x, y, z, selfId) => surfaceInk(x, y, z, selfId, frame, stage),
     refKey,
     /** Screen boxes link labels keep clear of (upright panels, diamond pills). */
     panels: () => (panels ??= panelBoxes(frame)),
@@ -226,6 +232,20 @@ export default function Scene({ scene, sceneKey, theme = 'light', paused = false
       </svg>
     </div>
   );
+}
+
+const SURFACES = new Set(['slab', 'box', 'machine', 'disk', 'stack', 'chip']);
+function surfaceInk(x, y, z, selfId, frame, stage) {
+  if (!(z > 0.03)) return stage.floorInk;
+  let best = null;
+  for (const { it, props } of frame) {
+    if (it.id === selfId || !SURFACES.has(it.type) || !props.color || typeof props.color !== 'object') continue;
+    const b = boundsOf(it, props);
+    if (!b || Math.abs(b[5] - z) > 0.12) continue;
+    if (x < b[0] - 0.05 || x > b[3] + 0.05 || y < b[1] - 0.05 || y > b[4] + 0.05) continue;
+    if (!best || b[5] > best.z) best = { z: b[5], fill: props.color.top };
+  }
+  return best && contrast(best.fill, stage.floorInk) < 3 ? floorInkOn(best.fill) : stage.floorInk;
 }
 
 /** How visible a link end is: hidden / fading items count fully, faint ones only partly. */
@@ -331,10 +351,24 @@ LINK.overlay = linkLabel;
 function Link({ p, ctx }) {
   const pts = linkPoints(p, ctx.lookup);
   if (!pts) return null;
-  const d = pathOf(pts.map((q) => P(...q)), false);
+  const sp = pts.map((q) => P(...q));
+  const d = pathOf(sp, false);
   const st = ctx.stage;
   const color = p.color ? p.color.deep : null;
-  const marker = p.arrow ? (p.kind === 'pipe' ? 'url(#pv-arrow-wire)' : color ? 'url(#pv-arrow-accent)' : 'url(#pv-arrow)') : undefined;
+  const marker = p.arrow && p.kind === 'pipe' ? 'url(#pv-arrow-wire)' : undefined;
+  // arrowheads are drawn (not SVG markers) so they take the link's own color, whatever it is
+  let head = null;
+  if (p.arrow && p.kind !== 'pipe') {
+    const [bx, by] = sp[sp.length - 1];
+    let k = sp.length - 2;
+    while (k > 0 && Math.hypot(bx - sp[k][0], by - sp[k][1]) < 0.5) k--;
+    const [ax, ay] = sp[k];
+    const len = Math.hypot(bx - ax, by - ay) || 1;
+    const ux = (bx - ax) / len, uy = (by - ay) / len;
+    const tx = bx + ux * 2.5, ty = by + uy * 2.5, L = 11.3, W = 5;
+    const qx = tx - ux * L, qy = ty - uy * L;
+    head = <path d={`M${fmt(tx)} ${fmt(ty)}L${fmt(qx - uy * W)} ${fmt(qy + ux * W)}L${fmt(qx + uy * W)} ${fmt(qy - ux * W)}Z`} fill={color || (p.kind === 'flow' ? st.link : st.link)} />;
+  }
   let body;
   switch (p.kind) {
     case 'pipe':
@@ -350,16 +384,27 @@ function Link({ p, ctx }) {
     case 'flow':
       body = (
         <g strokeLinecap="round" fill="none">
-          <path d={d} stroke={color || st.link} strokeWidth={1.8} strokeDasharray="1.5 6" markerEnd={marker} />
+          <path d={d} stroke={color || st.link} strokeWidth={1.8} strokeDasharray="1.5 6" />
           <path className="pv-flow" d={d} stroke={color || '#c46c48'} strokeWidth={5.5} strokeDasharray="0.1 22" />
+          {head}
         </g>
       );
       break;
     case 'dashed':
-      body = <path className="pv-dash" d={d} fill="none" stroke={color || st.link} strokeWidth={1.8} strokeDasharray="7 6" strokeLinecap="round" markerEnd={marker} />;
+      body = (
+        <g>
+          <path className="pv-dash" d={d} fill="none" stroke={color || st.link} strokeWidth={1.8} strokeDasharray="7 6" strokeLinecap="round" />
+          {head}
+        </g>
+      );
       break;
     default:
-      body = <path d={d} fill="none" stroke={color || st.link} strokeWidth={1.8} strokeLinecap="round" strokeLinejoin="round" markerEnd={marker} />;
+      body = (
+        <g>
+          <path d={d} fill="none" stroke={color || st.link} strokeWidth={1.8} strokeLinecap="round" strokeLinejoin="round" />
+          {head}
+        </g>
+      );
   }
   return body;
 
