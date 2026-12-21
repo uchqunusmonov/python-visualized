@@ -639,7 +639,7 @@ const structureLesson = {
         ],
         links: [
           { id: 'l-pth', from: 'shelf', to: 'src', kind: 'dashed', arrow: true, label: '.pth → src/' },
-          { id: 'l-test', from: 'f-test', to: 'f-core', kind: 'flow', arrow: true, z: 1.6, label: 'imports' },
+          { id: 'l-test', from: 'f-test', to: 'f-core', kind: 'flow', arrow: true, z: 1.6, label: 'imports', layer: 1, labelAt: 0.12, labelOffset: [26, 4] },
         ],
         timeline: {
           tracks: [

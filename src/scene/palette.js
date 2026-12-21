@@ -79,6 +79,19 @@ export function inkOn(fill, preferred, min = 4.2) {
   if (preferred && parseHex(preferred) && parseHex(fill) && contrast(fill, preferred) >= min) return preferred;
   return contrast(fill, DARK_INK) >= contrast(fill, LIGHT_INK) ? DARK_INK : LIGHT_INK;
 }
+/**
+ * `color`, lightened (on a dark `bg`) or darkened (on a light one) just enough to reach contrast
+ * `min` against `bg` — keeps a palette tone recognisable while making it readable.
+ */
+export function readableOn(bg, color, min = 4.5) {
+  if (!parseHex(bg) || !parseHex(color) || contrast(bg, color) >= min) return color;
+  const toward = luminance(bg) < 0.4 ? '#ffffff' : '#000000';
+  for (let t = 0.1; t <= 1; t += 0.1) {
+    const c = mixHex(color, toward, t);
+    if (contrast(bg, c) >= min) return c;
+  }
+  return toward;
+}
 /** Muted ink for small floor text painted on a surface of color `fill`. */
 export function floorInkOn(fill) {
   return luminance(fill) > 0.35 ? '#6f5444' : '#d9c6b8';

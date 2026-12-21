@@ -1,6 +1,6 @@
 // Solid isometric primitives: slab, box, stack, chip, cells, machine, disk, zone.
-import { P, U, C, S, rrect, pathOf, textWidth, fmt } from '../iso.js';
-import { pal as palOf, inkOn } from '../palette.js';
+import { P, U, C, S, rrect, pathOf, textWidth, fmt, mixHex } from '../iso.js';
+import { pal as palOf, inkOn, readableOn } from '../palette.js';
 import { Prism, Block, FaceText, Billboard, revealOf, growOf, asArray, highlightSet, titleLook, MONO, SYMBOL_FONT } from './common.jsx';
 
 const xyz = (at) => [at?.[0] ?? 0, at?.[1] ?? 0, at?.[2] ?? 0];
@@ -44,6 +44,7 @@ export const slab = {
 
 /* ───────────────────────── box ───────────────────────── */
 export const box = {
+  inkOnBody: true,
   defaults: { w: 1, d: 1, h: 1, r: 0.1, color: 'peach', labelSize: 15 },
   bounds(p) {
     const [cx, cy, z] = xyz(p.at);
@@ -75,7 +76,8 @@ export const box = {
 /* ───────────────────────── stack ───────────────────────── */
 const layerOf = (L) => (typeof L === 'object' && L ? L : { label: L });
 export const stack = {
-  defaults: { w: 2.6, d: 1.6, layerH: 0.5, gap: 0.08, color: 'peach', layers: [], labelSize: 16, highlightColor: 'accent' },
+  inkOnBody: true,
+  defaults: { w: 2.6, d: 1.6, layerH: 0.5, gap: 0.08, color: 'peach', layers: [], labelSize: 16, highlightColor: 'accent', labelFace: 'front' },
   bounds(p) {
     const [cx, cy, z] = xyz(p.at);
     const n = Math.max(1, asArray(p.layers).length, p.minLayers || 0);
@@ -85,8 +87,10 @@ export const stack = {
     if (ref.layer === undefined) return null;
     const [cx, cy, z] = xyz(p.at);
     const n = asArray(p.layers).length;
-    if (!n) return null;
-    const i = Math.max(0, Math.min(n - 1, ref.layer < 0 ? n + ref.layer : ref.layer));
+    // a negative layer counts from the top; a layer at or above n is where the next ones will go
+    // (a call about to be pushed), so it is not clamped to the layers there are now
+    if (!n && ref.layer < 0) return null;
+    const i = ref.layer < 0 ? Math.max(0, n + ref.layer) : ref.layer;
     const step = p.layerH + p.gap;
     // right-hand edge of the layer's front face (tags and links read well from there)
     return [cx + p.w / 2, cy + p.d / 2, z + i * step + p.layerH / 2];
@@ -108,12 +112,19 @@ export const stack = {
       if (g <= 0.001) return null;
       const lift = (1 - g) * 1.4;
       const zz = z + i * step + lift;
-      // the label is centred on the front face and as large as the layer allows (fit to its width)
-      const lfs = Math.max(9.5, Math.min(fs, ((p.w - 0.36) * U) / Math.max(1, textWidth(lay.label ?? '', 1, !!p.mono) * 1.1)));
+      // the label is centred on the front face and as large as the layer allows: it may use the
+      // face's whole width (long call labels like `countdown(n=0)` used to shrink to ~9px)
+      const upright = p.labelFace === 'upright';
+      const room = (p.w - (upright ? 0.3 : 0.2)) * U * (upright ? C : 1);
+      const lfs = Math.max(upright ? 10 : 10.5, Math.min(fs, room / Math.max(1, textWidth(lay.label ?? '', 1, !!p.mono) * 1.02)));
       return (
         <g key={k} opacity={g}>
           <Block cx={cx} cy={cy} z={zz} w={p.w} d={p.d} h={p.layerH} r={0.1} pal={on ? { ...pal, line: ctx.stage.glow } : pal} ctx={ctx} shadow={i === 0} sw={on ? 2.4 : 1.4} />
-          <FaceText face="front" x={cx} y={cy + p.d / 2} z={zz + p.layerH / 2} size={lfs} weight={on ? 800 : 720} fill={inkOn(pal.left, pal.ink)} anchor="middle" mono={p.mono}>{lay.label}</FaceText>
+          {upright ? (
+            <FaceText face="screen" x={cx} y={cy + p.d / 2} z={zz + p.layerH / 2} size={lfs} weight={on ? 800 : 740} fill={inkOn(pal.left, pal.ink)} anchor="middle" mono={p.mono}>{lay.label}</FaceText>
+          ) : (
+            <FaceText face="front" x={cx} y={cy + p.d / 2} z={zz + p.layerH / 2} size={lfs} weight={on ? 800 : 720} fill={inkOn(pal.left, pal.ink)} anchor="middle" mono={p.mono}>{lay.label}</FaceText>
+          )}
           <FaceText face="side" x={cx + p.w / 2} y={cy} z={zz + p.layerH / 2} size={sfs(lay.sub)} weight={720} fill={inkOn(pal.right, pal.ink)} anchor="middle" mono>{lay.sub}</FaceText>
         </g>
       );
@@ -168,7 +179,10 @@ const pillGeom = (p) => {
   return { fs, ph, pw, cx, cy, z, sx, sy, x0: sx - pw / 2, y0: sy - 2 - PILL_T - ph };
 };
 export const chip = {
+  inkOnBody: true,
   defaults: { color: 'peach', face: 'top', size: 'md' },
+  /** Billboard pills stand upright at `at`: the scene draws them after whatever is behind them. */
+  upright: isPill,
   bounds(p) {
     const [cx, cy, z] = xyz(p.at);
     if (isPill(p)) {
@@ -274,6 +288,8 @@ const cellLayout = (p) => {
   if (label) { rows.label = y + 0.04; y += 0.34; }
   return { vals, widths, mids, total, fs, rows, ca, cc, front: Object.keys(rows).length ? y - 0.02 : y0 };
 };
+/** v of a `labelSide: 'back'` label: far enough behind the row that its raised top face doesn't hide it. */
+const backLabelV = (p, cc) => cc - p.size / 2 - (2 * p.h + 0.26);
 const spansOf = (p) => asArray(p.span).filter((s) => s && typeof s === 'object');
 /** u of the left edge of cell i (i = n → the right edge of the last cell); fractional i interpolates. */
 const cellEdge = (L, i) => {
@@ -316,6 +332,7 @@ const spanEdges = (L, sp) => {
   return [cellEdge(L, a), cellRight(L, b)];
 };
 export const cells = {
+  inkOnBody: true,
   defaults: { size: 0.9, gap: 0.1, h: 0.32, color: 'paper', highlightColor: 'accent', indices: true, values: [] },
   bounds(p) {
     const [cx, cy, z] = xyz(p.at);
@@ -326,7 +343,7 @@ export const cells = {
       return [cx - p.size / 2, cy - L.total / 2, z, Math.max(cx + p.size / 2, L.front), cy + L.total / 2 + end, z + p.h + top];
     }
     const left = p.label && p.labelSide === 'left' ? cellLabelW(p) + 0.4 : 0;
-    const back = p.label && p.labelSide === 'back' ? 0.6 : 0;
+    const back = p.label && p.labelSide === 'back' ? 2 * p.h + 0.5 : 0;
     return [cx - L.total / 2 - left, cy - p.size / 2 - back, z, cx + L.total / 2, Math.max(cy + p.size / 2, L.front), z + p.h + top];
   },
   screenBox(p) {
@@ -340,12 +357,19 @@ export const cells = {
       const ly = cy + L.total / 2 + 0.45, x0 = cx - p.size / 2;
       pts = [P(x0, ly - 0.2, z), P(x0 + w, ly - 0.2, z), P(x0, ly + 0.2, z), P(x0 + w, ly + 0.2, z)];
     } else {
-      const ly = p.labelSide === 'back' ? cy - p.size / 2 - 0.32 : L.rows.label;
+      const ly = p.labelSide === 'back' ? backLabelV(p, cy) : L.rows.label;
       const x0 = cx - L.total / 2;
       pts = [P(x0, ly - 0.2, z), P(x0 + w, ly - 0.2, z), P(x0, ly + 0.2, z), P(x0 + w, ly + 0.2, z)];
     }
     const xs = pts.map((q) => q[0]), ys = pts.map((q) => q[1]);
     return [Math.min(...xs), Math.min(...ys), Math.max(...xs), Math.max(...ys)];
+  },
+  /** A tag / bubble aimed at the whole row ends on the middle of its back top edge (clear of the cell text). */
+  aim(p) {
+    const [, , z] = xyz(p.at);
+    const L = cellLayout(p);
+    if (!L.vals.length) return null;
+    return [...cmap(p, L.ca, L.cc - p.size / 2), z + p.h];
   },
   anchor(p, ref) {
     const [, , z] = xyz(p.at);
@@ -455,16 +479,15 @@ export const cells = {
       else if (side === 'left')
         label = <FaceText {...common} x={cx - total / 2 - 0.5} y={cy} weight={750} anchor="end">{p.label}</FaceText>;
       else if (side === 'back')
-        label = <FaceText {...common} x={cx - total / 2} y={cy - p.size / 2 - 0.32} weight={700}>{p.label}</FaceText>;
+        label = <FaceText {...common} x={cx - total / 2} y={backLabelV(p, cy)} weight={700}>{p.label}</FaceText>;
       else
         label = <FaceText {...common} x={cx - total / 2} y={rows.label} weight={750}>{p.label}</FaceText>;
     }
     return (
       <g>
-        {side === 'back' && label}
         {out}
         {bounds}
-        {side !== 'back' && label}
+        {label}
       </g>
     );
   },
@@ -637,11 +660,18 @@ export const zone = {
     const pal = p.color;
     const d = pathOf(rrect(cx, cy, p.w, p.d, p.r, 6).map((q) => P(q[0], q[1], z)));
     const look = titleLook(p.label, p.labelCase);
+    // on the dark stage a pale tint at low opacity reads as a dark smudge: tint with the mid tone
+    // instead, a little stronger, and light the outline and the label up to a readable contrast
+    const dark = ctx.theme === 'dark';
+    const fill = dark ? pal.deep : pal.top;
+    const fillOp = dark ? Math.min(0.6, p.fill * 1.5) : p.fill;
+    const line = dark ? readableOn(ctx.stage.halo, pal.deep, 3) : pal.deep;
+    const ink = dark ? readableOn(mixHex(ctx.stage.halo, pal.deep, fillOp), pal.deep, 4.8) : pal.deep;
     return (
       <g>
-        <path d={d} fill={pal.top} fillOpacity={p.fill} stroke={pal.deep} strokeOpacity={0.75} strokeWidth={1.6} strokeDasharray={p.dashed ? '7 6' : undefined} strokeLinejoin="round" />
+        <path d={d} fill={fill} fillOpacity={fillOp} stroke={line} strokeOpacity={dark ? 0.85 : 0.75} strokeWidth={1.6} strokeDasharray={p.dashed ? '7 6' : undefined} strokeLinejoin="round" />
         {p.label && (
-          <FaceText face="top" x={cx - p.w / 2 + 0.35} y={cy + p.d / 2 - 0.38} z={z} size={p.fontSize ?? (look.mono ? 13 : 12.5)} weight={750} fill={pal.deep} upper={!!look.style} mono={look.mono}>{p.label}</FaceText>
+          <FaceText face="top" x={cx - p.w / 2 + 0.35} y={cy + p.d / 2 - 0.38} z={z} size={p.fontSize ?? (look.mono ? 13 : 12.5)} weight={750} fill={ink} upper={!!look.style} mono={look.mono}>{p.label}</FaceText>
         )}
       </g>
     );

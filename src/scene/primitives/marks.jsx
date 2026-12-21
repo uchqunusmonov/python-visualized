@@ -24,13 +24,18 @@ export const tag = {
     const b = tagBox(p);
     return [b.x0, b.y0, b.x1, b.sy + 4];
   },
+  /** Link labels keep clear of the pill (not of the thin stem below it). */
+  labelAvoid(p) {
+    const b = tagBox(p);
+    return [[b.x0, b.y0, b.x1, b.y1]];
+  },
   render(p, ctx) {
     const b = tagBox(p);
     const pal = p.color;
     let string = null;
     // `to` may be an id or a sub-part ({ id, cell | line | layer | node | row }); when it
     // changes (between steps or on the timeline) the string glides to the new target.
-    const target = p.to ? ctx.glide('tag:' + p.id, ctx.refKey(p.to), ctx.anchor(p.to)) : p.toPoint ? xyz(p.toPoint) : null;
+    const target = p.to ? ctx.glide('tag:' + p.id, ctx.refKey(p.to), ctx.aim(p.to)) : p.toPoint ? xyz(p.toPoint) : null;
     if (target) {
       const [tx, ty] = P(...target);
       const fromRight = tx >= b.sx;
@@ -185,16 +190,26 @@ export const bubble = {
     return [x, y, z, x, y, z];
   },
   screenBox(p) {
-    if (!p.at) return null; // anchored with `to` only: placed at render time
+    if (p.to || !p.at) return null; // anchored with `to`: measured by anchoredBox (the camera needs the anchor)
     const b = bubbleBox(p);
     return [Math.min(b.x0, b.ax), Math.min(b.y0, b.ay), Math.max(b.x1, b.ax), Math.max(b.y1, b.ay)];
   },
+  /** Screen box of a bubble whose leader points at `to` (`anchor` resolves references). */
+  anchoredBox(p, anchor) {
+    const pt = p.to ? anchor(p.to) : null;
+    if (!pt) return null;
+    const b = bubbleBox(p, pt);
+    return [Math.min(b.x0, b.ax), Math.min(b.y0, b.ay), Math.max(b.x1, b.ax), Math.max(b.y1, b.ay)];
+  },
   render(p, ctx) {
-    const b = bubbleBox(p, p.to ? ctx.glide('bubble:' + p.id, ctx.refKey(p.to), ctx.anchor(p.to)) : null);
+    const b = bubbleBox(p, p.to ? ctx.glide('bubble:' + p.id, ctx.refKey(p.to), ctx.aim(p.to)) : null);
     const accent = p.tone === 'accent';
     const dark = p.tone === 'dark';
-    const fill = accent ? '#cf7b57' : dark ? '#2d2522' : ctx.stage.bubble;
-    const stroke = accent ? '#b9643f' : dark ? '#2d2522' : ctx.stage.bubbleLine;
+    // 'dark' on the dark stage: a raised charcoal plate with a light rim (the light-theme fill
+    // would sink into the floor)
+    const night = ctx.theme === 'dark';
+    const fill = accent ? '#cf7b57' : dark ? (night ? '#4a3f3a' : '#2d2522') : ctx.stage.bubble;
+    const stroke = accent ? '#b9643f' : dark ? (night ? '#b8a294' : '#2d2522') : ctx.stage.bubbleLine;
     const ink = accent || dark ? '#fff8f2' : ctx.stage.ink;
     // leader leaves from the bubble edge nearest the anchor
     const lx = Math.max(b.x0 + 14, Math.min(b.x1 - 14, b.ax));
@@ -204,7 +219,7 @@ export const bubble = {
         <line x1={lx} y1={ly} x2={b.ax} y2={b.ay} stroke={accent ? '#b9643f' : '#8f7465'} strokeWidth={1.5} />
         <circle cx={b.ax} cy={b.ay} r={3.6} fill={accent ? '#b9643f' : '#8f7465'} />
         <g filter="url(#pv-lift)">
-          <rect x={b.x0} y={b.y0} width={b.w} height={b.h} rx={Math.min(18, b.h / 2)} fill={fill} stroke={stroke} strokeWidth={1.6} />
+          <rect x={b.x0} y={b.y0} width={b.w} height={b.h} rx={Math.min(18, b.h / 2)} fill={fill} stroke={stroke} strokeWidth={dark && night ? 1.8 : 1.6} />
         </g>
         {b.lines.map((l, i) => (
           <text key={i} x={b.cx} y={b.y0 + 8 + b.fs * 0.65 + i * b.fs * 1.3} fontSize={b.fs} fontWeight={600} fill={ink} textAnchor="middle" dominantBaseline="central">

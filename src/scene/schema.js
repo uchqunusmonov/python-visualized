@@ -9,7 +9,7 @@ export const COMMON_PROPS = ['id', 'type', 'at', 'color', 'opacity', 'layer', 'd
 export const PRIMITIVES = {
   slab: { required: [], props: ['w', 'd', 'h', 'r', 'label', 'labelFace', 'labelSize', 'labelAlign', 'caption'] },
   box: { required: [], props: ['w', 'd', 'h', 'r', 'label', 'sub', 'title', 'topText', 'labelSize', 'mono'] },
-  stack: { required: ['layers'], props: ['w', 'd', 'layerH', 'gap', 'title', 'base', 'reveal', 'labelSize', 'mono', 'minLayers', 'highlight', 'highlightColor'] },
+  stack: { required: ['layers'], props: ['w', 'd', 'layerH', 'gap', 'title', 'base', 'reveal', 'labelSize', 'labelFace', 'mono', 'minLayers', 'highlight', 'highlightColor'] },
   chip: { required: ['text'], props: ['face', 'size', 'w', 'd', 'h', 'mono', 'title', 'upright'] },
   caption: { required: ['text'], props: ['size', 'weight', 'mono', 'plate', 'offset', 'anchor'] },
   tag: { required: ['name'], props: ['to', 'toPoint', 'lift', 'note', 'mono', 'stem', 'dashed', 'curve'] },
@@ -33,7 +33,7 @@ export const PRIMITIVES = {
 export const ALIASES = { cpu: 'machine', pvm: 'machine', document: 'file', name: 'tag', callout: 'bubble', db: 'disk' };
 
 export const LINK_KINDS = ['line', 'dashed', 'flow', 'pipe'];
-export const LINK_PROPS = ['id', 'from', 'to', 'kind', 'route', 'via', 'drop', 'label', 'z', 'arrow', 'color', 'opacity', 'visible'];
+export const LINK_PROPS = ['id', 'from', 'to', 'kind', 'route', 'via', 'drop', 'label', 'labelAt', 'labelOffset', 'z', 'arrow', 'color', 'opacity', 'visible', 'layer'];
 
 /** Sub-part keys an anchor reference may use: { id, cell | line | layer | node | row | col | side }. */
 export const ANCHOR_KEYS = ['id', 'cell', 'edge', 'line', 'layer', 'node', 'row', 'col', 'side', 'offset'];

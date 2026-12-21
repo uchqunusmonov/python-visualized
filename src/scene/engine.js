@@ -3,7 +3,7 @@
 //  - interp():    deep tween between two prop sets (numbers, #hex colors, arrays, objects)
 //  - timeline:    pure function of time → prop overrides for each item
 //  - viewOf():    bounding box of the scene in screen units (for the camera)
-import { P, mixHex, parseHex, easeInOut, easeOut, U, textWidth } from './iso.js';
+import { P, mixHex, parseHex, easeInOut, easeOut, U, textWidth, hull } from './iso.js';
 import { pal } from './palette.js';
 import { REGISTRY, resolveType } from './primitives/index.js';
 import { ANCHOR_KEYS } from './schema.js';
@@ -44,7 +44,9 @@ export function normalize(scene, theme) {
     props._vis = 1;
     // links whose ends attach to a sub-part (a cell, a code line…) are drawn above the items
     const anchored = isLink && [raw.from, raw.to].some((r) => r && typeof r === 'object' && !Array.isArray(r));
-    items.set(id, { id, type, prim, layer: raw.layer ?? (anchored ? 5 : prim.layer ?? 0), props });
+    const layer = raw.layer ?? (anchored ? 5 : prim.layer ?? 0);
+    if (isLink) props._under = layer < 0; // drawn under the items: parts of it can be hidden
+    items.set(id, { id, type, prim, layer, props });
   };
   (scene?.items || []).forEach((r) => add(r, false));
   (scene?.links || []).forEach((r) => add(r, true));
@@ -87,7 +89,9 @@ const asRanges = (r) => (Array.isArray(r) ? r.filter((q) => Array.isArray(q) && 
 function resolveTrack(tr, statics) {
   const pt = (ref) => (Array.isArray(ref) ? ref : anchorOf(ref, statics));
   const isRef = (v) => v && !Array.isArray(v) && (typeof v === 'string' || typeof v === 'object');
-  if (tr.do === 'move' && Array.isArray(tr.path) && tr.path.some(isRef)) return { ...tr, path: tr.path.map(pt).filter(Boolean) };
+  // `refPath` keeps the references: the scene re-resolves them each frame against the items as
+  // the timeline has them then (a stack's layers grown by a steps track…); `path` is the fallback
+  if (tr.do === 'move' && Array.isArray(tr.path) && tr.path.some(isRef)) return { ...tr, refPath: tr.path, path: tr.path.map(pt).filter(Boolean) };
   if (tr.prop === 'at') {
     if (tr.do === 'tween' && (isRef(tr.to) || isRef(tr.from))) return { ...tr, to: pt(tr.to) ?? tr.to, from: tr.from === undefined ? undefined : pt(tr.from) ?? tr.from };
     if (tr.do === 'set' && isRef(tr.value)) return { ...tr, value: pt(tr.value) ?? tr.value };
@@ -180,12 +184,17 @@ function along(path, f) {
 
 const EASES = { linear: (t) => t, inOut: easeInOut, out: easeOut, in: (t) => t * t * t };
 
-function trackValue(tr, t, base, theme) {
+function trackValue(tr, t, base, theme, resolve) {
   const raw = Math.max(0, Math.min(1, (t - tr.at) / (tr.dur || 1)));
   const f = (EASES[tr.ease] || (tr.do === 'type' ? EASES.linear : EASES.inOut))(raw);
   switch (tr.do) {
-    case 'move':
+    case 'move': {
+      if (tr.refPath && resolve) {
+        const path = tr.refPath.map((r, i) => (Array.isArray(r) ? r : resolve(r) || tr.path[i])).filter(Boolean);
+        if (path.length) return along(path, f);
+      }
       return along(tr.path, f);
+    }
     case 'tween': {
       let from = tr.from ?? base;
       let to = tr.to;
@@ -259,8 +268,11 @@ export function indexTimeline(timeline) {
   return byTarget;
 }
 
-/** Props of one item at timeline time t. */
-export function applyTimeline(props, tracksByProp, t, theme) {
+/**
+ * Props of one item at timeline time t. `resolve(ref)` (optional) turns an anchor reference in a
+ * move path into a world point using the other items' props at time t.
+ */
+export function applyTimeline(props, tracksByProp, t, theme, resolve) {
   if (!tracksByProp) return props;
   const out = { ...props };
   for (const [prop, list] of tracksByProp) {
@@ -271,11 +283,14 @@ export function applyTimeline(props, tracksByProp, t, theme) {
     let active = null;
     for (const tr of list) if (tr.at <= t) active = tr;
     let v;
-    if (active) v = trackValue(active, t, props[prop], theme);
+    if (active) v = trackValue(active, t, props[prop], theme, resolve);
     else if (holdsStatic(list[0]) && props[prop] !== undefined) v = props[prop]; // "change later" tracks
-    else v = trackValue(list[0], list[0].at, props[prop], theme);
+    else v = trackValue(list[0], list[0].at, props[prop], theme, resolve);
     if (prop === 'opacity') out.opacity = (props.opacity || 1) * v; // base 0 counts as 1
     else out[prop] = v;
+    // a typewriter track also tells the item the whole text (so it can size for it up front)
+    const typer = active?.do === 'type' ? active : list[0].do === 'type' ? list[0] : null;
+    if (typer) out[`_${prop}Full`] = String(typer.text);
     // visibility is independent of base opacity: `opacity: 0` + show → fully visible
     if (prop === '_vis' && props.opacity === 0) out.opacity = 1;
   }
@@ -357,11 +372,16 @@ export function fitBoxOf(target, tl, theme) {
   // links: their corners / waypoints and their labels (links have no bounds of their own)
   const lookup = new Map();
   for (const [it, p] of states) if (it.type !== '__link') lookup.set(it.id, { it, props: p });
-  const panels = panelBoxes([...lookup.values()]);
+  const movers = new Set();
+  for (const [id, m] of tl || []) if (m.has('at')) movers.add(id);
+  const panels = labelObstacles([...lookup.values()], movers);
   const grow = (x, y) => {
     box[0] = Math.min(box[0], x); box[1] = Math.min(box[1], y); box[2] = Math.max(box[2], x); box[3] = Math.max(box[3], y);
   };
   for (const [it, p] of states) {
+    // bubbles pointing at an item: their box hangs off wherever that item is
+    const ab = it.prim.anchoredBox?.(p, (r) => anchorOf(r, lookup));
+    if (ab) { grow(ab[0], ab[1]); grow(ab[2], ab[3]); }
     let pts = null;
     if (it.type === '__link') pts = linkPoints(p, lookup);
     else if (it.type === 'arrow' && !it.prim.bounds(p)) {
@@ -370,7 +390,7 @@ export function fitBoxOf(target, tl, theme) {
     }
     if (!pts) continue;
     for (const q of pts) grow(...P(...q));
-    const spot = it.type === '__link' ? placeLinkLabel(p.label, pts, panels) : null;
+    const spot = it.type === '__link' ? placeLinkLabel(p.label, pts, panels, linkLabelOpts(p)) : null;
     if (spot) { grow(spot.box[0], spot.box[1]); grow(spot.box[2], spot.box[3]); }
   }
   return { box, moving };
@@ -507,30 +527,79 @@ export function linkMid(pts) {
   return P(...mid);
 }
 
+/** Item types a link label may sit on (flat floor marks), or that only label things. */
+const LABEL_IGNORE = new Set(['zone', 'label', 'arrow', 'bubble']);
+
 /**
- * Screen boxes a link label must not cover, among the visible `entries` ({ it, props }): upright
- * panels (code, table, grid, screen) and whatever a primitive lists in `labelAvoid` (diamond pills).
+ * What link labels keep clear of, among the visible `entries` ({ it, props }): every item's
+ * screen silhouette — upright panels and billboards by their screen box, solids by the hull of
+ * their projected bounds — plus whatever a primitive lists in `labelAvoid` (diamond pills, tag
+ * pills). Items in `moving` (ids the timeline moves) are skipped so labels don't hop around.
+ * Each entry: { id, b: [x0, y0, x1, y1], poly?: [[sx, sy]…] }.
  */
-export function panelBoxes(entries) {
+export function labelObstacles(entries, moving) {
   const out = [];
   for (const { it, props } of entries) {
+    if (it.type === '__link' || LABEL_IGNORE.has(it.type) || moving?.has(it.id)) continue;
     if ((props.opacity ?? 1) * (props._vis ?? 1) * Math.min(props._in ?? 1, props._out ?? 1) < 0.05) continue;
-    if (it.prim.labelAvoid) for (const b of it.prim.labelAvoid(props)) out.push({ id: it.id, b });
-    else if (it.prim.fitByScreen && it.prim.screenBox) {
-      const b = it.prim.screenBox(props);
-      if (b) out.push({ id: it.id, b });
+    if (it.prim.labelAvoid) {
+      for (const b of it.prim.labelAvoid(props)) out.push({ id: it.id, b });
+      continue;
     }
+    const sb = it.prim.screenBox?.(props);
+    const bb = boundsOf(it, props);
+    if (it.prim.fitByScreen && sb) {
+      // upright panels: their silhouette (their screen box is the bbox of a slanted strip — mostly
+      // empty floor at two corners)
+      const poly = it.prim.silhouette?.(props);
+      if (poly) {
+        const xs = poly.map((q) => q[0]), ys = poly.map((q) => q[1]);
+        out.push({ id: it.id, b: [Math.min(...xs), Math.min(...ys), Math.max(...xs), Math.max(...ys)], poly });
+      } else out.push({ id: it.id, b: sb });
+      continue;
+    }
+    if (bb && (bb[3] - bb[0] > 0.05 || bb[4] - bb[1] > 0.05)) {
+      const pts = [];
+      for (const x of [bb[0], bb[3]]) for (const y of [bb[1], bb[4]]) for (const z of [bb[2], bb[5]]) pts.push(P(x, y, z));
+      const poly = hull(pts);
+      const xs = poly.map((q) => q[0]), ys = poly.map((q) => q[1]);
+      out.push({ id: it.id, b: [Math.min(...xs), Math.min(...ys), Math.max(...xs), Math.max(...ys)], poly });
+    }
+    if (sb && it.type !== 'cells' && it.type !== 'disk') out.push({ id: it.id, b: sb });
   }
   return out;
 }
+/** @deprecated name kept for callers: see labelObstacles. */
+export const panelBoxes = labelObstacles;
+
+const inPoly = (poly, x, y) => {
+  // convex polygon (any winding): the point is on the same side of every edge
+  let sign = 0;
+  for (let i = 0; i < poly.length; i++) {
+    const a = poly[i], b = poly[(i + 1) % poly.length];
+    const c = (b[0] - a[0]) * (y - a[1]) - (b[1] - a[1]) * (x - a[0]);
+    if (Math.abs(c) < 1e-9) continue;
+    if (!sign) sign = Math.sign(c);
+    else if (Math.sign(c) !== sign) return false;
+  }
+  return true;
+};
+const covers = (o, x, y) => x >= o.b[0] && x <= o.b[2] && y >= o.b[1] && y <= o.b[3] && (!o.poly || inPoly(o.poly, x, y));
+
+/** placeLinkLabel options from a link's props. */
+export const linkLabelOpts = (p) => ({ at: p.labelAt, offset: p.labelOffset, hidden: !!p._under });
 
 const LABEL_FS = 12;
 /**
- * Where a link's label goes: above the middle of the link unless that lands on an upright
- * panel or a diamond's yes / no pill; then the first spot along the link (above or below it) that
- * stays clear. Returns { x, y, box } (text centre in screen px and its box), or null.
+ * Where a link's label goes. `opts.at` (0…1, the link prop `labelAt`) pins it to that point along
+ * the link; otherwise the label goes on the visible, free part of the link: spots along the link
+ * (above or below it) are scored by how much of the label would cover items (the two items the
+ * link connects included) and whether the link itself is hidden there, and the clearest spot
+ * nearest the middle wins. `opts.offset` ([dx, dy] px, the link prop `labelOffset`) nudges the
+ * result. `opts.hidden`: the link is drawn under the items (so parts of it behind items are not
+ * visible). Returns { x, y, box } (text centre in screen px and its box), or null.
  */
-export function placeLinkLabel(label, pts, panels) {
+export function placeLinkLabel(label, pts, obstacles, opts = {}) {
   if (!label || !pts || pts.length < 2) return null;
   const w = textWidth(label, LABEL_FS) * 1.06 + 8, h = 17;
   const sp = pts.map((q) => P(...q));
@@ -552,28 +621,62 @@ export function placeLinkLabel(label, pts, panels) {
     }
     return sp[sp.length - 1];
   };
-  const boxAt = (x, y) => [x - w / 2, y - h / 2, x + w / 2, y + h / 2];
-  const overlap = (b) => {
-    let a = 0;
-    for (const { b: q } of panels || []) {
-      const ox = Math.min(b[2], q[2]) - Math.max(b[0], q[0]), oy = Math.min(b[3], q[3]) - Math.max(b[1], q[1]);
-      if (ox > 0 && oy > 0) a += ox * oy;
+  const [ox, oy] = Array.isArray(opts.offset) ? [opts.offset[0] ?? 0, opts.offset[1] ?? 0] : [0, 0];
+  const make = (x, y) => ({ x: x + ox, y: y + oy, box: [x + ox - w / 2, y + oy - h / 2, x + ox + w / 2, y + oy + h / 2] });
+  if (typeof opts.at === 'number' && isFinite(opts.at)) {
+    const [x, y] = at(Math.max(0, Math.min(1, opts.at)));
+    return make(x, y - 16);
+  }
+  const obs = obstacles || [];
+  // how much of a label box (sampled on a 5 × 3 grid) lies on items
+  const cost = (b) => {
+    const near = obs.filter((o) => o.b[0] < b[2] && o.b[2] > b[0] && o.b[1] < b[3] && o.b[3] > b[1]);
+    if (!near.length) return 0;
+    let n = 0;
+    for (let i = 0; i < 5; i++) {
+      for (let j = 0; j < 3; j++) {
+        const x = b[0] + ((i + 0.5) / 5) * (b[2] - b[0]), y = b[1] + ((j + 0.5) / 3) * (b[3] - b[1]);
+        if (near.some((o) => covers(o, x, y))) n++;
+      }
     }
-    return a;
+    return n / 15;
   };
+  const hiddenAt = (x, y) => (opts.hidden && obs.some((o) => covers(o, x, y)) ? 1 : 0);
+  // the default spot: above the middle of the polyline (as labels always were) — kept when clear
   const [mx0, my0] = linkMid(pts);
-  const first = { x: mx0, y: my0 - 16 };
-  first.box = boxAt(first.x, first.y);
-  if (overlap(first.box) <= 0) return first;
-  let best = first, bestA = overlap(first.box);
-  for (const f of [0.5, 0.36, 0.64, 0.22, 0.78, 0.1, 0.9]) {
+  const first = make(mx0, my0 - 16);
+  const c0 = cost(first.box);
+  // clear, or just grazing an item's edge (≤ 2 of 15 samples): keep the default spot
+  if (c0 <= 2 / 15 + 1e-9 && !hiddenAt(mx0, my0)) return first;
+  let best = null, bestS = Infinity;
+  for (const f of [0.5, 0.42, 0.58, 0.34, 0.66, 0.26, 0.74, 0.18, 0.82, 0.1, 0.9]) {
     const [x, y] = at(f);
+    const hid = hiddenAt(x, y);
     for (const dy of [-16, 17, -30, 31]) {
-      const c = { x, y: y + dy, box: boxAt(x, y + dy) };
-      const a = overlap(c.box);
-      if (a <= 0) return c;
-      if (a < bestA) { best = c; bestA = a; }
+      const c = make(x, y + dy);
+      const s = cost(c.box) * 10 + hid * 4 + Math.abs(f - 0.5) * 1.2 + (Math.abs(dy) > 20 ? 0.5 : 0) + (dy > 0 ? 0.15 : 0);
+      if (s < bestS) {
+        best = c;
+        bestS = s;
+      }
     }
   }
-  return best;
+  // a link too short (or too hidden) to carry its label: try beside it, left or right
+  if (bestS >= 1) {
+    for (const f of [0.5, 0.3, 0.7, 0.15, 0.85]) {
+      const [x, y] = at(f);
+      for (const dx of [w / 2 + 12, -(w / 2 + 12), w / 2 + 34, -(w / 2 + 34)]) {
+        for (const dy of [0, -14, 14]) {
+          const c = make(x + dx, y + dy);
+          const sc = cost(c.box) * 10 + 0.9 + Math.abs(f - 0.5) + Math.abs(dx) / 200;
+          if (sc < bestS) {
+            best = c;
+            bestS = sc;
+          }
+        }
+      }
+    }
+  }
+  const s0 = c0 * 10 + hiddenAt(mx0, my0) * 4;
+  return s0 <= bestS ? first : best;
 }

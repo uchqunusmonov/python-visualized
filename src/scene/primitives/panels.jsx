@@ -1,7 +1,7 @@
 // Upright panels and documents: table, code, screen, file, tree.
 // Panels stand in the x–z plane and face +y (toward the lower-left of the screen),
 // so their text reads along the x axis. Put them toward the back of a scene.
-import { P, U, C, rrect, textWidth, fmt, pathOf } from '../iso.js';
+import { P, U, C, rrect, textWidth, fmt, pathOf, hull } from '../iso.js';
 import { pal as palOf, inkOn } from '../palette.js';
 import { tokenizeLines } from '../../lib/pyhighlight.js';
 import { Prism, Block, FaceText, FrontPlane, Billboard, revealOf, growOf, asArray, highlightSet, titleLook, MONO } from './common.jsx';
@@ -41,6 +41,14 @@ export function panelScreen(cx, cy, z, w, d, H) {
   const pts = facingFoot(cx, cy, w + 0.3, d + 0.55).flatMap(([x, y]) => [P(x, y, z), P(x, y, z + H)]);
   const xs = pts.map((q) => q[0]), ys = pts.map((q) => q[1]);
   return [Math.min(...xs), Math.min(...ys), Math.max(...xs), Math.max(...ys)];
+}
+
+/** Screen silhouette (convex polygon) of a viewer-facing panel: its low foot plate and the panel above it. */
+export function panelSilhouette(cx, cy, z, w, d, H, foot = true) {
+  const pts = [];
+  if (foot) for (const [x, y] of facingFoot(cx, cy, w + 0.3, d + 0.55)) pts.push(P(x, y, z), P(x, y, z + 0.1));
+  for (const [x, y] of facingFoot(cx, cy, w, d)) pts.push(P(x, y, z), P(x, y, z + H));
+  return hull(pts);
 }
 
 /** World point on the front face of a viewer-facing panel: fx ∈ [0,1] across, zz = height. */
@@ -103,6 +111,10 @@ export const table = {
   screenBox(p) {
     const [cx, cy, z] = xyz(p.at);
     return panelScreen(cx, cy, z, tableGeom(p).w, p.depth, tableH(p) + 0.1);
+  },
+  silhouette(p) {
+    const [cx, cy, z] = xyz(p.at);
+    return panelSilhouette(cx, cy, z, tableGeom(p).w, p.depth, tableH(p) + 0.1);
   },
   anchor(p, ref) {
     const [cx, cy, z] = xyz(p.at);
@@ -198,6 +210,11 @@ export const code = {
     const { w, H } = codeGeom(p);
     return panelScreen(cx, cy, z, w, p.depth, H + 0.1);
   },
+  silhouette(p) {
+    const [cx, cy, z] = xyz(p.at);
+    const { w, H } = codeGeom(p);
+    return panelSilhouette(cx, cy, z, w, p.depth, H + 0.1);
+  },
   anchor(p, ref) {
     if (ref.line === undefined) return null;
     const [cx, cy, z] = xyz(p.at);
@@ -272,11 +289,35 @@ const screenGeom = (p) => {
   const lines = asArray(p.lines);
   const rows = p.rows ?? Math.max(4, lines.length + 1);
   const H = rows * p.lineH + 0.78;
-  // without `wrap`, long lines shrink the font to fit the screen width (like code / table panels)
-  const longest = Math.max(1, ...lines.map((l) => String(l).length));
+  // without `wrap`, long lines shrink the font to fit the screen width (like code / table panels);
+  // a line being typed counts at its full length (`_typingFull`, set by the type track), so the
+  // font is settled before the typing starts instead of shrinking as it goes
+  const typed = p._typingFull ?? p.typing;
+  const longest = Math.max(1, ...lines.map((l) => String(l).length), typed !== undefined && typed !== null ? String(typed).length : 0);
   const fs = p.wrap ? p.fontSize : Math.max(8, Math.min(p.fontSize, (p.w * U - 30) / (longest * 0.6)));
   return { lines, rows, H, fs };
 };
+/**
+ * Break a line into pieces of at most `max` characters at spaces (a word longer than a whole row
+ * is cut where it must). Leading indentation stays on the first piece.
+ */
+export function wrapWords(s, max) {
+  const out = [];
+  let rest = s;
+  while (rest.length > max) {
+    const lead = rest.length - rest.trimStart().length;
+    let cut = rest.lastIndexOf(' ', max);
+    if (cut <= lead) {
+      out.push(rest.slice(0, max));
+      rest = rest.slice(max);
+      continue;
+    }
+    out.push(rest.slice(0, cut));
+    rest = rest.slice(cut + 1);
+  }
+  out.push(rest);
+  return out;
+}
 /** Display rows of a screen: wrapped (if `wrap`), then scrolled so the last `rows` show. */
 const screenRows = (p, lines, rows, fs = p.fontSize) => {
   const all = p.typing !== undefined && p.typing !== null ? [...lines, String(p.typing)] : lines;
@@ -286,7 +327,7 @@ const screenRows = (p, lines, rows, fs = p.fontSize) => {
     const s = String(ln);
     const typing = i >= lines.length;
     if (!p.wrap || s.length <= max) return out.push({ s, i, typing, first: true });
-    for (let k = 0; k < s.length; k += max) out.push({ s: s.slice(k, k + max), i, typing, first: k === 0 });
+    wrapWords(s, max).forEach((part, k) => out.push({ s: part, i, typing, first: k === 0 }));
   });
   return out.length > rows ? out.slice(out.length - rows) : out;
 };
@@ -306,6 +347,11 @@ export const screen = {
     const b = panelScreen(cx, cy - 0.06, z + 0.55, p.w, p.depth, H);
     const [, fy] = P(cx, cy + 0.6, z);
     return [b[0], b[1], b[2], Math.max(b[3], fy)];
+  },
+  silhouette(p) {
+    const [cx, cy, z] = xyz(p.at);
+    const { H } = screenGeom(p);
+    return hull([...panelSilhouette(cx, cy - 0.06, z + 0.55, p.w, p.depth, H, false), P(cx - 0.75, cy + 0.6, z), P(cx + 0.75, cy + 0.6, z)]);
   },
   render(p, ctx) {
     const [cx, cy, z] = xyz(p.at);
@@ -365,11 +411,43 @@ function labelInk(p, ctx, x, y, z) {
   if (p.labelColor) return typeof p.labelColor === 'string' && p.labelColor[0] === '#' ? p.labelColor : palOf(p.labelColor, ctx.theme).deep;
   return ctx.floorInk ? ctx.floorInk(x, y, z, p.id) : ctx.stage.floorInk;
 }
+/**
+ * The floor name of a file: 13px, unless another file stands beside it in the same row (same y and
+ * z, closer than the name is long) — then it shrinks (down to 10.5px) and, if still too long, ends
+ * in an ellipsis, so neighbouring names never run into each other.
+ */
+function fileLabel(p, ctx, s) {
+  const str = String(s ?? '');
+  const [cx, cy, z] = xyz(p.at);
+  let room = Infinity;
+  for (const [id, f] of ctx.lookup || []) {
+    if (id === p.id || f.it.type !== 'file' || (f.props._out ?? 1) < 0.5) continue;
+    const [x, y, zz] = xyz(f.props.at);
+    if (Math.abs(y - cy) < 0.6 && Math.abs(zz - z) < 0.06) room = Math.min(room, Math.abs(x - cx));
+  }
+  const full = textWidth(str, 13, true);
+  const avail = (room - 0.16) * U;
+  if (!isFinite(room) || full <= avail) return { text: str, size: 13 };
+  const size = Math.max(10.5, (13 * avail) / full);
+  const fit = Math.max(3, Math.floor(avail / (size * 0.6)));
+  return { text: str.length > fit ? str.slice(0, fit - 1) + '…' : str, size };
+}
 export const file = {
   defaults: { w: 1.35, h: 1.75, depth: 0.08, color: 'paper' },
   bounds(p) {
     const [cx, cy, z] = xyz(p.at);
     return [cx - p.w / 2, cy - 0.2, z, cx + p.w / 2, cy + 0.9, z + p.h];
+  },
+  /** Link labels keep clear of the page itself and of its floor name (not of the empty floor around). */
+  labelAvoid(p) {
+    const [cx, cy, z] = xyz(p.at);
+    const box = (pts) => {
+      const xs = pts.map((q) => q[0]), ys = pts.map((q) => q[1]);
+      return [Math.min(...xs), Math.min(...ys), Math.max(...xs), Math.max(...ys)];
+    };
+    const page = box([P(cx - p.w / 2, cy, z), P(cx + p.w / 2, cy, z), P(cx - p.w / 2, cy, z + p.h), P(cx + p.w / 2, cy, z + p.h)]);
+    const name = box([P(cx - p.w / 2, cy + 0.4, z), P(cx + p.w / 2, cy + 0.7, z)]);
+    return [page, name];
   },
   render(p, ctx) {
     const [cx, cy, z] = xyz(p.at);
@@ -381,6 +459,7 @@ export const file = {
     const bars = [0.72, 0.5, 0.82, 0.38, 0.64, 0.56];
     const binary = ['01001100', '10110010', '00101101', '11010011', '01100101', '10011010'];
     const text = p.text ? asArray(p.text) : null;
+    const lab = fileLabel(p, ctx, p.label ?? name);
     return (
       <g>
         <Prism foot={rrect(cx, cy, p.w, p.depth, 0, 1)} z0={z} z1={z + p.h} pal={pal} ctx={ctx} sw={1.3} />
@@ -406,8 +485,8 @@ export const file = {
             {kind.toUpperCase()}
           </text>
         </FrontPlane>
-        <FaceText face="top" x={cx} y={cy + 0.55} z={z} size={13} weight={700} fill={labelInk(p, ctx, cx, cy + 0.55, z)} anchor="middle" mono>
-          {p.label ?? name}
+        <FaceText face="top" x={cx} y={cy + 0.55} z={z} size={lab.size} weight={700} fill={labelInk(p, ctx, cx, cy + 0.55, z)} anchor="middle" mono>
+          {lab.text}
         </FaceText>
       </g>
     );
@@ -602,6 +681,11 @@ export const grid = {
     const [cx, cy, z] = xyz(p.at);
     const g = gridGeom(p);
     return panelScreen(cx, cy, z, g.w, p.depth, g.H + 0.1);
+  },
+  silhouette(p) {
+    const [cx, cy, z] = xyz(p.at);
+    const g = gridGeom(p);
+    return panelSilhouette(cx, cy, z, g.w, p.depth, g.H + 0.1);
   },
   anchor(p, ref) {
     if (ref.row === undefined && ref.col === undefined) return null;

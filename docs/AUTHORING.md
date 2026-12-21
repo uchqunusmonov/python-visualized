@@ -232,7 +232,7 @@ across the course:
 | `type`    | primitive name (below)                                            |
 | `at`      | `[x, y, z?]` footprint centre                                     |
 | `color`   | palette name or `#hex`                                            |
-| `opacity` | 0–1 (default 1). `opacity: 0` + a `show` track makes something appear later (at full opacity). Faded items keep their text at ≥ 55% opacity so it stays readable |
+| `opacity` | 0–1 (default 1). `opacity: 0` + a `show` track makes something appear later (at full opacity). Faded items keep their text at ≥ 55% opacity so it stays readable. Focus dimming does not stack fully on top of `opacity` (a faded item that is also dimmed fades only a little more), and chips, pills, cells, boxes and stack layers that are dimmed (or faded on the dark stage) keep their fill at ≥ 42%, so the text on them keeps its background |
 | `layer`   | painting layer override                                           |
 | `dim`     | `false` → never dimmed by `focus`                                 |
 | `visible` | `[[t0, t1], [t2, t3], …]` (ms): shown only during those timeline ranges (fading in / out), e.g. a packet that makes several trips — instead of show / move / hide triples. Same as a `visible` track (§3.7). Works on links too |
@@ -278,7 +278,8 @@ mono) `title` (floating text above) `mono labelSize=15`. `label` and `sub` shrin
 color='peach' title base=true reveal mono labelSize=16 minLayers highlight` (layer index/indices → glowing
 outline, and `highlightColor='accent'` fill unless the layer has its own `color`).
 Labels are centred on each layer's front face, as large as the layer height allows, and shrink to fit
-its width; a layer's `sub` (right face) shrinks to fit the stack's depth `d`, so it stays on narrow stacks. `minLayers` reserves room (for the camera) but the `title` always sits just above the
+its width (they may use the whole face width, never below 10.5px); `labelFace: 'upright'` stands them
+upright (unskewed) in the middle of the face instead; a layer's `sub` (right face) shrinks to fit the stack's depth `d`, so it stays on narrow stacks. `minLayers` reserves room (for the camera) but the `title` always sits just above the
 layers actually drawn.
 Layers added between steps (or by a `steps` track) drop in; removed ones fly up and fade.
 ```js
@@ -293,6 +294,9 @@ text upright on the tile automatically, because skewed they read wrongly (`+` lo
 `upright: false` turns that off.
 `upright: true` makes the chip a **billboard pill**: a keycap that faces the viewer, standing on `at`,
 exactly as wide as its text (`w` / `d` are ignored), with a readable ink on every color in both themes.
+Pills are drawn right after whatever is behind them — the slab or box they stand on, a panel further
+back — and before items in front of them, so a pill in front of a table is never hidden by it (no
+`layer` needed) and a pill on a back slab never covers the label of the slab in front.
 Use it for results and counters (`'1,000,000 → 20 steps'`, `'fib(3)'`) and for anything that moves
 across the floor and must stay legible. `title` floats above the pill.
 ```js
@@ -314,6 +318,8 @@ across the floor and must stay legible. `title` floats above the pill.
 between steps or via a `steps` track on `to` — the string glides to the new target) `toPoint` ([x,y,z] instead of `to`) `lift=56` (px
 height of the pill) `note` (small grey text after the name) `color='accent' stem=true dashed curve=0.35`.
 Draw names with `tag` and objects with `box`/`chip`/`cells`: that picture *is* Python's model.
+`to` a whole `cells` row (its plain id) ends on the middle of the row's back top edge, clear of the
+cell text (aim at `{ id, cell: n }` for one cell).
 ```js
 { id: 'n-x', type: 'tag', at: [0, 3], name: 'x', to: 'obj' }
 ```
@@ -324,7 +330,8 @@ cell fits its text) `gap=0.1 h=0.32 color='paper' highlight` (index or indices �
 row: −n … −1) `boundaries` (indices sit on the edges between cells, 0…n — for slices) `span`
 (`{ from, to, label?, color?, level? }` or an array: a bracket above cells `from`…`to−1`, Python-slice
 style; `level: 1` stacks a second bracket higher; changing `from` / `to` between steps or with a `tween`
-makes the bracket glide) `label` (floor caption) `labelSide='front'|'left'|'back'`
+makes the bracket glide) `label` (floor caption) `labelSide='front'|'left'|'back'` (`back`: on the floor
+behind the row, far enough back that the raised cells don't hide it)
 `labelCase` (see panel titles) `vertical` (the row runs along `y` — a column; indices sit beside it, the
 label below its end) `reveal mono=true fontSize=13`.
 Span options: `labelSide: 'above' | 'left' | 'right'` (where the span label sits; default above the
@@ -396,8 +403,9 @@ Anchor a line with `{ id, line: 2 }` (right edge; `side: 'left'` for the left ed
 #### `screen` — a terminal/monitor showing program output
 `lines: string[] typing` (a partial line with a caret, for the `type` track) `title='Terminal'
 w=4.2 rows` (auto: lines + 1) `lineH=0.5 fontSize=12 caret=true reveal highlight` (1-based line numbers of
-`lines` to tint) `wrap` (long lines wrap at the screen width; without it, the font shrinks so the
-longest line fits) `titleCase`.
+`lines` to tint) `wrap` (long lines wrap at the screen width, at spaces — a word longer than a row is cut
+only when it must; without `wrap`, the font shrinks so the longest line fits — a line being typed by a
+`type` track counts at its full length, so the size is set before the typing starts) `titleCase`.
 With a fixed `rows`, the screen **scrolls**: only the last `rows` display lines show, like a real terminal.
 `$ `, `>>> `, `... ` prefixes are colored as prompts; `Traceback…`/`…Error` lines turn red.
 ```js
@@ -430,7 +438,9 @@ characters or a symbol (`'✓'`, `'⇄'`, `'#'`) stands upright and large on the
 `name='hello.py' kind` (badge; default from the extension: `py` blue, `pyc` lilac, others grey)
 `label` (floor text; default name) `labelColor` (palette name → its deep tone, or `#hex`; default: an ink
 that contrasts with the floor or the slab the file stands on) `text` (up to 7 tiny lines drawn on the
-page) `w=1.35 h=1.75 color='paper'`
+page) `w=1.35 h=1.75 color='paper'`. When another file stands beside it in the same row (same `y` and
+`z`) closer than its floor name is long, the name shrinks (down to 10.5px) and, if still too long, ends
+in `…` — give files ~2 cells per 10 characters of name to keep names whole.
 ```js
 { id: 'data', type: 'file', at: [0, 2], name: 'scores.csv', text: ['name,score', 'ada,9'] }
 ```
@@ -439,7 +449,9 @@ page) `w=1.35 h=1.75 color='paper'`
 `r=0.75 h=1.2 platters=3 color='gray' label busy`
 
 #### `zone` — a flat outlined area on the floor (grouping: "my-project/", "heap")
-`w=6 d=4 r=0.4 color='accent' label labelCase fontSize=12.5 dashed=true fill=0.12`
+`w=6 d=4 r=0.4 color='accent' label labelCase fontSize=12.5 dashed=true fill=0.12`.
+In the dark theme a zone is tinted with its color's mid tone (pale tints read as dark smudges on the dark
+floor) and its outline and label are lightened to a readable contrast.
 
 #### `arrow` — a flat arrow on the floor between two points
 `from`, `to` (required): `[x,y,z?]` points or anchors (`{ id, cell: 0 }` …) `color='accent' width=0.24 head=0.5 dashed label`
@@ -450,10 +462,10 @@ page) `w=1.35 h=1.75 color='paper'`
 
 #### `bubble` (alias `callout`) — speech bubble with a leader line to a point
 `text` (required; `\n` for 2 lines) `offset=[0,-80]` (px from the anchor to the bubble centre)
-`tone='light'|'accent'|'dark' size=15`. `at` is the point the leader touches — usually the
-top of an item (its `z` = the item's height). Or give `to` — an item id or anchor
-(`{ id: 'code', line: 3 }`) — and the leader follows it (gliding when it changes); keep an
-approximate `at` too so the camera includes the bubble.
+`tone='light'|'accent'|'dark' size=15` (`dark` gets a lighter plate and a light rim on the dark stage).
+`at` is the point the leader touches — usually the top of an item (its `z` = the item's height). Or give
+`to` — an item id or anchor (`{ id: 'code', line: 3 }`) — and the leader follows it (gliding when it
+changes); the camera frames the bubble where `to` puts it (its `offset` included).
 ```js
 { id: 'b1', type: 'bubble', at: [0, 2, 1.8], text: 'new objects land here', offset: [-60, -70] }
 ```
@@ -474,7 +486,10 @@ links: [
 | `kind`  | `line` (default) · `dashed` (marching dashes) · `flow` (dots moving along) · `pipe` (thick orange wire with flowing light) |
 | `route` | `direct` (default, straight) · `xy` (along x, then y) · `yx` (along y, then x) — L-shaped routes look tidier in iso |
 | `arrow` | `true` → arrowhead at `to`                                                          |
-| `label` | text above the middle / corner; moved along the link (or below it) when that spot would land on an upright panel or a diamond's yes / no pill |
+| `label` | text above the middle of the link — unless that spot covers an item (the two it connects included) or, for a link drawn under the items, a part of the link that is hidden; then it goes to the clearest visible spot along the link (above or below it), or beside a link too short to carry it |
+| `labelAt` | 0…1: pin the label to that point along the link (0 = `from`, 1 = `to`), above it |
+| `labelOffset` | `[dx, dy]` px: nudge the label from wherever it was placed |
+| `layer` | painting layer (default −1.5: under the items; links with an anchored end: 5). A link floating between raised items (`z` high) that the items would hide can go above them with `layer: 1` |
 | `z`     | height above the floor (default 0.18)                                               |
 | `color` | palette name for `line`/`dashed`/`flow` (the arrowhead takes the same color)         |
 | `drop`  | with `via`: the link comes **straight down** onto the top of its target instead of ending in the air. Automatic when the last waypoint is well above the target item (`drop: false` turns it off); `drop: true` forces it (also for anchors) |
@@ -502,7 +517,7 @@ The camera frames links too — route corners, `via` waypoints and labels stay i
 | `code`    | `{ id, line: n, side?: 'left' }`         | right (or left) edge of that line             |
 | `table`   | `{ id, row: n \| 'key', side? }`         | right (or left / top / bottom) edge of that row |
 | `grid`    | `{ id, row?, col?, side? }`              | centre of a cell / edge of a row              |
-| `stack`   | `{ id, layer: n }` (negative = from top) | right end of that layer's front face          |
+| `stack`   | `{ id, layer: n }` (negative = from top) | right end of that layer's front face; `n` ≥ the number of layers is where the next layer will be (not clamped) |
 | `tree`    | `{ id, node: 'id' \| 'label' \| '1.0' }` | top of that node                              |
 | `diamond` | `{ id, side: 'left'\|'right'\|'top'\|'bottom' }` | that corner (outside the yes / no pill) |
 | any       | `{ id, …, offset: [dx, dy, dz] }`        | the point above, shifted (world cells)        |
@@ -512,7 +527,9 @@ links: [{ id: 'l', from: { id: 'editor', line: 2 }, to: { id: 'nums', cell: 0 },
 items: [{ id: 'n-i', type: 'tag', at: [0, 3], name: 'i', to: { id: 'nums', cell: 0 } }],
 timeline: [{ target: 'n-i', do: 'steps', prop: 'to', values: [0, 1, 2].map((c) => ({ id: 'nums', cell: c })), at: 300, dur: 3000 }],
 ```
-Links with an anchored end are drawn above items (they usually attach to a raised face).
+Links with an anchored end are drawn above items (they usually attach to a raised face); the text of
+any item such a link runs over (cell values, table rows, file names…) is drawn again on top of it, so
+the line passes under the text instead of crossing it out.
 When an anchor changes (between steps, or a `steps` / `tween` track on `to` / `from`), tags, bubbles
 and links glide between the two **points** — e.g. a tag moving from `{ id, cell: 0 }` to
 `{ id, cell: 3 }` slides along the row.
@@ -544,7 +561,7 @@ Every track: `target` (item id or link id), `do`, `at` (start, ms from step star
 
 | `do`    | fields                                   | effect                                                    |
 | ------- | ---------------------------------------- | --------------------------------------------------------- |
-| `move`  | `path: [[x,y,z] \| anchor \| 'id', …]`   | moves the item along the points (sets `at`); anchors resolve to their points, so a chip flies to an exact cell / row / layer / line |
+| `move`  | `path: [[x,y,z] \| anchor \| 'id', …]`   | moves the item along the points (sets `at`); anchors resolve to their points, so a chip flies to an exact cell / row / layer / line — resolved against the target **as the timeline has it at that moment** (a stack grown by a `steps` track on `layers`, a row added…), not as it is declared |
 | `tween` | `prop`, `to`, `from?`                    | animates any numeric / `#hex` / `[x,y,z]` / `color` prop (`h`, `w`, `reveal`, `opacity`, `at` …) |
 | `steps` | `prop`, `values: []`                     | sets the prop to each value in turn, evenly over `dur`. Arrays/objects (stack `layers`, table `rows`, screen `lines`) blend so additions animate. Palette names work for `color` |
 | `set`   | `prop`, `value`                          | sets the prop once, at `at` ("change later"); before that the item shows its own value |
@@ -657,15 +674,21 @@ src/scene/
   schema.js       plain-data API description (validator + docs)
   engine.js       normalize → interp (deep tween) → timeline (pure fn of t) → camera fit
   Scene.jsx       <Scene scene sceneKey theme paused/>: rAF loop, depth sort, links, overlays
+                  (a new scene starts its transition in the render that brings it; the wrapper
+                  carries data-scene / data-settled — scripts/check-stage.mjs relies on them)
   primitives/     solids.jsx · panels.jsx · marks.jsx · common.jsx · index.js (registry)
   recipes.js      timeline helpers for authors (walk) — plain JS, importable from chapter files
 ```
 
 A primitive is `{ defaults, bounds(p) → [x0,y0,z0,x1,y1,z1], render(p, ctx) → SVG,
 overlay?(p, ctx), screenBox?(p), anchor?(p, ref) → [x,y,z], layer?, noRing?, fitByScreen?,
-ringFoot?(p), footPoly?(p) }`. `fitByScreen` makes the camera use `screenBox` instead of `bounds`
+ringFoot?(p), footPoly?(p), aim?(p), anchoredBox?(p, anchor), labelAvoid?(p), upright?(p), inkOnBody? }`.
+`aim` is where a tag / bubble aimed at the plain id ends; `anchoredBox` the screen box of an item
+placed relative to another (bubbles with `to`, for the camera); `labelAvoid` the boxes link labels
+keep clear of (instead of the item's silhouette); `upright(p)` marks a billboard drawn after what is
+behind it; `inkOnBody` items keep their fill visible under their text when dimmed. `fitByScreen` makes the camera use `screenBox` instead of `bounds`
 (viewer-facing panels); `ringFoot` / `footPoly` give the focus-ring and link-clipping footprints.
-`ctx.anchor(ref)` resolves ids / points / anchors; `ctx.floorInk(x, y, z, selfId)` is the ink for flat
+`ctx.anchor(ref)` resolves ids / points / anchors (`ctx.aim(ref)` likewise, honouring `aim`); `ctx.floorInk(x, y, z, selfId)` is the ink for flat
 text at a world point (contrasting with the surface under it); `inkOn(fill, ink)` in palette.js picks a
 readable ink for text on a fill; `ctx.glide(key, target, pt)` eases a point
 when its target changes. To add one: implement it, register it in

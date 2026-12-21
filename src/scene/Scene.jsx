@@ -8,11 +8,13 @@
 import { useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
 import { P, U, C, S, fmt, pathOf, rrect, easeInOut } from './iso.js';
 import { STAGE, pal, floorInkOn, contrast } from './palette.js';
-import { LINK, normalize, interp, indexTimeline, applyTimeline, fitBoxOf, fitView, topOf, boundsOf, refId, anchorOf, linkPoints, placeLinkLabel, panelBoxes, refKey, TRANSITION_MS } from './engine.js';
+import { LINK, normalize, interp, indexTimeline, applyTimeline, fitBoxOf, fitView, topOf, boundsOf, refId, anchorOf, linkPoints, placeLinkLabel, labelObstacles, linkLabelOpts, refKey, TRANSITION_MS } from './engine.js';
 
 const fitCache = new WeakMap();
 /** Text on faded / dimmed items stays at least this opaque. */
 const TEXT_FLOOR = 0.55;
+/** …and the fill under that text (chips, pills, cells) at least this opaque. */
+const BODY_FLOOR = 0.42;
 const GLIDE_MS = 520;
 
 function useReducedMotion() {
@@ -129,8 +131,20 @@ export default function Scene({ scene, sceneKey, theme = 'light', paused = false
 
   const frame = [];
   const cur = new Map();
+  // anchors in move paths resolve against the other items as the timeline has them right now
+  const dyn = new Map();
+  const dynLookup = {
+    get(id) {
+      if (!dyn.has(id)) {
+        const it = T.items.get(id);
+        dyn.set(id, it ? { it, props: applyTimeline(it.props, E.tl?.get(id), tlTime, theme) } : undefined);
+      }
+      return dyn.get(id);
+    },
+  };
+  const resolve = (ref) => anchorOf(ref, dynLookup);
   for (const it of T.items.values()) {
-    const goal = applyTimeline(it.props, E.tl?.get(it.id), tlTime, theme);
+    const goal = applyTimeline(it.props, E.tl?.get(it.id), tlTime, theme, resolve);
     const prev = E.from?.get(it.id);
     let props;
     if (prev && prev.type === it.type) props = interp(prev, goal, e);
@@ -178,9 +192,17 @@ export default function Scene({ scene, sceneKey, theme = 'light', paused = false
     floorInk: (x, y, z, selfId) => surfaceInk(x, y, z, selfId, frame, stage),
     refKey,
     /** Screen boxes link labels keep clear of (upright panels, diamond pills). */
-    panels: () => (panels ??= panelBoxes(frame)),
+    panels: () => (panels ??= labelObstacles(frame, movingIds(E.tl))),
     /** World point of a reference: 'id' (top centre), [x,y,z], or { id, cell|line|layer|node|row|col }. */
     anchor: (ref) => anchorOf(ref, lookup),
+    /**
+     * Where a tag's string / a bubble's leader ends: like `anchor`, but a plain id of an item
+     * that names its own aim point (a whole `cells` row → its back edge, not a cell's text).
+     */
+    aim: (ref) => {
+      const f = typeof ref === 'string' ? lookup.get(ref) : null;
+      return (f && f.it.prim.aim?.(f.props)) || anchorOf(ref, lookup);
+    },
     /**
      * Smoothly glide a point when what it points at changes (tags re-pointing, bubbles…):
      * `key` identifies the current target; when it changes, the point eases from where it was.
@@ -215,6 +237,8 @@ export default function Scene({ scene, sceneKey, theme = 'light', paused = false
     return ba[0] + ba[3] + ba[1] + ba[4] - (bb[0] + bb[3] + bb[1] + bb[4]);
   });
 
+  placeUpright(frame);
+
   const gridW = 2 * C * U, gridH = U;
 
   return (
@@ -241,15 +265,104 @@ export default function Scene({ scene, sceneKey, theme = 'light', paused = false
           </marker>
         </defs>
         <rect className="pv-grid" x={view[0] - gridW} y={view[1] - gridH} width={view[2] + gridW * 2} height={view[3] + gridH * 2} fill="url(#pv-grid)" />
-        {frame.map(({ it, props }) => (
-          <Entity key={it.id} it={it} props={props} ctx={ctx} />
-        ))}
+        {frame.flatMap((f, i) => {
+          const out = [<Entity key={f.it.id} it={f.it} props={f.props} ctx={ctx} />];
+          // a link drawn above the items (it attaches to a cell, a row, a line…) must not cross
+          // out their text: the text of every earlier item it runs over is drawn again on top
+          if (f.it.type === '__link' && f.it.layer > 0) {
+            for (const g of textUnder(f, frame.slice(0, i), lookup)) out.push(<Entity key={`t:${f.it.id}:${g.it.id}`} it={g.it} props={g.props} ctx={ctx} textOnly />);
+          }
+          return out;
+        })}
         {frame.map(({ it, props }) =>
           it.prim.overlay ? <Entity key={'o:' + it.id} it={it} props={props} ctx={ctx} overlay /> : null,
         )}
       </svg>
     </div>
   );
+}
+
+/** Screen bbox of an entry (its projected bounds and / or its screen box). */
+function screenRect(it, props) {
+  const sb = it.prim.screenBox?.(props);
+  if (sb && it.prim.fitByScreen) return sb;
+  const b = boundsOf(it, props);
+  let r = sb ? [...sb] : null;
+  if (b) {
+    for (const x of [b[0], b[3]]) for (const y of [b[1], b[4]]) for (const z of [b[2], b[5]]) {
+      const [sx, sy] = P(x, y, z);
+      r = r ? [Math.min(r[0], sx), Math.min(r[1], sy), Math.max(r[2], sx), Math.max(r[3], sy)] : [sx, sy, sx, sy];
+    }
+  }
+  return r;
+}
+
+/**
+ * Upright pills (billboard chips) are drawn right after the last item that is behind them on
+ * screen — the item they stand on, and anything whose footprint centre lies further back —
+ * and before items in front of them. (The plain z-then-depth order drew a pill on the floor
+ * under a panel standing on a box behind it, and a pill on a slab over the slab in front.)
+ */
+function placeUpright(frame) {
+  const pills = frame.filter((f) => f.it.prim.upright?.(f.props));
+  for (const pill of pills) {
+    const [px, py, pz] = [pill.props.at?.[0] ?? 0, pill.props.at?.[1] ?? 0, pill.props.at?.[2] ?? 0];
+    const pr = screenRect(pill.it, pill.props);
+    if (!pr) continue;
+    const i0 = frame.indexOf(pill);
+    frame.splice(i0, 1);
+    let lastBehind = -1, firstFront = -1;
+    frame.forEach((f, i) => {
+      if (f.it.layer !== pill.it.layer || f.it.type === '__link') return;
+      const b = boundsOf(f.it, f.props);
+      if (!b) return;
+      const r = screenRect(f.it, f.props);
+      if (!r || r[0] >= pr[2] || r[2] <= pr[0] || r[1] >= pr[3] || r[3] <= pr[1]) return;
+      const under = px >= b[0] - 0.02 && px <= b[3] + 0.02 && py >= b[1] - 0.02 && py <= b[4] + 0.02 && b[5] <= pz + 0.06;
+      const depth = (b[0] + b[3]) / 2 + (b[1] + b[4]) / 2;
+      if (under || depth <= px + py) lastBehind = i;
+      else if (firstFront < 0) firstFront = i;
+    });
+    let at = i0;
+    if (lastBehind >= 0 || firstFront >= 0) at = lastBehind >= 0 ? lastBehind + 1 : firstFront;
+    frame.splice(Math.min(at, frame.length), 0, pill);
+  }
+}
+
+/** Earlier entries (drawn before link entry `f`) whose screen box the link's polyline crosses. */
+function textUnder(f, earlier, lookup) {
+  const pts = linkPoints(f.props, lookup);
+  if (!pts) return [];
+  const sp = pts.map((q) => P(...q));
+  const hits = (r) => {
+    for (let k = 1; k < sp.length; k++) {
+      const [ax, ay] = sp[k - 1], [bx, by] = sp[k];
+      // sample the segment: cheap and plenty for boxes tens of px wide
+      const n = Math.max(2, Math.ceil(Math.hypot(bx - ax, by - ay) / 6));
+      for (let j = 0; j <= n; j++) {
+        const x = ax + ((bx - ax) * j) / n, y = ay + ((by - ay) * j) / n;
+        if (x > r[0] && x < r[2] && y > r[1] && y < r[3]) return true;
+      }
+    }
+    return false;
+  };
+  return earlier.filter((g) => g.it.type !== '__link' && g.it.type !== 'zone' && (() => {
+    const r = screenRect(g.it, g.props);
+    return r && hits(r);
+  })());
+}
+
+const movingCache = new WeakMap();
+/** Ids of items the timeline moves (link labels don't dodge them, or they would hop around). */
+function movingIds(tl) {
+  if (!tl) return null;
+  let m = movingCache.get(tl);
+  if (!m) {
+    m = new Set();
+    for (const [id, tracks] of tl) if (tracks.has('at')) m.add(id);
+    movingCache.set(tl, m);
+  }
+  return m;
 }
 
 const SURFACES = new Set(['slab', 'box', 'machine', 'disk', 'stack', 'chip']);
@@ -276,11 +389,18 @@ function endVis(ref, ctx) {
   return (p._vis ?? 1) * Math.min(p._in ?? 1, p._out ?? 1) * Math.min(1, (p.opacity ?? 1) / 0.5);
 }
 
-function Entity({ it, props, ctx, overlay = false }) {
+function Entity({ it, props, ctx, overlay = false, textOnly = false }) {
   const inF = props._in ?? 1;
   const outF = props._out ?? 1;
-  // `base` is how faded the item is by design (opacity, focus dimming); `trans` its fade in / out
-  const base = (props.opacity ?? 1) * (props._dim ?? 1);
+  // `base` is how faded the item is by design (opacity, focus dimming). Dimming an item that is
+  // already faded does not fade it much further (0.35 × 0.5 used to leave 0.17: gone in dark mode).
+  const op0 = props.opacity ?? 1, dim0 = props._dim ?? 1;
+  let base = op0 < 1 && dim0 < 1 ? Math.max(op0 * dim0, Math.min(op0, dim0) * 0.75) : op0 * dim0;
+  // items whose text sits on their own fill (chips, pills, cells, boxes…) keep that fill visible
+  // enough for their text to read when they are dimmed (or faded on the dark stage): the text's
+  // ink was picked for that fill, so the text alone would vanish against a dark floor
+  if (it.prim.inkOnBody && base >= 0.12 && base < BODY_FLOOR && (dim0 < 1 || ctx.theme === 'dark')) base = BODY_FLOOR;
+  // `trans` is the item's fade in / out
   let trans = (props._vis ?? 1) * Math.min(inF, outF);
   // a link fades with its endpoints (an end that is hidden or fading out takes the link along)
   if (it.type === '__link') trans *= Math.min(endVis(props.from, ctx), endVis(props.to, ctx));
@@ -299,6 +419,13 @@ function Entity({ it, props, ctx, overlay = false }) {
   } catch (err) {
     console.error(`[scene] failed to render "${it.id}"`, err);
     return null;
+  }
+  if (textOnly) {
+    return (
+      <g className="pv-ent pv-textonly" aria-hidden="true" opacity={fmt(lift ? TEXT_FLOOR * trans : op)} transform={inF < 1 ? `translate(0,${fmt((1 - inF) * 18)})` : undefined}>
+        {body}
+      </g>
+    );
   }
   const b = it.type !== '__link' ? boundsOf(it, props) : null;
   let transform;
@@ -355,7 +482,7 @@ function Entity({ it, props, ctx, overlay = false }) {
 function linkLabel(p, ctx) {
   if (!p.label) return null;
   const pts = linkPoints(p, ctx.lookup);
-  const spot = placeLinkLabel(p.label, pts, ctx.panels());
+  const spot = placeLinkLabel(p.label, pts, ctx.panels(), linkLabelOpts(p));
   if (!spot) return null;
   const st = ctx.stage;
   return (

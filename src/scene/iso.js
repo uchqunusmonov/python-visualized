@@ -50,7 +50,7 @@ export function rrect(cx, cy, w, d, r = 0, seg = 5) {
   return out;
 }
 
-function hull(points) {
+export function hull(points) {
   const p = points.slice().sort((a, b) => a[0] - b[0] || a[1] - b[1]);
   if (p.length < 3) return p;
   const cross = (o, a, b) => (a[0] - o[0]) * (b[1] - o[1]) - (a[1] - o[1]) * (b[0] - o[0]);

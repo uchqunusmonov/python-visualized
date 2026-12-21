@@ -923,7 +923,7 @@ const writingFiles = {
           bufRow('important\n', { color: 'rose', opacity: 0.6 }),
           wFile('w', { ...BUF_SIDE, opacity: 0.6 }),
           sizeChip(0, { color: 'rose' }),
-          { id: 'b-lost', type: 'bubble', at: [BUF_X, BUF_Y, 0.35], text: 'gone with the process', offset: [70, -60], size: 13, tone: 'dark' },
+          { id: 'b-lost', type: 'bubble', at: [BUF_X, BUF_Y, 0.35], text: 'gone with the process', offset: [178, -84], size: 13, tone: 'dark' },
         ],
         focus: ['buf', 'chars', 'size'],
         timeline: {
