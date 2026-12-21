@@ -646,8 +646,8 @@ export function placeLinkLabel(label, pts, obstacles, opts = {}) {
   const [mx0, my0] = linkMid(pts);
   const first = make(mx0, my0 - 16);
   const c0 = cost(first.box);
-  // clear, or just grazing an item's edge (≤ 2 of 15 samples): keep the default spot
-  if (c0 <= 2 / 15 + 1e-9 && !hiddenAt(mx0, my0)) return first;
+  // clear, or just grazing an item's edge (≤ 1 of 15 samples): keep the default spot
+  if (c0 <= 1 / 15 + 1e-9 && !hiddenAt(mx0, my0)) return first;
   let best = null, bestS = Infinity;
   for (const f of [0.5, 0.42, 0.58, 0.34, 0.66, 0.26, 0.74, 0.18, 0.82, 0.1, 0.9]) {
     const [x, y] = at(f);
