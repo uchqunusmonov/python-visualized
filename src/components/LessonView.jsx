@@ -51,7 +51,8 @@ export default function LessonView({ lesson, step, theme, progress }) {
     return () => window.removeEventListener('keydown', onKey);
   });
 
-  // the step card scrolls when its content is taller than the rail; a fade at the bottom hints at more
+  // the step card scrolls when its content is taller than the rail; a fade at the bottom and a
+  // "more" chip (click: scroll on) say so
   const viewRef = useRef(null);
   const [more, setMore] = useState(false);
   const measure = () => {
@@ -132,6 +133,16 @@ export default function LessonView({ lesson, step, theme, progress }) {
               ))}
             </div>
           </div>
+          {more && (
+            <button
+              type="button"
+              className="step-card__more"
+              onClick={() => viewRef.current?.scrollBy({ top: viewRef.current.clientHeight * 0.7, behavior: 'smooth' })}
+            >
+              more
+              <Icon name="chev-down" size={13} stroke={2.4} />
+            </button>
+          )}
         </section>
         <LearnCard lesson={lesson} idx={idx} />
       </aside>

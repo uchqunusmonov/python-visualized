@@ -3,7 +3,7 @@
 .card { border: 1.5px solid var(--card-line); border-radius: var(--r-lg); background: var(--surface); box-shadow: 0 1px 2px #78482808; }
 [data-theme='dark'] .card { box-shadow: none; }
 
-.step-card { flex: auto; display: flex; flex-direction: column; min-height: 0; padding: 15px 0 0; overflow: hidden; }
+.step-card { position: relative; flex: auto; display: flex; flex-direction: column; min-height: 0; padding: 15px 0 0; overflow: hidden; }
 .step-card__head { display: flex; align-items: center; justify-content: space-between; gap: 12px; padding: 0 16px 0 18px; }
 .step-card__count { font-size: 12.5px; font-weight: 550; letter-spacing: 0.01em; color: #8a7d74; }
 [data-theme='dark'] .step-card__count, [data-theme='dark'] .learn-card__count { color: #9c938d; }
@@ -11,6 +11,12 @@
 /* more below: fade the bottom edge so it's clear the card scrolls */
 .step-card__view.has-more { -webkit-mask-image: linear-gradient(to bottom, #000 calc(100% - 44px), #0000); mask-image: linear-gradient(to bottom, #000 calc(100% - 44px), #0000); }
 [data-theme='dark'] .step-card__view { scrollbar-color: #3a3330 transparent; }
+.step-card__more { position: absolute; left: 50%; bottom: 8px; z-index: 2; display: inline-flex; align-items: center; gap: 4px; height: 24px; padding: 0 9px 0 11px; border: 1px solid #ecd6c8; border-radius: 999px; background: #fffaf6; color: #8a5a40; font: inherit; font-size: 12px; font-weight: 650; box-shadow: 0 2px 6px #6d26151a; transform: translateX(-50%); cursor: pointer; animation: more-in 0.25s var(--ease) both; }
+.step-card__more:hover { background: #fdf0e6; color: #6d2615; }
+.step-card__more:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
+[data-theme='dark'] .step-card__more { border-color: #4a403a; background: #2a2624; color: #e0b79c; box-shadow: 0 2px 8px #0006; }
+[data-theme='dark'] .step-card__more:hover { background: #352f2c; color: #f3c9ad; }
+@keyframes more-in { from { opacity: 0; transform: translate(-50%, 4px); } }
 .step-card__content.is-entering > * { animation: card-in 0.36s var(--ease) 0.06s both; }
 .step-card__content.is-entering > :nth-child(2) { animation-delay: 0.09s; }
 .step-card__content.is-entering > :nth-child(3) { animation-delay: 0.12s; }
@@ -104,7 +110,7 @@
 .blk-terminal__bar { display: flex; align-items: center; gap: 6px; height: 26px; padding: 0 11px; background: #2d2724; color: #a39389; font-size: 11px; font-weight: 600; }
 .blk-terminal__bar i { width: 8px; height: 8px; border-radius: 50%; background: #5a504a; }
 .blk-terminal__bar span { margin-left: 6px; }
-.blk-terminal pre { margin: 0; padding: 9px 13px 11px; font-size: 12.3px; line-height: 1.6; white-space: pre-wrap; overflow-wrap: anywhere; }
+.blk-terminal pre { margin: 0; padding: 9px 13px 11px; font-size: 12.3px; line-height: 1.6; white-space: pre; overflow-x: auto; scrollbar-width: thin; scrollbar-color: #4a403a transparent; }
 .blk-terminal .t-prompt { color: #f3a478; font-weight: 700; }
 .blk-terminal .t-cmd { color: #fff; }
 .blk-terminal .t-err { color: #ffb3a7; }
