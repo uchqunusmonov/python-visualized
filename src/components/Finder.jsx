@@ -81,6 +81,9 @@ export default function Finder({ onClose, progress }) {
           <Icon name="search" size={19} />
           <input ref={inputRef} type="search" placeholder="Search lessons, topics, steps…" value={q} onChange={(e) => setQ(e.target.value)} aria-controls="finder-list" />
           <kbd>Esc</kbd>
+          <button type="button" className="finder__close" onClick={onClose} aria-label="Close search">
+            <Icon name="close" size={18} />
+          </button>
         </label>
         <ul className="finder__list" id="finder-list" ref={listRef} role="listbox">
           {groups.length === 0 && (

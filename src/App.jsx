@@ -1,4 +1,4 @@
-import { lazy, Suspense, useEffect, useState } from 'react';
+import { lazy, Suspense, useEffect, useRef, useState } from 'react';
 import Header from './components/Header.jsx';
 import Sidebar from './components/Sidebar.jsx';
 import LessonView from './components/LessonView.jsx';
@@ -9,6 +9,7 @@ const Playground = lazy(() => import('./playground/index.js').then((m) => ({ def
 const Reference = lazy(() => import('./reference/Reference.jsx'));
 import { useRoute, go } from './lib/router.js';
 import { useTheme, useProgress } from './lib/store.js';
+import { useMedia, DRAWER } from './lib/media.js';
 import { findLesson, loadChapter, lessonContent, LESSONS } from './content/meta.js';
 
 const LAST_KEY = 'pyviz:last';
@@ -57,6 +58,9 @@ export default function App() {
   const [theme, toggleTheme] = useTheme();
   const progress = useProgress();
   const [finder, setFinder] = useState(false);
+  const [drawer, setDrawer] = useState(false);
+  const isDrawer = useMedia(DRAWER);
+  const menuRef = useRef(null);
 
   const lesson = route.page === 'lesson' ? findLesson(route.lessonId) : null;
   const full = useLessonContent(lesson);
@@ -84,10 +88,44 @@ export default function App() {
     }
   }, [lesson, route.step]);
 
+  // the drawer closes on navigation, and when the window grows past the drawer breakpoint
+  const realKey = route.page === 'lesson' ? (lesson ? `lesson:${lesson.id}` : null) : route.page;
+  const lastKey = useRef(realKey);
+  useEffect(() => {
+    setDrawer(false);
+    // a new page starts at the top (narrow screens scroll the whole document); an unknown hash
+    // (e.g. the home page's #course-map anchor) bounces back without counting as a new page
+    if (realKey && realKey !== lastKey.current) {
+      window.scrollTo(0, 0);
+      lastKey.current = realKey;
+    }
+  }, [route.page, route.lessonId, route.step, realKey]);
+  useEffect(() => {
+    if (!isDrawer) setDrawer(false);
+  }, [isDrawer]);
+
+  // while an overlay is open the page behind it doesn't scroll
+  const overlay = finder || (drawer && isDrawer);
+  useEffect(() => {
+    if (!overlay) return;
+    const el = document.documentElement;
+    const prev = el.style.overflow;
+    el.style.overflow = 'hidden';
+    return () => {
+      el.style.overflow = prev;
+    };
+  }, [overlay]);
+
+  const closeDrawer = () => {
+    setDrawer(false);
+    if (document.activeElement?.closest?.('.sidebar')) menuRef.current?.focus({ preventScroll: true });
+  };
+
   useEffect(() => {
     const onKey = (e) => {
       if ((e.metaKey || e.ctrlKey) && e.key.toLowerCase() === 'k') {
         e.preventDefault();
+        setDrawer(false);
         setFinder((f) => !f);
       } else if (e.key === '/' && !finder && !/INPUT|TEXTAREA/.test(document.activeElement?.tagName || '')) {
         e.preventDefault();
@@ -108,9 +146,20 @@ export default function App() {
   const isLesson = route.page === 'lesson' && lesson;
   return (
     <div className="shell">
-      <Header page={route.page} theme={theme} onToggleTheme={toggleTheme} onSearch={() => setFinder(true)} />
+      <Header
+        page={route.page}
+        theme={theme}
+        onToggleTheme={toggleTheme}
+        onSearch={() => {
+          setDrawer(false);
+          setFinder(true);
+        }}
+        menuOpen={drawer && isDrawer}
+        onMenu={() => setDrawer((d) => !d)}
+        menuRef={menuRef}
+      />
       <div className={`workspace${isLesson ? '' : ' workspace--page'}`}>
-        <Sidebar currentLessonId={lesson?.id} progress={progress} />
+        <Sidebar currentLessonId={lesson?.id} progress={progress} page={route.page} drawer={isDrawer} open={drawer && isDrawer} onClose={closeDrawer} />
         {isLesson && <LessonView lesson={full} step={route.step} theme={theme} progress={progress} />}
         {route.page === 'home' && <Home theme={theme} progress={progress} lastLesson={last} />}
         <Suspense fallback={<main className="page" aria-busy="true" />}>

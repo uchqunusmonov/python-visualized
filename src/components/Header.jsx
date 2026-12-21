@@ -3,7 +3,7 @@ import Icon, { Logo } from './Icon.jsx';
 
 const isMac = typeof navigator !== 'undefined' && /Mac|iPhone|iPad/.test(navigator.platform || navigator.userAgent);
 
-export default function Header({ page, theme, onToggleTheme, onSearch }) {
+export default function Header({ page, theme, onToggleTheme, onSearch, menuOpen, onMenu, menuRef }) {
   const tabs = [
     { id: 'tutorials', label: 'Tutorials', icon: 'book', href: '#/', active: page === 'home' || page === 'lesson' },
     { id: 'playground', label: 'Playground', icon: 'play', href: '#/playground', active: page === 'playground' },
@@ -11,6 +11,16 @@ export default function Header({ page, theme, onToggleTheme, onSearch }) {
   ];
   return (
     <header className="header">
+      <button
+        ref={menuRef}
+        className="tool-btn menu-btn"
+        onClick={onMenu}
+        aria-label={menuOpen ? 'Close course contents' : 'Open course contents'}
+        aria-expanded={menuOpen}
+        aria-controls="course-contents"
+      >
+        <Icon name={menuOpen ? 'close' : 'menu'} size={19} />
+      </button>
       <a className="brand" href="#/" aria-label="Python Visualized — home">
         <Logo />
         <span className="brand__text">

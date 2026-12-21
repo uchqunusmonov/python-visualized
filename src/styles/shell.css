@@ -1,5 +1,6 @@
 /* App shell: header, sidebar, lesson area, bottom bar. */
-.shell { display: flex; flex-direction: column; min-width: 1100px; height: 100vh; min-height: 700px; }
+.shell { display: flex; flex-direction: column; height: 100vh; height: 100dvh; }
+@media (width >= 1024px) { .shell { min-height: 600px; } }
 .shell--page { height: auto; min-height: 100vh; }
 
 /* ── header ── */
