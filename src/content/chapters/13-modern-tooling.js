@@ -118,7 +118,7 @@ const venvLesson = {
         'It does not copy the whole interpreter. The small file `pyvenv.cfg` points back to the Python it was made from; only the packages are private.',
       ],
       blocks: [
-        { type: 'terminal', lines: ['$ python3 -m venv .venv', '$ ls .venv', 'bin  include  lib  pyvenv.cfg', '$ ls .venv/bin', 'activate  pip  pip3  python  python3  python3.12'] },
+        { type: 'terminal', lines: ['$ python3 -m venv .venv', '$ ls .venv', 'bin  include  lib  pyvenv.cfg', '$ ls .venv/bin', 'activate  activate.csh  activate.fish  Activate.ps1', 'pip  pip3  pip3.12  python  python3  python3.12'] },
       ],
       scene: {
         items: [
@@ -351,24 +351,18 @@ const venvLesson = {
 // The project is drawn as nested trays: project root ⊃ src/ ⊃ textstats/ (the package).
 const T1 = 0.4; // tray thickness
 const PKG_Y = 1.2;
-const FILE_X = { init: -2.3, core: -0.3, cli: 1.7, main: 3.7 };
+const FILE_X = { init: -2.45, core: -0.35, cli: 1.75, main: 3.85 };
 const FILE_Z = 3 * T1;
-const projRoot = (extra = {}) => ({ id: 'root', type: 'slab', at: [3.6, 2], w: 14.4, d: 8.4, h: T1, color: 'sand', label: 'textstats-project/', labelSize: 13, ...extra });
-const srcTray = (extra = {}) => ({ id: 'src', type: 'slab', at: [0.7, 1.2, T1], w: 9.4, d: 4.8, h: T1, color: 'paper', label: 'src/', labelSize: 13, ...extra });
-const pkgTray = (extra = {}) => ({ id: 'pkg', type: 'slab', at: [0.7, 1.2, 2 * T1], w: 8.6, d: 3, h: T1, color: 'sky', label: 'textstats/', labelSize: 13, ...extra });
-const pyFile = (key, name, extra = {}) => ({ id: `f-${key}`, type: 'file', at: [FILE_X[key], PKG_Y, FILE_Z], name, label: ' ', ...extra });
-// File names are painted as separate labels in near-black: the trays stay light in the dark theme too,
-// where the default (light) floor text would vanish.
-const trayText = (id, at, text) => ({ id, type: 'label', at: [at[0], at[1] + 0.55, at[2]], text, face: 'top', anchor: 'middle', mono: true, size: 13, color: 'dark', layer: 0 });
+const projRoot = (extra = {}) => ({ id: 'root', type: 'slab', at: [2.4, 1.6], w: 14, d: 6.2, h: T1, color: 'sand', label: 'textstats-project/', labelSize: 14, ...extra });
+const srcTray = (extra = {}) => ({ id: 'src', type: 'slab', at: [0.7, 1.2, T1], w: 9.6, d: 3.9, h: T1, color: 'paper', label: 'src/', labelSize: 14, ...extra });
+const pkgTray = (extra = {}) => ({ id: 'pkg', type: 'slab', at: [0.7, 1.2, 2 * T1], w: 8.8, d: 2.9, h: T1, color: 'sky', label: 'textstats/', labelSize: 14, ...extra });
+// File names are floor labels: their ink contrasts with the tray under them, in both themes.
+const pyFile = (key, name, extra = {}) => ({ id: `f-${key}`, type: 'file', at: [FILE_X[key], PKG_Y, FILE_Z], name, ...extra });
 const PKG_FILES = [pyFile('init', '__init__.py'), pyFile('core', 'core.py'), pyFile('cli', 'cli.py'), pyFile('main', '__main__.py')];
-const FILE_NAMES = PKG_FILES.map((f) => trayText(`${f.id}-n`, f.at, f.name));
-const testsTray = (extra = {}) => ({ id: 'tests', type: 'slab', at: [8.6, 4.4, T1], w: 3, d: 2.6, h: T1, color: 'mint', label: 'tests/', labelSize: 13, ...extra });
-const testFile = (extra = {}) => ({ id: 'f-test', type: 'file', at: [8.6, 4.4, 2 * T1], name: 'test_core.py', label: ' ', ...extra });
-const pyproject = (extra = {}) => ({ id: 'f-toml', type: 'file', at: [10, 1.2, T1], name: 'pyproject.toml', label: ' ', ...extra });
-const PROJECT = () => [
-  projRoot(), srcTray(), pkgTray(), ...PKG_FILES, ...FILE_NAMES, testsTray(), testFile(), pyproject(),
-  trayText('f-test-n', [8.6, 4.4, 2 * T1], 'test_core.py'), trayText('f-toml-n', [10, 1.2, T1], 'pyproject.toml'),
-];
+const testsTray = (extra = {}) => ({ id: 'tests', type: 'slab', at: [7.3, 2.9, T1], w: 2.8, d: 2.4, h: T1, color: 'mint', label: 'tests/', labelSize: 14, ...extra });
+const testFile = (extra = {}) => ({ id: 'f-test', type: 'file', at: [7.3, 2.9, 2 * T1], name: 'test_core.py', ...extra });
+const pyproject = (extra = {}) => ({ id: 'f-toml', type: 'file', at: [2.6, 3.95, T1], name: 'pyproject.toml', ...extra });
+const PROJECT = () => [projRoot(), srcTray(), pkgTray(), ...PKG_FILES, testsTray(), testFile(), pyproject()];
 
 const LAYOUT = 'textstats-project/\n├── pyproject.toml\n├── src/\n│   └── textstats/\n│       ├── __init__.py\n│       ├── __main__.py\n│       ├── cli.py\n│       └── core.py\n└── tests/\n    └── test_core.py';
 const CORE_CODE = 'def word_count(text: str) -> int:\n    return len(text.split())';
@@ -409,17 +403,15 @@ const structureLesson = {
       blocks: [{ type: 'code', title: 'project layout', code: LAYOUT, runnable: false }],
       scene: {
         items: PROJECT(),
-        focus: ['pkg', 'f-init', 'f-init-n'],
+        focus: ['pkg', 'f-init'],
         timeline: {
           tracks: [
             { target: 'src', do: 'show', at: 200 },
             { target: 'pkg', do: 'show', at: 700 },
-            ...['init', 'core', 'cli', 'main'].flatMap((k, i) => [{ target: `f-${k}`, do: 'show', at: 1200 + i * 350 }, { target: `f-${k}-n`, do: 'show', at: 1200 + i * 350 }]),
+            ...['init', 'core', 'cli', 'main'].map((k, i) => ({ target: `f-${k}`, do: 'show', at: 1200 + i * 350 })),
             { target: 'tests', do: 'show', at: 2800 },
             { target: 'f-test', do: 'show', at: 3100 },
-            { target: 'f-test-n', do: 'show', at: 3100 },
             { target: 'f-toml', do: 'show', at: 3500 },
-            { target: 'f-toml-n', do: 'show', at: 3500 },
             { target: 'f-init', do: 'pulse', at: 4300 },
           ],
           duration: 6000,
@@ -446,7 +438,7 @@ const structureLesson = {
           { id: 'hop', type: 'bubble', at: [0.7, 1.2, 0.75], to: 'f-core', text: 'textstats.core', tone: 'accent', offset: [170, -30], size: 13 },
         ],
         links: [{ id: 'l-imp', from: { id: 'pcode', line: 3 }, to: 'f-core', kind: 'flow', arrow: true }],
-        focus: ['pcode', 'pkg', 'f-core', 'f-core-n'],
+        focus: ['pcode', 'pkg', 'f-core'],
         timeline: {
           tracks: [
             seq('hop', 'to', ['pkg', 'f-core', 'f-core'], 300, 1200),
@@ -468,7 +460,7 @@ const structureLesson = {
       learn: 0,
       body: [
         '`import textstats` finds the folder, creates a module object for the **package**, and runs `__init__.py` in it. Whatever that file defines becomes an attribute of the package.',
-        'Ours re-exports `word_count`, so users can write `from textstats import word_count` without knowing which module holds it. An empty `__init__.py` is fine too.',
+        'Ours re-exports `word_count`, so `from textstats import word_count` works. An empty `__init__.py` is fine too.',
       ],
       blocks: [
         { type: 'code', title: 'src/textstats/__init__.py', code: INIT_CODE, highlight: 2, runnable: false },
@@ -480,7 +472,7 @@ const structureLesson = {
           { id: 'modobj', type: 'table', at: [-1.4, -4.4], w: 4.4, title: 'module textstats', color: 'peach', rows: [['__doc__', "'Small text…'"], ['core', '<module>'], ['word_count', '<function>']], reveal: 3 },
         ],
         links: [{ id: 'l-run', from: 'f-init', to: 'modobj', kind: 'flow', arrow: true, label: 'runs' }],
-        focus: ['f-init', 'f-init-n', 'f-core', 'f-core-n', 'modobj'],
+        focus: ['f-init', 'f-core', 'modobj'],
         timeline: {
           tracks: [
             { target: 'f-init', do: 'pulse', at: 300 },
@@ -550,7 +542,7 @@ const structureLesson = {
           { id: 'l-sp0', from: { id: 'sp', row: 0 }, to: 'src', kind: 'dashed', arrow: true },
           { id: 'l-main', from: 'f-main', to: 'f-cli', kind: 'flow', arrow: true, z: 1.6, label: 'main()' },
         ],
-        focus: ['src', 'pkg', 'f-main', 'f-main-n'],
+        focus: ['src', 'pkg', 'f-main'],
         timeline: {
           tracks: [
             { target: 'src', do: 'pulse', at: 400 },
@@ -579,10 +571,10 @@ const structureLesson = {
       scene: {
         items: [
           ...PROJECT(),
-          { id: 'meta', type: 'table', at: [4.4, -4.6], w: 5.4, title: '[project]', color: 'butter', rows: [['name', '"textstats"'], ['version', '"0.1.0"'], ['requires-python', '">=3.12"'], ['dependencies', '[]']], reveal: 4 },
+          { id: 'meta', type: 'table', at: [0.6, 8.6], w: 5.4, title: '[project]', color: 'butter', rows: [['name', '"textstats"'], ['version', '"0.1.0"'], ['requires-python', '">=3.12"'], ['dependencies', '[]']], reveal: 4 },
         ],
         links: [{ id: 'l-meta', from: 'f-toml', to: 'meta', kind: 'flow', arrow: true }],
-        focus: ['f-toml', 'f-toml-n', 'meta'],
+        focus: ['f-toml', 'meta'],
         timeline: {
           tracks: [
             { target: 'f-toml', do: 'pulse', at: 300 },
@@ -611,8 +603,8 @@ const structureLesson = {
       scene: {
         items: [
           ...PROJECT(),
-          { id: 'room', type: 'zone', at: [15.4, -1.8], w: 4.4, d: 4.4, color: 'sky', label: '.venv/' },
-          pkgStack('shelf', [15.4, -1.8], ['pip', { label: 'textstats (-e)', color: 'sky' }], 'site-packages', { minLayers: 3 }),
+          { id: 'room', type: 'zone', at: [12.6, -3.6], w: 4.4, d: 4.4, color: 'sky', label: '.venv/' },
+          pkgStack('shelf', [12.6, -3.6], ['pip', { label: 'textstats (-e)', color: 'sky' }], 'site-packages', { minLayers: 3 }),
         ],
         links: [{ id: 'l-pth', from: 'shelf', to: 'src', kind: 'dashed', arrow: true, label: '.pth → src/' }],
         focus: ['shelf', 'src', 'pkg'],
@@ -642,8 +634,8 @@ const structureLesson = {
       scene: {
         items: [
           ...PROJECT(),
-          { id: 'room', type: 'zone', at: [15.4, -1.8], w: 4.4, d: 4.4, color: 'sky', label: '.venv/' },
-          pkgStack('shelf', [15.4, -1.8], ['pip', { label: 'textstats (-e)', color: 'sky' }], 'site-packages', { minLayers: 3 }),
+          { id: 'room', type: 'zone', at: [12.6, -3.6], w: 4.4, d: 4.4, color: 'sky', label: '.venv/' },
+          pkgStack('shelf', [12.6, -3.6], ['pip', { label: 'textstats (-e)', color: 'sky' }], 'site-packages', { minLayers: 3 }),
         ],
         links: [
           { id: 'l-pth', from: 'shelf', to: 'src', kind: 'dashed', arrow: true, label: '.pth → src/' },
@@ -823,8 +815,7 @@ const typeHintsLesson = {
       title: 'Hints for lists, dicts and tuples',
       learn: 3,
       body: [
-        'Put the element type in square brackets: `list[float]` is a list of floats, `dict[str, int]` maps strings to integers, `tuple[int, int]` is a pair of integers.',
-        'mypy now checks what goes **into** the collection: appending a string to a `list[float]` is reported.',
+        'Square brackets give the element types: `list[float]`, `dict[str, int]`, `tuple[int, int]`. mypy then checks what goes **into** the collection.',
       ],
       blocks: [
         { type: 'code', title: 'shop.py', code: 'prices: list[float] = [2.5, 4.0]\nstock: dict[str, int] = {"apple": 3, "pear": 0}\npoint: tuple[int, int] = (3, 4)\n\nprices.append("free")', highlight: 5 },
@@ -861,8 +852,8 @@ const typeHintsLesson = {
       title: 'str | None must be checked before use',
       learn: 3,
       body: [
-        '`find` returns a name, or `None` when nothing matches: its hint is `str | None` (older code writes `Optional[str]`). Calling `.upper()` on `None` crashes with `AttributeError`.',
-        'mypy reports it at once. The fix is a check: after `if user is not None:`, mypy **narrows** the type to `str`, and the call is safe.',
+        '`find` returns a name or `None`, so its hint is `str | None`. Calling `.upper()` on `None` would crash.',
+        'mypy reports it. After `if user is not None:`, mypy **narrows** the type to `str` and the call is safe.',
       ],
       blocks: [
         { type: 'terminal', lines: ['$ mypy find.py', 'find.py:9: error: Item "None" of "str | None" has no attribute "upper"  [union-attr]'] },
@@ -906,8 +897,8 @@ const typeHintsLesson = {
       title: 'Typing is gradual',
       learn: 3,
       body: [
-        'By default mypy **skips the bodies** of functions that have no hints at all, so you can add types one function at a time. Code without hints is treated as `Any`: anything goes.',
-        'New projects often turn on `mypy --strict`. Then every function must be annotated, and calls into untyped code are reported too.',
+        'By default mypy **skips the bodies** of functions with no hints, so you can add types one function at a time.',
+        'New projects often use `mypy --strict`: then every function must be annotated.',
       ],
       blocks: [
         { type: 'code', title: 'gradual.py', code: 'def add(a, b):          # no hints: not checked\n    return a + b\n\n\ndef add_typed(a: int, b: int) -> int:\n    return a + b', runnable: false },
@@ -1149,7 +1140,7 @@ const testingLesson = {
       learn: 2,
       body: [
         'Suppose `clamp` swaps `min` and `max`. Two of the three tests turn **red**. For each failure pytest prints the assert line and the values on both sides: we got `0`, we wanted `5`.',
-        'pytest **rewrites** `assert` statements so it can report these values. There is no need for `assertEqual` or custom messages.',
+        'pytest **rewrites** `assert` to show these values: no `assertEqual` needed.',
       ],
       blocks: [{ type: 'terminal', lines: FAIL_OUT }],
       scene: {
@@ -1295,7 +1286,8 @@ const testingLesson = {
 
 const MESSY = 'import os\ndef summary( scores,name ):\n    total=sum( scores )\n    if total == None :\n        return "no scores"\n    return f"{name}: {totl}"';
 const TIDY = 'import os\n\n\ndef summary(scores, name):\n    total = sum(scores)\n    if total == None:\n        return "no scores"\n    return f"{name}: {totl}"';
-const RUFF_OUT = ['$ ruff check report.py', 'report.py:1:8: F401 [*] `os` imported but unused', 'report.py:8:23: F821 Undefined name `totl`', 'Found 2 errors.', '[*] 1 fixable with `--fix`.'];
+// --output-format concise: one line per problem (the default output also prints the code around each one).
+const RUFF_OUT = ['$ ruff check --output-format concise report.py', 'report.py:1:8: F401 [*] `os` imported but unused', 'report.py:8:23: F821 Undefined name `totl`', 'Found 2 errors.', '[*] 1 fixable with `--fix`.'];
 const RUFF_AT = [5.4, 0.6];
 const ruffBox = (label, extra = {}) => ({ id: 'ruff', type: 'machine', at: RUFF_AT, w: 3, d: 3, label, chipLabel: 'ruff', chipColor: 'dark', color: 'lilac', ...extra });
 const LEVELS = [
@@ -1396,12 +1388,12 @@ const qualityLesson = {
       title: 'A linter reads code for likely bugs',
       learn: 1,
       body: [
-        'A **linter** reads the source, like mypy, and reports patterns that are almost always mistakes. `ruff check` finds an import nobody uses and a name that was never defined: `totl` should be `total`.',
-        'Each report has a file, line, column and a **rule code**. Rules marked `[*]` can be fixed automatically with `ruff check --fix`.',
+        'A **linter** reports patterns that are almost always mistakes. `ruff check` finds an unused import and an undefined name: `totl` should be `total`.',
+        'Each report gives file, line, column and a **rule code**. Rules marked `[*]` are fixed by `ruff check --fix`.',
       ],
       blocks: [
         { type: 'terminal', lines: RUFF_OUT },
-        { type: 'callout', tone: 'tip', text: 'Enable more rules in pyproject.toml (`[tool.ruff.lint]`). Rule E711 would also flag `== None`.' },
+        { type: 'callout', tone: 'tip', text: 'Rule E711 (`== None`) is off by default; enable more rules under `[tool.ruff.lint]`.' },
       ],
       scene: {
         items: [
@@ -1465,8 +1457,7 @@ const qualityLesson = {
       title: 'The configured level is a filter',
       learn: 2,
       body: [
-        '`basicConfig(level=logging.WARNING)` sets a **threshold**: messages at that level or above pass, the rest are dropped.',
-        'Change it to `level=logging.DEBUG` and all four appear, without touching the logging calls.',
+        '`basicConfig(level=logging.WARNING)` sets a **threshold**: messages at that level or above pass, the rest are dropped. With `level=logging.DEBUG` all four appear.',
       ],
       blocks: [
         { type: 'code', title: 'levels.py', code: LOG_CODE, highlight: 5 },
@@ -1505,8 +1496,8 @@ const qualityLesson = {
       title: 'Handlers decide where messages go',
       learn: 3,
       body: [
-        'A message that passes the level goes to one or more **handlers**. By default that is the screen (standard error). Pass `filename="app.log"` and it goes to a file instead, where it stays after the program ends.',
-        'A **format** adds context to every line: time, level, logger name. When something went wrong at 3 a.m., that is what you will read.',
+        'A message that passes the level goes to **handlers**: by default the screen (standard error). With `filename="app.log"` it goes to a file and stays there.',
+        'A **format** adds time, level and logger name to every line.',
       ],
       blocks: [
         { type: 'code', title: 'scores.py (config)', code: 'logging.basicConfig(\n    level=logging.INFO,\n    format="%(asctime)s %(levelname)s %(name)s: %(message)s",\n)', runnable: false },

@@ -142,7 +142,7 @@ const functionsAsValues = {
           fvFn(),
           nameTag('n-shout', [1.6, 2.4], 'shout', 'fn-shout'),
           nameTag('n-yell', [3.2, 4.6], 'yell', 'fn-shout'),
-          { id: 'q-is', type: 'chip', at: [8.6, 3.6, 0.02], text: 'yell is shout  →  True', color: 'accent', size: 'md' },
+          { id: 'q-is', type: 'chip', upright: true, at: [8.6, 3.6, 0.02], text: 'yell is shout  →  True', color: 'accent', size: 'md' },
         ],
         links: [{ id: 'l-glob', from: { id: 'glob', row: 0 }, to: 'fn-shout', kind: 'dashed' }],
         focus: ['n-yell', 'fn-shout', 'q-is'],
@@ -179,9 +179,9 @@ const functionsAsValues = {
           nameTag('n-shout', [1.6, 2.4], 'shout', 'fn-shout'),
           { id: 'frame', type: 'zone', at: [9.6, -0.6], w: 4.4, d: 3.0, color: 'peach', label: 'apply_twice frame', fill: 0.2 },
           nameTag('n-f', [8.4, -1.2], 'f', 'fn-shout', { note: 'parameter' }),
-          { id: 'val', type: 'chip', at: [10.6, 0.2, 0.02], text: '"HI!!"', color: 'butter', size: 'md' },
+          { id: 'val', type: 'chip', upright: true, at: [10.6, 0.2, 0.02], text: '"HI!!"', color: 'butter', size: 'md' },
           nameTag('n-x', [10.6, -1.4], 'x', 'val', { lift: 44 }),
-          stackOf('calls', [12.4, 3.4], [MOD, frameLayer('apply_twice'), frameLayer('shout', 'lilac')]),
+          stackOf('calls', [13.6, 4.2], [MOD, frameLayer('apply_twice'), frameLayer('shout', 'lilac')]),
         ],
         focus: ['n-f', 'fn-shout', 'calls', 'val'],
         timeline: {
@@ -216,10 +216,10 @@ const functionsAsValues = {
       scene: {
         items: [
           fvFn(),
-          { id: 'e-ref', type: 'chip', at: [1.2, 1.2, 0.02], text: 'shout', color: 'sky', size: 'lg' },
-          { id: 'e-call', type: 'chip', at: [1.2, 4.4, 0.02], text: 'shout("hi")', color: 'sky', size: 'lg' },
-          { id: 'r-call', type: 'chip', at: [5.2, 4.4, 0.02], text: '"HI!"', color: 'butter', size: 'lg', title: 'a str' },
-          { id: 'e-bad', type: 'chip', at: [8.8, 3.0, 0.02], text: 'shout()  →  TypeError', color: 'rose', size: 'md' },
+          { id: 'e-ref', type: 'chip', upright: true, at: [1.2, 1.2, 0.02], text: 'shout', color: 'sky', size: 'lg' },
+          { id: 'e-call', type: 'chip', upright: true, at: [1.2, 4.4, 0.02], text: 'shout("hi")', color: 'sky', size: 'lg' },
+          { id: 'r-call', type: 'chip', upright: true, at: [5.2, 4.4, 0.02], text: '"HI!"', color: 'butter', size: 'lg', title: 'a str' },
+          { id: 'e-bad', type: 'chip', upright: true, at: [8.8, 3.0, 0.02], text: 'shout()  →  TypeError', color: 'rose', size: 'md' },
         ],
         links: [
           { id: 'l-ref', from: 'e-ref', to: 'fn-shout', kind: 'line', arrow: true, label: 'refers to' },
@@ -251,7 +251,6 @@ const functionsAsValues = {
       blocks: [
         { type: 'code', title: 'products.py', code: 'def price(item):\n    return item[1]\n\nproducts = [("banana", 5.95), ("apple", 3.95),\n            ("orange", 4.50), ("watermelon", 4.95)]\nproducts.sort(key=price)\nprint(products)' },
         { type: 'output', text: "[('apple', 3.95), ('orange', 4.5), ('watermelon', 4.95), ('banana', 5.95)]" },
-        { type: 'callout', tone: 'info', text: '`sorted(products, key=price)` does the same but returns a **new** list. Add `reverse=True` for the highest price first.' },
       ],
       scene: keyScene('price', 'sorted by key'),
     },
@@ -263,13 +262,13 @@ const functionsAsValues = {
       title: 'Sort your own objects by an attribute',
       learn: 3,
       body: [
-        'Python cannot compare two `Person` objects on its own: `<` between them raises `TypeError`. A key function tells it **what to compare**.',
-        '`by_age` returns `p.age`, a number. `sort` compares those numbers and moves the **references** in the list; the objects stay where they are in memory.',
+        'Python cannot compare two `Person` objects: `<` between them raises `TypeError`. A key function tells it **what to compare**.',
+        '`by_age` returns `p.age`, a number. `sort` compares those numbers and reorders the **references** in the list; the objects never move.',
       ],
       blocks: [
         { type: 'code', title: 'people.py', runnable: false, code: 'def by_age(p):\n    return p.age\n\npeople.sort(key=by_age)\nprint([p.name for p in people])' },
         { type: 'output', text: "['Linus', 'Ada', 'Grace']" },
-        { type: 'callout', tone: 'tip', text: 'The same key works with `min`, `max` and `sorted`: `max(people, key=by_age)` is Grace.' },
+        { type: 'callout', tone: 'tip', text: '`min`, `max` and `sorted` take the same key: `max(people, key=by_age)` is Grace.' },
       ],
       scene: {
         items: [
@@ -454,7 +453,7 @@ const lambdaLesson = {
           peopleZone(),
           ...PEOPLE.map(([k, n, a], i) => personBox(k, n, a, i, { title: `key '${n}'` })),
           fnBox('fn-lam', [4.8, -2.6], '<lambda>', { w: 2.3, title: 'lambda p: p.name' }),
-          { id: 'res', type: 'chip', at: [10.4, -1.4, 0.02], text: "max by age → 'Grace'", color: 'accent', size: 'md' },
+          { id: 'res', type: 'chip', upright: true, at: [10.4, -1.4, 0.02], text: "max by age → 'Grace'", color: 'accent', size: 'md' },
         ],
         links: PEOPLE.map(([k]) => ({ id: `l-${k}`, from: 'fn-lam', to: `p-${k}`, kind: 'dashed' })),
         focus: ['p-ada', 'p-linus', 'p-grace', 'fn-lam', 'res'],
@@ -490,7 +489,7 @@ const lambdaLesson = {
         items: [
           { id: 'c-bad', type: 'code', at: [0, -2.6], title: 'not allowed', lines: ['f = lambda x: return x'], marks: { 1: 'error' } },
           { id: 'c-good', type: 'code', at: [5.2, -6.8], title: 'use def', lines: ['def clamp(x):', '    if x < 0:', '        return 0', '    return x'], marks: { 1: 'run', 2: 'run', 3: 'run', 4: 'run' } },
-          { id: 'e-syn', type: 'chip', at: [1.2, 0.4, 0.02], text: 'SyntaxError: invalid syntax', color: 'rose', size: 'md' },
+          { id: 'e-syn', type: 'chip', upright: true, at: [1.2, 0.4, 0.02], text: 'SyntaxError: invalid syntax', color: 'rose', size: 'md' },
           fnBox('fn-clamp', [6.6, -2.6], 'clamp'),
         ],
         focus: ['c-bad', 'e-syn', 'c-good', 'fn-clamp'],
@@ -740,7 +739,7 @@ const closures = {
           fnBox('fn-inc', INC_AT, 'increment', { w: 2.4 }),
           nameTag('n-c', [4.6, 4.4], 'c', 'fn-inc'),
           { id: 'loc', type: 'table', at: [8.4, -2.4], title: 'locals of increment', color: 'lilac', rows: [['count', '(no value)']], highlight: 0 },
-          { id: 'err', type: 'chip', at: [8.4, 4.8, 0.02], text: 'UnboundLocalError', color: 'rose', size: 'md' },
+          { id: 'err', type: 'chip', upright: true, at: [8.4, 4.8, 0.02], text: 'UnboundLocalError', color: 'rose', size: 'md' },
         ],
         focus: ['code', 'loc', 'err'],
         timeline: {
@@ -764,7 +763,7 @@ const closures = {
       learn: 3,
       body: [
         '`nonlocal count` tells the compiler: `count` belongs to the **enclosing** function. Now `count` lives in a cell, and `count += 1` makes that cell refer to a **new** int.',
-        'The closure keeps state between calls: each `c()` bumps the same cell. A second `make_counter()` would build a fresh, independent cell.',
+        'Each `c()` bumps the same cell, so the closure keeps state between calls. A second `make_counter()` would get its own cell.',
       ],
       blocks: [
         { type: 'code', title: 'counter.py', code: CNT_OK.join('\n'), highlight: 4 },
@@ -981,13 +980,10 @@ const decorators = {
       kind: 'example',
       title: 'A decorator that times any function',
       body: [
-        'Decorators shine for code you want around **many** functions: timing, logging, checking arguments, caching. Write it once, then add one `@` line where needed.',
-        '`timed` reads a clock before and after the call and prints the difference. `total` itself does not change at all.',
+        'Decorators suit code wanted around **many** functions. `timed` reads `time.perf_counter()` before and after any call and prints the difference.',
       ],
       blocks: [
-        { type: 'code', title: 'timed.py', code: TIMED.join('\n'), highlight: [5, 7, 8] },
-        { type: 'output', text: 'total took 0.116 s' },
-        { type: 'callout', tone: 'info', text: 'The time varies from machine to machine and run to run. `time.perf_counter()` is the clock meant for measuring short intervals.' },
+        { type: 'code', title: 'timed.py', code: TIMED.filter((_, i) => i !== 14).join('\n') + '  # total took 0.116 s (varies)', highlight: [5, 7, 8] },
       ],
       scene: {
         items: [
@@ -997,7 +993,7 @@ const decorators = {
           decCell(),
           nameTag('n-greet', [6.6, 4.4], 'total', 'fn-wrap'),
           stackOf('calls', LOUD_AT, [MOD, WR, frameLayer('total', 'lilac')]),
-          { id: 'clock', type: 'chip', at: [10.6, 0.4, 0.02], text: '0.116 s', color: 'accent', size: 'lg', title: 'elapsed' },
+          { id: 'clock', type: 'chip', upright: true, at: [10.6, 0.4, 0.02], text: '0.116 s', color: 'accent', size: 'lg', title: 'elapsed' },
         ],
         links: [decCellLink],
         focus: ['calls', 'clock', 'fn-wrap'],
@@ -1029,7 +1025,7 @@ const decorators = {
           decWrap({ title: "__name__ 'wrapper'" }),
           decCell(),
           decTag('fn-wrap'),
-          { id: 'q', type: 'chip', at: [10.6, 0.6, 0.02], text: "greet.__name__  →  'wrapper'", color: 'rose', size: 'md' },
+          { id: 'q', type: 'chip', upright: true, at: [10.6, 0.6, 0.02], text: "greet.__name__  →  'wrapper'", color: 'rose', size: 'md' },
         ],
         links: [decCellLink],
         focus: ['fn-wrap', 'n-greet', 'q'],
@@ -1052,12 +1048,12 @@ const decorators = {
       title: 'functools.wraps copies the identity',
       learn: 3,
       body: [
-        '`@functools.wraps(func)` on the wrapper copies the original’s `__name__`, `__qualname__`, `__doc__`, `__module__` and annotations onto the wrapper, and sets `__wrapped__` to the original.',
-        'The wrapper still does its job; it now just **introduces itself** as the function it wraps. Use it in every decorator you write.',
+        '`@functools.wraps(func)` copies the original’s `__name__`, `__doc__` and more onto the wrapper, and points `__wrapped__` at the original.',
+        'Use it in every decorator: the wrapper now **introduces itself** as the original.',
       ],
       blocks: [
         { type: 'code', title: 'loud.py', runnable: false, code: WRAPS.join('\n'), highlight: 4 },
-        { type: 'terminal', title: 'Python shell', lines: ['>>> greet.__name__', "'greet'", '>>> inspect.signature(greet)', '<Signature (name)>'] },
+        { type: 'terminal', title: 'Python shell', lines: ['>>> greet.__name__', "'greet'"] },
       ],
       scene: {
         items: [
@@ -1067,7 +1063,7 @@ const decorators = {
           decCell(),
           decTag('fn-wrap'),
           { id: 'copy', type: 'chip', at: [ORIG_AT[0], ORIG_AT[1], 1.0], text: '__name__, __doc__', color: 'lilac', size: 'sm', layer: 5 },
-          { id: 'q', type: 'chip', at: [10.6, 0.6, 0.02], text: "greet.__name__  →  'greet'", color: 'mint', size: 'md' },
+          { id: 'q', type: 'chip', upright: true, at: [10.6, 0.6, 0.02], text: "greet.__name__  →  'greet'", color: 'mint', size: 'md' },
         ],
         links: [decCellLink, { id: 'l-wrapped', from: 'fn-wrap', to: 'fn-orig', kind: 'dashed', arrow: true, label: '__wrapped__', z: 0.5 }],
         focus: ['fn-wrap', 'copy', 'q'],
@@ -1269,7 +1265,7 @@ const generators = {
           genObj({ title: 'exhausted' }),
           genTag(),
           genScreen(['0', '1', '2', 'StopIteration']),
-          { id: 'stop', type: 'chip', at: [4.6, -0.6, 0.02], text: 'StopIteration', color: 'rose', size: 'md' },
+          { id: 'stop', type: 'chip', upright: true, at: [4.6, -0.6, 0.02], text: 'StopIteration', color: 'rose', size: 'md' },
         ],
         links: genLinks,
         focus: ['gframe', 'stop', 'gen', 'term'],
@@ -1309,7 +1305,7 @@ const generators = {
           genFrame(R('3', 'end'), { opacity: 0 }),
           genObj({ title: 'driven by for' }),
           genScreen(['0', '1', '2']),
-          { id: 'stop', type: 'chip', at: [4.6, -0.6, 0.02], text: 'StopIteration → loop ends', color: 'mint', size: 'sm' },
+          { id: 'stop', type: 'chip', upright: true, at: [4.6, -0.6, 0.02], text: 'StopIteration → loop ends', color: 'mint', size: 'sm' },
         ],
         links: genLinks,
         focus: ['gen', 'term', 'stop', 'code'],
@@ -1336,12 +1332,12 @@ const generators = {
       kind: 'example',
       title: 'A generator can be endless',
       body: [
-        '`while True` never ends, yet `naturals()` is safe: it computes **one value per request** and waits. Only the values you ask for are ever produced.',
-        'Never put an endless generator straight into a plain `for` loop or `list()` — they would ask forever. Take a fixed number with `next()`, or stop with `break`.',
+        '`while True` never ends, yet `naturals()` is safe: it computes **one value per request**, so only the values you ask for are ever produced.',
+        'Never feed it to `list()` or a plain `for` loop: they would ask forever. Take a fixed number with `next()`, or stop with `break`.',
       ],
       blocks: [
         { type: 'code', title: 'naturals.py', code: NAT_CODE.join('\n'), highlight: [3, 4] },
-        { type: 'callout', tone: 'tip', text: '`itertools.islice(naturals(), 5)` takes the first five values without writing the loop yourself.' },
+        { type: 'callout', tone: 'tip', text: '`itertools.islice(naturals(), 5)` takes the first five for you.' },
       ],
       scene: {
         items: [
@@ -1490,12 +1486,12 @@ const lazyPipelines = {
       title: 'A list stores values, a generator a recipe',
       learn: 1,
       body: [
-        'A list of a million squares holds a million references — about **8 MB** for the list alone, plus the int objects. The generator holds only its paused frame: **200 bytes**, whatever the length.',
-        'The price: a generator gives values **in order, once**. No `len()`, no indexing, no second pass.',
+        'A list of a million squares holds a million references: about **8 MB**. The generator holds only its paused frame: **200 bytes**, whatever the length.',
+        'The price: values come **in order, once**. No `len()`, no indexing, no second pass.',
       ],
       blocks: [
         { type: 'terminal', title: 'Python shell', lines: ['>>> import sys', '>>> sys.getsizeof([x * x for x in range(1_000_000)])', '8448728', '>>> sys.getsizeof((x * x for x in range(1_000_000)))', '200'] },
-        { type: 'compare', left: { title: 'list', items: ['all values in memory', '`len`, indexing, many passes'] }, right: { title: 'generator', items: ['one value at a time', 'one pass, in order'] } },
+        { type: 'compare', left: { title: 'list', items: ['all values in memory', 'indexing, reuse'] }, right: { title: 'generator', items: ['one value at a time', 'one pass, in order'] } },
       ],
       scene: {
         items: [
@@ -1566,13 +1562,13 @@ const lazyPipelines = {
       title: 'Chained stages pass items one at a time',
       learn: 2,
       body: [
-        'Each stage below is a generator that reads from the one before. The `for` loop pulls on the last stage; that stage pulls on the previous one, and so on.',
-        'So the **first item travels the whole pipeline** before the second one is even read. No stage ever builds a full intermediate list.',
+        'Each stage is a generator reading from the one before. The `for` loop pulls on the last stage, which pulls on the previous one, and so on.',
+        'So the **first item travels the whole pipeline** before the second is read. No stage builds a full intermediate list.',
       ],
       blocks: [
         { type: 'code', title: 'pipeline.py', code: PIPE_CODE.join('\n') },
         { type: 'output', text: 'ANT\nBEE' },
-        { type: 'callout', tone: 'tip', text: 'Put a `print` inside each stage and you will see the order: strip, test, use — item by item.' },
+        { type: 'callout', tone: 'tip', text: 'A `print` in each stage shows the order: strip, test, use, item by item.' },
       ],
       scene: {
         items: [
@@ -1617,8 +1613,8 @@ const lazyPipelines = {
           lzGen({ at: [3.6, 1.0], title: 'g · exhausted', opacity: 0.45 }),
           { id: 'sum', type: 'machine', at: [8.4, -2.4], w: 2.4, d: 2.4, h: 0.6, color: 'sand', label: 'sum(g)', chipLabel: '30', labelSize: 14 },
           { id: 'lst', type: 'machine', at: [8.4, 2.6], w: 2.4, d: 2.4, h: 0.6, color: 'sand', label: 'list(g)', chipLabel: '[ ]', labelSize: 14 },
-          { id: 'r-sum', type: 'chip', at: [11.4, -1.2, 0.02], text: '30', color: 'mint', size: 'lg' },
-          { id: 'r-lst', type: 'chip', at: [11.4, 3.8, 0.02], text: '[]', color: 'rose', size: 'lg' },
+          { id: 'r-sum', type: 'chip', upright: true, at: [11.4, -1.2, 0.02], text: '30', color: 'mint', size: 'lg' },
+          { id: 'r-lst', type: 'chip', upright: true, at: [11.4, 3.8, 0.02], text: '[]', color: 'rose', size: 'lg' },
         ],
         links: [
           { id: 'l1', from: 'gen', to: 'sum', kind: 'flow', arrow: true, label: '0, 1, 4, 9, 16' },
@@ -1786,7 +1782,7 @@ const mapFilterReduce = {
           { id: 'fn', type: 'box', at: [F_X0, F_Y.fn], w: 2.2, d: 1.4, h: 0.8, color: 'lilac', label: 'map object', mono: true, labelSize: 12, title: 'int, position' },
           fRow('out', F_Y.out, ['3', '1', '4'], { color: 'mint', label: 'values pulled out', indices: false }),
           nameTag('n-pos', [F_X0 + 3.6, F_Y.items - 0.2], 'next', { id: 'in', cell: 2 }, { color: 'accent', lift: 64 }),
-          { id: 'empty', type: 'chip', at: [F_X0 + 4.6, F_Y.out, 0.02], text: 'list(m) → []', color: 'rose', size: 'md' },
+          { id: 'empty', type: 'chip', upright: true, at: [F_X0 + 4.6, F_Y.out, 0.02], text: 'list(m) → []', color: 'rose', size: 'md' },
         ],
         links: [{ id: 'l-src', from: 'fn', to: 'in', kind: 'dashed' }],
         focus: ['fn', 'n-pos', 'out', 'empty'],
@@ -1886,13 +1882,13 @@ const mapFilterReduce = {
       title: 'reduce folds a sequence into one value',
       learn: 3,
       body: [
-        '`functools.reduce(f, items, start)` keeps one **accumulator**. It starts as `start`; for each item, it becomes `f(accumulator, item)`. The final accumulator is the answer.',
+        '`functools.reduce(f, items, start)` keeps one **accumulator**: it starts as `start` and becomes `f(accumulator, item)` for each item. Its final value is the answer.',
         'Here `f` adds, so the fold computes a sum: 0 → 3 → 4 → 8 → 9.',
       ],
       blocks: [
         { type: 'code', title: 'reduce.py', code: 'from functools import reduce\n\ntotal = reduce(lambda acc, n: acc + n, [3, 1, 4, 1], 0)\nprint(total)' },
         { type: 'output', text: '9' },
-        { type: 'callout', tone: 'warn', text: 'Without a start value, `reduce` on an empty list raises `TypeError: reduce() of empty iterable with no initial value`. For plain sums, `sum()` is simpler.' },
+        { type: 'callout', tone: 'warn', text: 'Without a start value, `reduce` on an empty list raises `TypeError`. For plain sums, `sum()` is simpler.' },
       ],
       scene: {
         items: [
@@ -1962,8 +1958,8 @@ const mapFilterReduce = {
 const chars = (s) => [...s].map((c) => (c === ' ' ? '␣' : c));
 const TXT = 'Room 42, floor 7';
 const rxText = (text, extra = {}) => ({ id: 'txt', type: 'cells', at: [0, 0], values: chars(text), cellW: 0.62, gap: 0.08, fontSize: 15, color: 'butter', ...extra });
-const rxPattern = (text, extra = {}) => ({ id: 'pat', type: 'chip', at: [-2.6, -3.0, 0.02], text, color: 'lilac', size: 'lg', title: 'pattern', ...extra });
-const rxResult = (text, extra = {}) => ({ id: 'res', type: 'chip', at: [2.6, 3.0, 0.02], text, color: 'mint', size: 'md', ...extra });
+const rxPattern = (text, extra = {}) => ({ id: 'pat', type: 'chip', upright: true, at: [-2.6, -3.0, 0.02], text, color: 'lilac', size: 'lg', title: 'pattern', ...extra });
+const rxResult = (text, extra = {}) => ({ id: 'res', type: 'chip', upright: true, at: [0.4, 5.4, 0.02], text, color: 'mint', size: 'md', ...extra });
 const win = (from, to, label, color = 'accent', level) => ({ from, to, label, color, ...(level ? { level } : {}) });
 const SCAN = [
   { span: win(0, 1, 'R?'), hl: [0], msg: "start 0: 'R' is not a digit" },
@@ -1976,7 +1972,7 @@ const SCAN = [
   { span: win(5, 7, "match '42'", 'mint'), hl: [5, 6], msg: "',' is not: stop → match '42'" },
 ];
 const SC_T = 650;
-const RX_FUNCS = [['re.search(p, s)', 'first match anywhere', "<Match '42'>"], ['re.findall(p, s)', 'every match, as strings', "['42', '7']"], ['re.match(p, s)', 'a match at the very start', 'None'], ['re.fullmatch(p, s)', 'the whole string must match', 'None']];
+const RX_FUNCS = [['search', 'first match, anywhere', "<Match '42'>"], ['findall', 'every match, as strings', "['42', '7']"], ['match', 'a match at position 0', 'None'], ['fullmatch', 'a match covering all of s', 'None']];
 
 const regularExpressions = {
   id: 'regular-expressions',
@@ -2046,10 +2042,10 @@ const regularExpressions = {
       title: 'search, findall, match, fullmatch',
       learn: 1,
       body: [
-        'The same pattern answers different questions. `findall` keeps scanning after each match and returns **all** of them as strings.',
+        'The same pattern `\\d+` asks different questions of `s = "Room 42, floor 7"`. `findall` keeps scanning after each match and returns **all** of them as strings.',
         '`match` only tries position 0, and `fullmatch` demands that the pattern cover the **whole** string — handy for validating input.',
       ],
-      blocks: [{ type: 'table', head: ['call', 'asks for', 'on "Room 42, floor 7"'], rows: RX_FUNCS.map(([c, a, r]) => [`\`${c}\``, a, `\`${r}\``]) }],
+      blocks: [{ type: 'table', head: ['call', 'asks for', 'result'], rows: RX_FUNCS.map(([c, a, r]) => [`\`${c}\``, a, `\`${r}\``]) }],
       scene: {
         items: [rxText(TXT, { highlight: [5, 6, 15], span: [win(5, 7, "'42'", 'mint'), win(15, 16, "'7'", 'mint')] }), rxPattern('\\d+'), rxResult("re.findall → ['42', '7']")],
         focus: ['txt', 'res'],
@@ -2113,7 +2109,7 @@ const regularExpressions = {
         items: [
           rxText('to ada@lab.com', { cellW: 0.7, span: [win(3, 6, 'group(1)', 'sky'), win(7, 10, 'group(2)', 'sky'), win(3, 14, 'group(0)', 'accent', 2)] }),
           rxPattern('(\\w+)@(\\w+)\\.com', { at: [-3.6, -4.2, 0.02] }),
-          rxResult("group(1) → 'ada'   group(2) → 'lab'", { at: [2.6, 3.0, 0.02] }),
+          rxResult("group(1) → 'ada'   group(2) → 'lab'"),
         ],
         focus: ['txt', 'pat', 'res'],
         timeline: {
@@ -2142,11 +2138,11 @@ const regularExpressions = {
       ],
       scene: {
         items: [
-          rxText('labxcom', { id: 'txt', at: [0, -1.2], cellW: 0.8, fontSize: 17, highlight: [3], span: win(0, 7, 'lab.com matches!', 'rose') }),
-          rxText('labxcom', { id: 'txt2', at: [3.6, 2.4], cellW: 0.8, fontSize: 17, indices: false, highlight: [], span: win(3, 4, '\\. needs a real dot', 'mint') }),
-          { id: 'p1', type: 'chip', at: [-4.6, -1.2, 0.02], text: 'r"lab.com"', color: 'lilac', size: 'md' },
-          { id: 'p2', type: 'chip', at: [-1.0, 2.4, 0.02], text: 'r"lab\\.com"', color: 'lilac', size: 'md' },
-          { id: 'r2', type: 'chip', at: [8.0, 2.4, 0.02], text: 'None', color: 'gray', size: 'md' },
+          rxText('labxcom', { id: 'txt', at: [0, -1.2], cellW: 0.8, fontSize: 17, highlight: [3], span: { ...win(0, 7, 'lab.com matches!', 'rose'), labelSide: 'right' } }),
+          rxText('labxcom', { id: 'txt2', at: [3.6, 2.4], cellW: 0.8, fontSize: 17, indices: false, highlight: [], span: { ...win(3, 4, '\\. needs a real dot', 'mint'), labelSide: 'right' } }),
+          { id: 'p1', type: 'chip', upright: true, at: [-4.6, -1.2, 0.02], text: 'r"lab.com"', color: 'lilac', size: 'md' },
+          { id: 'p2', type: 'chip', upright: true, at: [-1.0, 2.4, 0.02], text: 'r"lab\\.com"', color: 'lilac', size: 'md' },
+          { id: 'r2', type: 'chip', upright: true, at: [8.0, 2.4, 0.02], text: 'None', color: 'gray', size: 'md' },
         ],
         focus: ['txt', 'txt2', 'r2'],
         timeline: {

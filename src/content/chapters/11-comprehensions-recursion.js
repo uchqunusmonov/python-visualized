@@ -258,8 +258,8 @@ const listComprehensions = {
       title: 'if … else in front chooses, not filters',
       learn: 2,
       body: [
-        'An `if … else` written **before** `for` is part of the expression: a **conditional expression**. Every item goes through, and the condition only picks which value it becomes.',
-        'So the result always has the **same length** as the source. A trailing `if` (with no `else`) removes items; a leading `if … else` keeps them all.',
+        'An `if … else` **before** `for` is a **conditional expression**: every item goes through, and the condition only picks which value it becomes.',
+        'So the result always has the **same length** as the source.',
       ],
       blocks: [
         { type: 'code', title: 'parity.py', code: "nums = [4, 7, 2, 9, 6]\nkinds = ['even' if n % 2 == 0 else 'odd' for n in nums]\nprint(kinds)", highlight: 2 },
@@ -308,8 +308,8 @@ const listComprehensions = {
         items: [
           { id: 'glob', type: 'table', at: [-3.2, -2.6], title: 'globals', color: 'sky', rows: [['n', '99'], ['squares', '[0, 1, 4, 9]']], minRows: 2, w: 3.8 },
           { id: 'zone', type: 'zone', at: [3.2, 0.4], w: 5.8, d: 5, color: 'lilac', label: 'own scope' },
-          { id: 'inner', type: 'table', at: [4.8, -1.4], title: '[n * n for n in range(4)]', color: 'lilac', rows: [['n', '3']], minRows: 1, w: 4.2 },
-          { id: 'sq', type: 'cells', at: [1.8, 1.8], values: ['0', '1', '4', '9'], cellW: 0.9, color: 'mint', indices: false },
+          { id: 'inner', type: 'table', at: [4.8, -1.4], title: '[n * n for n in range(4)]', color: 'lilac', rows: [['n', '3']], minRows: 1, w: 5 },
+          { id: 'sq', type: 'cells', at: [2.4, 0.9], values: ['0', '1', '4', '9'], cellW: 0.9, color: 'mint', indices: false },
         ],
         links: [{ id: 'l-res', from: 'sq', to: { id: 'glob', row: 1 }, kind: 'dashed', arrow: true }],
         focus: ['glob', 'inner', 'zone', 'sq'],
@@ -823,7 +823,7 @@ const recursion = {
           cdCode({ highlight: 3 }),
           recStack(CD_FULL, { highlight: 4 }),
           cdTerm(ALL_OUT),
-          { id: 'gate', type: 'diamond', at: [7.8, -2.8], text: 'n == 0', yes: 'True', no: 'False', state: true, w: 2.2 },
+          { id: 'gate', type: 'diamond', at: [5.6, -5.0], text: 'n == 0', yes: 'True', no: 'False', state: true, w: 2.2 },
         ],
         links: [{ id: 'l-gate', from: { id: 'gate', side: 'bottom' }, to: { id: 'calls', layer: 4 }, kind: 'flow', arrow: true }],
         focus: ['gate', 'calls'],
@@ -963,9 +963,8 @@ const FACT_CODE = ['def factorial(n):', '    if n <= 1:', '        return 1', ' 
 const FA = (n, sub) => ({ label: `factorial(${n})`, color: n === 1 ? 'mint' : 'peach', ...(sub ? { sub } : {}) });
 const factStack = (layers, extra = {}) => ({ id: 'calls', type: 'stack', at: [5.6, 2.0], w: 3.4, d: 1.6, layerH: 0.56, title: 'call stack', layers, minLayers: 5, mono: true, labelSize: 13, ...extra });
 const factCode = (extra = {}) => ({ id: 'code', type: 'code', at: [-0.4, -3.0], title: 'factorial.py', lines: FACT_CODE, ...extra });
-const STACK_AT = [5.6, 2.0];
-// Approximate world point of the right end of layer i (for bubbles' camera framing).
-const layerPt = (i) => [STACK_AT[0] + 1.7, STACK_AT[1] + 0.8, 0.5 + i * 0.64 + 0.3];
+// A returned value riding on the right of stack layer i.
+const retAt = (i) => ({ id: 'calls', layer: i, offset: [1.4, -1.0, 0.25] });
 
 const F_DOWN = [
   [MOD],
@@ -1051,7 +1050,7 @@ const recursionReturnValues = {
       blocks: [{ type: 'callout', tone: 'info', text: 'The `?` is not stored anywhere magic: it is the half-finished expression in that frame, waiting for the call to return.' }],
       scene: {
         items: [factCode({ highlight: 3 }), factStack(F_DOWN[4], { highlight: 4 })],
-        links: [{ id: 'l-call', from: { id: 'code', line: 4 }, to: 'calls', kind: 'flow', arrow: true }],
+        links: [{ id: 'l-call', from: { id: 'code', line: 4 }, to: { id: 'calls', layer: -1 }, kind: 'flow', arrow: true }],
         focus: ['calls'],
         timeline: {
           tracks: [
@@ -1081,15 +1080,15 @@ const recursionReturnValues = {
       scene: {
         items: [
           factCode({ highlight: 6 }),
-          factStack(F_UP[3].st),
-          { id: 'ret', type: 'bubble', at: layerPt(1), to: { id: 'calls', layer: 1 }, text: 'returns 24', tone: 'accent', offset: [120, -70], size: 14 },
+          factStack(F_DOWN[4]), // full stack: the layer anchors below resolve against it; the steps track pops frames
+          { id: 'ret', type: 'chip', at: [8, 2.8, 0.6], text: '24', color: 'mint', size: 'md', upright: true, title: 'returns' },
         ],
         focus: ['calls', 'ret'],
         timeline: {
           tracks: [
             { target: 'calls', do: 'steps', prop: 'layers', values: F_UP.map((s) => s.st), at: 0, dur: 5600 },
-            { target: 'ret', do: 'steps', prop: 'to', values: F_UP.map((s) => ({ id: 'calls', layer: s.at })), at: 0, dur: 5600 },
-            { target: 'ret', do: 'steps', prop: 'text', values: F_UP.map((s) => s.ret), at: 0, dur: 5600 },
+            { target: 'ret', do: 'steps', prop: 'text', values: F_UP.map((s) => s.ret.replace('returns ', '')), at: 0, dur: 5600 },
+            ...F_UP.map((s, k) => ({ target: 'ret', do: 'move', path: [retAt(s.at), retAt(s.at - 1)], at: k * 1400 + 700, dur: 600 })),
             { target: 'code', do: 'steps', prop: 'highlight', values: [3, 4, 4, 4], at: 0, dur: 5600 },
           ],
           duration: 7400,
@@ -1205,6 +1204,8 @@ function bsTrace(target) {
   return { steps: out, lo, hi };
 }
 const TR72 = bsTrace(72).steps;
+// "then" column of the trace tables: the concrete update, e.g. `lo = 8`.
+const thenCell = (s) => (s.cmp === '<' ? `\`lo = ${s.mid + 1}\`` : `\`hi = ${s.mid - 1}\``);
 const TR40 = bsTrace(40);
 const bsRow = (extra = {}) => ({ id: 'items', type: 'cells', at: BS_AT, values: ITEMS.map(String), cellW: 0.8, gap: 0.1, color: 'mint', fontSize: 12, label: 'items (sorted)', ...extra });
 const win = (s, color = 'accent') => ({ from: s.lo, to: s.hi + 1, label: `lo=${s.lo}  hi=${s.hi}`, color });
@@ -1329,7 +1330,7 @@ const binarySearch = {
         'The names `lo` and `hi` mark the window; `mid` is its middle. Each comparison moves `lo` up past `mid` or `hi` down below it.',
       ],
       blocks: [
-        { type: 'table', head: ['lo', 'hi', 'mid', 'items[mid]', 'then'], rows: TR72.map((s) => [String(s.lo), String(s.hi), String(s.mid), String(s.v), s.cmp === '==' ? 'found' : s.cmp === '<' ? '`lo = mid + 1`' : '`hi = mid - 1`']) },
+        { type: 'table', head: ['lo', 'hi', 'mid', 'items[mid]', 'then'], rows: TR72.map((s) => [String(s.lo), String(s.hi), String(s.mid), String(s.v), s.cmp === '==' ? 'found' : thenCell(s)]) },
       ],
       scene: {
         items: [
@@ -1447,11 +1448,11 @@ const binarySearch = {
       kind: 'problem',
       title: 'When the window empties',
       body: [
-        'Search for 40, which is not in the list. The window still halves: after 4 comparisons `lo` is 7 and `hi` is 6. The window is **empty**, so the answer is `-1`.',
-        'And if the list is **not sorted**, binary search does not crash. It silently gives **wrong answers**, because ruling out a half is no longer valid.',
+        'Search for 40, which is not in the list. After 4 comparisons `lo` is 7 and `hi` is 6: the window is **empty**, so the answer is `-1`.',
+        'On an **unsorted** list binary search does not crash. It silently gives **wrong answers**.',
       ],
       blocks: [
-        { type: 'table', head: ['lo', 'hi', 'mid', 'items[mid]', 'then'], rows: [...TR40.steps.map((s) => [String(s.lo), String(s.hi), String(s.mid), String(s.v), s.cmp === '<' ? '`lo = mid + 1`' : '`hi = mid - 1`']), [String(TR40.lo), String(TR40.hi), '', '', '`lo > hi` → -1']] },
+        { type: 'table', head: ['lo', 'hi', 'mid', 'items[mid]', 'then'], rows: [...TR40.steps.map((s) => [String(s.lo), String(s.hi), String(s.mid), String(s.v), thenCell(s)]), [String(TR40.lo), String(TR40.hi), '', 'empty', '`-1`']] },
       ],
       scene: {
         items: [
@@ -1642,7 +1643,7 @@ const recursiveTrees = {
       scene: {
         items: [
           bstItem(BST, { highlight: 'n8' }),
-          { id: 'ret', type: 'table', at: [10.2, -0.4], title: 'total(node) returns', color: 'lilac', rows: SUM_ROWS, minRows: 7, w: 3.6, highlight: 6 },
+          { id: 'ret', type: 'table', at: [10.2, -0.4], title: 'total(node) returns', color: 'lilac', rows: SUM_ROWS, minRows: 7, w: 4.3, highlight: 6 },
         ],
         focus: ['tree', 'ret'],
         timeline: {
@@ -1817,6 +1818,9 @@ const memoTreeItem = (root, extra = {}) => ({ id: 'tree', type: 'tree', at: [2.6
 const CACHE_CODE = ['from functools import cache', '', '@cache', 'def fib(n):', '    if n < 2:', '        return n', '    return fib(n - 1) + fib(n - 2)', '', 'print(fib(100))'];
 
 // fib(n) call counts: naive 2·fib(n+1) − 1, memoized 2n − 1; bar heights grow with the naive count.
+// Calls made by naive fib(n): 2·fib(n + 1) − 1.
+const naiveCalls = (n) => { let a = 0, b = 1; for (let i = 0; i < n + 1; i++) [a, b] = [b, a + b]; return 2 * a - 1; };
+const LEG = 144;
 const GROW = [[5, '15', '9', 0.12, 0.1], [10, '177', '19', 0.3, 0.12], [15, '1,973', '29', 0.6, 0.14], [20, '21,891', '39', 1.1, 0.16], [25, '242,785', '49', 1.9, 0.18], [30, '2,692,537', '59', 3.2, 0.2]];
 
 const memoization = {
@@ -1938,11 +1942,15 @@ const memoization = {
         focus: ['naive', 'memo', 'n'],
         timeline: {
           tracks: [
-            { target: 'naive', do: 'steps', prop: 'h', values: GROW.map((g) => g[3]), at: 300, dur: 3600 },
-            { target: 'memo', do: 'steps', prop: 'h', values: GROW.map((g) => g[4]), at: 300, dur: 3600 },
-            { target: 'n', do: 'steps', prop: 'text', values: GROW.map((g) => `fib(${g[0]})`), at: 300, dur: 3600 },
-            { target: 'naive', do: 'steps', prop: 'title', values: GROW.map((g) => `naive: ${g[1]} calls`), at: 300, dur: 3600 },
-            { target: 'memo', do: 'steps', prop: 'title', values: GROW.map((g) => `memo: ${g[2]} calls`), at: 300, dur: 3600 },
+            // n goes 5 → 30 in 25 legs of LEG ms; during each leg the chip shows the n being reached and
+            // both totals count up to that n's exact call count.
+            { target: 'n', do: 'steps', prop: 'text', values: range(26).map((k) => `fib(${5 + k})`), at: 300 - LEG, dur: 26 * LEG },
+            ...range(25).map((k) => ({ target: 'naive', do: 'count', prop: 'title', from: naiveCalls(5 + k), to: naiveCalls(6 + k), format: 'naive: {n:,} calls', at: 300 + k * LEG, dur: LEG, ease: 'linear' })),
+            { target: 'memo', do: 'count', prop: 'title', from: 9, to: 59, format: 'memo: {n} calls', at: 300, dur: 25 * LEG, ease: 'linear' },
+            ...GROW.slice(1).flatMap((g, k) => [
+              { target: 'naive', do: 'tween', prop: 'h', from: GROW[k][3], to: g[3], at: 300 + k * 5 * LEG, dur: 5 * LEG, ease: 'linear' },
+              { target: 'memo', do: 'tween', prop: 'h', from: GROW[k][4], to: g[4], at: 300 + k * 5 * LEG, dur: 5 * LEG, ease: 'linear' },
+            ]),
             { target: 'memo', do: 'pulse', at: 4000 },
           ],
           duration: 5600,
@@ -1957,13 +1965,12 @@ const memoization = {
       title: 'functools.cache does it for you',
       learn: 3,
       body: [
-        'The standard library writes the memo for you. Put the **decorator** `@cache` (or `@lru_cache(maxsize=None)`) above the function; it wraps the function in a dict keyed by the arguments.',
-        'The plain recursive code stays unchanged, and `fib(100)` answers instantly. `fib.cache_info()` reports the hits and misses.',
+        'The standard library writes the memo for you. Put the **decorator** `@cache` above the function: it wraps the function with a dict keyed by the arguments.',
+        'The plain recursive code stays unchanged, and `fib(100)` answers instantly.',
       ],
       blocks: [
         { type: 'code', title: 'fib_cache.py', code: CACHE_CODE.join('\n'), highlight: [1, 3] },
         { type: 'output', text: '354224848179261915075' },
-        { type: 'terminal', title: 'after fib(30) on a fresh cache', lines: ['>>> fib.cache_info()', 'CacheInfo(hits=28, misses=31, maxsize=None, currsize=31)'] },
       ],
       scene: {
         items: [
