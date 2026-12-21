@@ -92,6 +92,7 @@ export function interp(a, b, e) {
     return out;
   }
   if (a && b && typeof a === 'object' && typeof b === 'object' && !Array.isArray(a) && !Array.isArray(b)) {
+    if ('id' in b) return b; // anchors ({ id, cell … }) are discrete; tags/bubbles glide instead
     const out = {};
     for (const k of Object.keys(b)) out[k] = interp(a[k], b[k], e);
     return out;
