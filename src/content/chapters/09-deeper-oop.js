@@ -8,6 +8,8 @@
 //   names        = sky tags; `self` / `cls` = accent tags in a method's frame; calls push `stack` layers
 //   attribute lookup = an accent chip that visits the instance table first, then the class table
 
+import { walk } from '../../scene/recipes.js';
+
 /* ───────────────────────── shared vocabulary ───────────────────────── */
 
 const TBL = { fontSize: 13, rowH: 0.5, titleH: 0.55 };
@@ -24,10 +26,19 @@ const instObj = (id, at, cls, rows, extra = {}) => [
 // The pointer every instance keeps to its class: a dashed gray line, box to box. During a lookup it
 // becomes an accent `flow` (rose when the search fails).
 const classLink = (from, to, extra = {}) => ({ id: `l-${from}-${to}`, from: `${from}-base`, to: `${to}-base`, kind: 'dashed', color: 'gray', label: '__class__', ...extra });
-const seek = (label, color = 'accent') => ({ kind: 'flow', color, label, arrow: true });
+// During a lookup the `__class__` link (or a "built on" link) lights up from the moment the search
+// leaves the instance: timeline tracks on the link id turn it into an accent flow labelled `name?`.
+const linkId = (from, to) => `l-${from}-${to}`;
+const seekAt = (link, at, label, color = 'accent') => [
+  { target: link, do: 'set', prop: 'kind', value: 'flow', at },
+  { target: link, do: 'set', prop: 'color', value: color, at },
+  { target: link, do: 'set', prop: 'label', value: label, at },
+];
+const failAt = (link, at) => ({ target: link, do: 'set', prop: 'color', value: 'rose', at });
 const nameTag = (id, at, n, to, extra = {}) => ({ id, type: 'tag', at, name: n, to, color: 'sky', ...extra });
 const selfTag = nameTag; // `self` / `cls` are ordinary names in a frame: sky tags, as in chapter 08
-const look = (text, at, extra = {}) => ({ id: 'look', type: 'chip', at, text, color: 'accent', size: 'sm', ...extra });
+// The name being looked up: an upright accent pill that stands on the floor in front of the table searched.
+const look = (text, at, extra = {}) => ({ id: 'look', type: 'chip', at, text, color: 'accent', size: 'sm', upright: true, ...extra });
 // Results are small boxes with the text on the front face (readable in both themes).
 const resBox = (id, text, at, color = 'mint', extra = {}) => ({ id, type: 'box', at, w: Math.max(1.4, text.length * 0.2 + 0.6), d: 0.9, h: 0.8, color, label: text, mono: true, labelSize: 15, ...extra });
 // Where a lookup chip "lands": on the floor just in front of an object's box.
@@ -290,7 +301,7 @@ const objectsAsArguments = {
       ],
       blocks: [
         { type: 'code', title: 'playlist.py', code: 'class Playlist:\n    def __init__(self):\n        self.songs = ["Help!", "Yesterday", "Let It Be"]\n\n    def longest(self):\n        self.best = ""        # better: best = ""\n        for song in self.songs:\n            if len(song) > len(self.best):\n                self.best = song\n        return self.best', highlight: 6 },
-        { type: 'terminal', lines: ['>>> mix = Playlist()', '>>> mix.longest()', "'Yesterday'", '>>> mix.__dict__', "{'songs': [...], 'best': 'Yesterday'}"] },
+        { type: 'terminal', lines: ['>>> mix = Playlist()', '>>> mix.longest()', "'Yesterday'", '>>> mix.__dict__', "{'songs': ['Help!', 'Yesterday', 'Let It Be'], 'best': 'Yesterday'}"] },
       ],
       scene: {
         items: [
@@ -556,16 +567,14 @@ const composition = {
           nameTag('t-player', [10, -2.6], 'player', 'pl2', { note: 'in find_player()' }),
           noneBox,
           nameTag('n-found', [0.6, 8], 'found', 'none'),
-          { ...look("== 'Zoe'?", [9.4, -6.8, 0], { color: 'rose' }), id: 'q' },
+          { ...look("name == 'Zoe'?", [PL_BOX[2][0] + 0.2, PL_BOX[2][1] + 1.5, 0], { color: 'rose' }), id: 'q' },
         ],
         links: teamLinks(3),
         focus: ['t-player', 'none', 'n-found', 'q'],
         timeline: {
           tracks: [
             { target: 't-player', do: 'steps', prop: 'to', values: ['pl0', 'pl1', 'pl2'], at: 300, dur: 3300 },
-            { target: 'q', do: 'blink', at: 1300, times: 1 },
-            { target: 'q', do: 'blink', at: 2400, times: 1 },
-            { target: 'q', do: 'blink', at: 3500, times: 1 },
+            ...walk('q', PL_BOX.map((p) => [p[0] + 0.2, p[1] + 1.5, 0]), { hits: [false, false, false], at: 300, hop: 400, pause: 700, show: false }),
             { target: 't-player', do: 'hide', at: 4000 },
             { target: 'none', do: 'show', at: 4200 },
             { target: 'n-found', do: 'show', at: 4600 },
@@ -594,14 +603,14 @@ const composition = {
           ...teamItems(3),
           noneBox,
           nameTag('n-found', [0.6, 8], 'found', 'none'),
-          look('found.name', [NONE_AT[0] + 1.2, NONE_AT[1] + 1.2, 0], { color: 'rose' }),
-          { id: 'b-err', type: 'bubble', at: [NONE_AT[0], NONE_AT[1], 0.8], text: "AttributeError: 'name'", tone: 'dark', offset: [90, 70], size: 13 },
+          look('found.name', [NONE_AT[0] + 1.7, NONE_AT[1] + 0.3, 0], { color: 'rose' }),
+          { id: 'b-err', type: 'bubble', at: [NONE_AT[0], NONE_AT[1], 0.8], text: "AttributeError: 'name'", tone: 'dark', offset: [40, -90], size: 13 },
         ],
         links: teamLinks(3),
         focus: ['none', 'look', 'n-found'],
         timeline: {
           tracks: [
-            { target: 'look', do: 'move', path: [START, [NONE_AT[0] + 1.2, NONE_AT[1] + 1.2, 0]], at: 300, dur: 900 },
+            { target: 'look', do: 'move', path: [START, [NONE_AT[0] + 1.7, NONE_AT[1] + 0.3, 0]], at: 300, dur: 900 },
             { target: 'look', do: 'tween', prop: 'color', from: 'accent', to: 'rose', at: 1400, dur: 200 },
             { target: 'none', do: 'blink', at: 1300, times: 2 },
             { target: 'b-err', do: 'show', at: 2000 },
@@ -710,10 +719,11 @@ const attributeLookup = {
       ],
       scene: {
         items: [...dogCls(), ...rexObj(), rexTag, look('rex.sound', AT_DOG, { color: 'mint' })],
-        links: [classLink('rex', 'dog', seek('sound?'))],
+        links: [classLink('rex', 'dog')],
         focus: ['look', 'rex', 'dog'],
         timeline: {
           tracks: [
+            ...seekAt(linkId('rex', 'dog'), 3700, 'sound?'),
             { target: 'look', do: 'steps', prop: 'text', values: ['rex.name', 'rex.sound'], at: 0, dur: 4800 },
             { target: 'look', do: 'tween', prop: 'color', from: 'accent', to: 'mint', at: 1100, dur: 200 },
             { target: 'look', do: 'tween', prop: 'color', from: 'mint', to: 'accent', at: 2300, dur: 100 },
@@ -754,10 +764,11 @@ const attributeLookup = {
           frameZ('speak() frame'),
           selfTag('t-self', F1, 'self', 'rex-base'),
         ],
-        links: [classLink('rex', 'dog', seek('speak?'))],
+        links: [classLink('rex', 'dog')],
         focus: ['look', 'dog', 'stack', 't-self'],
         timeline: {
           tracks: [
+            ...seekAt(linkId('rex', 'dog'), 1600, 'speak?'),
             { target: 'look', do: 'steps', prop: 'text', values: ['rex.speak', 'bound method'], at: 0, dur: 5200 },
             { target: 'look', do: 'steps', prop: 'color', values: ['accent', 'lilac'], at: 0, dur: 5200 },
             { target: 'look', do: 'move', path: [L3_START, AT_REX], at: 300, dur: 700 },
@@ -796,10 +807,11 @@ const attributeLookup = {
           look('rex.sound', AT_DOG, { color: 'mint' }),
           { ...look('fido.sound', dock(L3_FIDO), { color: 'mint' }), id: 'look2' },
         ],
-        links: [classLink('rex', 'dog', seek('sound?')), classLink('fido', 'dog')],
+        links: [classLink('rex', 'dog'), classLink('fido', 'dog')],
         focus: ['fido', 'look', 'look2', 'dog'],
         timeline: {
           tracks: [
+            ...seekAt(linkId('rex', 'dog'), 4100, 'sound?'),
             { target: 'fido', do: 'steps', prop: 'rows', values: [[['name', "'Fido'"]], [['name', "'Fido'"], ['sound', "'grr'"]]], at: 0, dur: 2000 },
             { target: 'fido', do: 'steps', prop: 'highlight', values: [-1, 1], at: 0, dur: 2000 },
             { target: 'look2', do: 'show', at: 1800 },
@@ -837,10 +849,11 @@ const attributeLookup = {
           look('write 1', AT_REX, { color: 'rose' }),
           { id: 'b-trap', type: 'bubble', at: [L3_CLS[0] + 2.2, L3_CLS[1], 1.6], to: { id: 'dog', row: 0 }, text: 'Dog.count is still 0', offset: [90, -50], size: 13 },
         ],
-        links: [classLink('rex', 'dog', seek('count?'))],
+        links: [classLink('rex', 'dog')],
         focus: ['look', 'rex', 'dog'],
         timeline: {
           tracks: [
+            ...seekAt(linkId('rex', 'dog'), 1400, 'count?'),
             { target: 'look', do: 'steps', prop: 'text', values: ['read self.count', '0 + 1', 'write 1'], at: 0, dur: 6000 },
             { target: 'look', do: 'steps', prop: 'color', values: ['accent', 'accent', 'rose'], at: 0, dur: 6000 },
             { target: 'look', do: 'move', path: [L3_START, AT_REX], at: 300, dur: 600 },
@@ -879,10 +892,14 @@ const attributeLookup = {
           look('rex.age', cdock(OBJ_AT), { color: 'rose' }),
           { id: 'b-err', type: 'bubble', at: [OBJ_AT[0], OBJ_AT[1], 0.9], text: "AttributeError: 'age'", tone: 'dark', offset: [-70, 110], size: 13 },
         ],
-        links: [classLink('rex', 'dog', seek('age?', 'rose')), { id: 'l-base', from: 'dog-base', to: 'objc-base', kind: 'flow', color: 'rose', arrow: true, label: 'base: object' }],
+        links: [classLink('rex', 'dog'), { id: 'l-base', from: 'dog-base', to: 'objc-base', kind: 'line', color: 'gray', arrow: true, label: 'built on' }],
         focus: ['look', 'rex', 'dog', 'objc'],
         timeline: {
           tracks: [
+            ...seekAt(linkId('rex', 'dog'), 1500, 'age?'),
+            ...seekAt('l-base', 2900, 'age?'),
+            failAt(linkId('rex', 'dog'), 4300),
+            failAt('l-base', 4300),
             { target: 'look', do: 'move', path: [L3_START, AT_REX], at: 300, dur: 600 },
             { target: 'rex', do: 'blink', at: 950, times: 2 },
             { target: 'look', do: 'move', path: [AT_REX, AT_DOG], at: 1500, dur: 700 },
@@ -1037,15 +1054,17 @@ const privateAndProperties = {
           ...accObj(MANGLED('100'), { highlight: 1 }),
           accTag,
           look('acc.__balance', AT_ACCOUNT, { color: 'rose' }),
-          { ...look('_Account__balance', [AT_ACC[0] + 1.2, AT_ACC[1] - 0.2, AT_ACC[2]]), id: 'mang' },
+          { ...look('_Account__balance', [AT_ACC[0] - 1.4, AT_ACC[1] + 0.6, 0]), id: 'mang' },
           { id: 'b-err', type: 'bubble', at: [CLS[0] - 1.2, CLS[1] + 1.9, 0.2], text: "AttributeError: '__balance'", tone: 'dark', offset: [-40, 90], size: 13 },
         ],
-        links: [classLink('acc', 'account', seek('__balance?', 'rose'))],
+        links: [classLink('acc', 'account')],
         focus: ['mang', 'acc', 'look'],
         timeline: {
           tracks: [
+            ...seekAt(linkId('acc', 'account'), 3900, '__balance?'),
+            failAt(linkId('acc', 'account'), 5200),
             { target: 'mang', do: 'steps', prop: 'text', values: ['self.__balance', '_Account__balance'], at: 0, dur: 2000 },
-            { target: 'mang', do: 'move', path: [AT_ACCOUNT, [AT_ACC[0] + 1.2, AT_ACC[1] - 0.2, AT_ACC[2]]], at: 1200, dur: 900 },
+            { target: 'mang', do: 'move', path: [AT_ACCOUNT, [AT_ACC[0] - 1.4, AT_ACC[1] + 0.6, 0]], at: 1200, dur: 900 },
             { target: 'acc', do: 'steps', prop: 'rows', values: [[['owner', "'Ada'"]], MANGLED('100')], at: 0, dur: 4400 },
             { target: 'acc', do: 'steps', prop: 'highlight', values: [-1, 1], at: 0, dur: 4400 },
             { target: 'look', do: 'show', at: 2800 },
@@ -1085,10 +1104,11 @@ const privateAndProperties = {
           selfTag('t-self', F1, 'self', 'acc-base'),
           look('100', AT_ACCOUNT, { color: 'mint' }),
         ],
-        links: [classLink('acc', 'account', seek('balance?'))],
+        links: [classLink('acc', 'account')],
         focus: ['look', 'account', 'stack', 't-self'],
         timeline: {
           tracks: [
+            ...seekAt(linkId('acc', 'account'), 300, 'balance?'),
             { target: 'look', do: 'steps', prop: 'text', values: ['acc.balance', 'getter()', '100'], at: 0, dur: 6000 },
             { target: 'look', do: 'steps', prop: 'color', values: ['accent', 'lilac', 'mint'], at: 0, dur: 6000 },
             { target: 'look', do: 'move', path: [START, AT_ACCOUNT], at: 300, dur: 1100 },
@@ -1125,10 +1145,11 @@ const privateAndProperties = {
           frames([MOD], STACK_R),
           look('ValueError', AT_ACCOUNT, { color: 'rose' }),
         ],
-        links: [classLink('acc', 'account', seek('balance?'))],
+        links: [classLink('acc', 'account')],
         focus: ['look', 'account', 'acc'],
         timeline: {
           tracks: [
+            ...seekAt(linkId('acc', 'account'), 300, 'balance ='),
             { target: 'look', do: 'steps', prop: 'text', values: ['acc.balance = 50', 'acc.balance = 50', 'acc.balance = -5', 'ValueError'], at: 0, dur: 8000 },
             { target: 'look', do: 'steps', prop: 'color', values: ['accent', 'mint', 'accent', 'rose'], at: 0, dur: 8000 },
             { target: 'look', do: 'move', path: [START, AT_ACCOUNT], at: 300, dur: 900 },
@@ -1165,10 +1186,11 @@ const privateAndProperties = {
           look('50', AT_ACCOUNT, { color: 'mint' }),
           { id: 'b-skip', type: 'bubble', at: [A4[0] + 2.4, A4[1], 1.0], to: { id: 'acc', row: 2 }, text: 'never consulted', offset: [80, 50], size: 13 },
         ],
-        links: [classLink('acc', 'account', seek('balance?'))],
+        links: [classLink('acc', 'account')],
         focus: ['look', 'account', 'acc'],
         timeline: {
           tracks: [
+            ...seekAt(linkId('acc', 'account'), 1400, 'balance?'),
             { target: 'acc', do: 'steps', prop: 'rows', values: [MANGLED('50'), [...MANGLED('50'), ['balance', '7']]], at: 0, dur: 1800 },
             { target: 'look', do: 'steps', prop: 'text', values: ['acc.balance', '50'], at: 0, dur: 5000 },
             { target: 'look', do: 'steps', prop: 'color', values: ['accent', 'mint'], at: 0, dur: 5000 },
@@ -1254,10 +1276,12 @@ const classAttributes = {
           look('a1.rate', AT_SAV_L, { color: 'mint' }),
           { ...look('a2.rate', AT_SAV_R, { color: 'mint' }), id: 'look2' },
         ],
-        links: [classLink('a1', 'sav', seek('rate?')), classLink('a2', 'sav', seek('rate?'))],
+        links: [classLink('a1', 'sav'), classLink('a2', 'sav')],
         focus: ['sav', 'look', 'look2'],
         timeline: {
           tracks: [
+            ...seekAt(linkId('a1', 'sav'), 1500, 'rate?'),
+            ...seekAt(linkId('a2', 'sav'), 3200, 'rate?'),
             { target: 'look', do: 'move', path: [START, dock(A)], at: 300, dur: 600 },
             { target: 'a1', do: 'blink', at: 950, times: 2 },
             { target: 'look', do: 'move', path: [dock(A), AT_SAV_L], at: 1500, dur: 800 },
@@ -1291,10 +1315,12 @@ const classAttributes = {
           ...savCls(rateRows('0.05'), { highlight: 0 }),
           ...a1Obj(), a1Tag, ...a2Obj(), a2Tag,
         ],
-        links: [classLink('a1', 'sav', seek('rate → 0.05')), classLink('a2', 'sav', seek('rate → 0.05'))],
+        links: [classLink('a1', 'sav'), classLink('a2', 'sav')],
         focus: ['sav', 'a1', 'a2'],
         timeline: {
           tracks: [
+            ...seekAt(linkId('a1', 'sav'), 3600, 'rate → 0.05'),
+            ...seekAt(linkId('a2', 'sav'), 3800, 'rate → 0.05'),
             { target: 'sav', do: 'steps', prop: 'rows', values: [rateRows('0.03'), rateRows('0.05')], at: 0, dur: 2600 },
             { target: 'sav', do: 'steps', prop: 'highlight', values: [-1, 0], at: 0, dur: 2600 },
             { target: 'a1', do: 'pulse', at: 3600 },
@@ -1362,7 +1388,7 @@ const classAttributes = {
           ...a1Obj(), a1Tag,
           ...instObj('a3', B, 'SavingsAccount', [['owner', "'Cy'"], ['balance', '300.0']], { w: 4 }),
           nameTag('n-a3', TAG_B, 'a3', 'a3-base'),
-          frames([MOD], STACK_TL),
+          frames([MOD, fr('from_text()')], STACK_TL),
           frameZ('from_text() frame'),
           selfTag('t-cls', F1, 'cls', 'sav-base'),
         ],
@@ -1370,16 +1396,14 @@ const classAttributes = {
         focus: ['t-cls', 'sav', 'stack', 'a3'],
         timeline: {
           tracks: [
-            { target: 'stack', do: 'steps', prop: 'layers', values: [[MOD], [MOD, fr('from_text()')], [MOD, fr('from_text()')], [MOD]], at: 0, dur: 5600 },
+            { target: 'stack', do: 'steps', prop: 'layers', values: [[MOD], [MOD, fr('from_text()')]], at: 0, dur: 2600 },
             { target: 'sav', do: 'steps', prop: 'highlight', values: [-1, 2], at: 0, dur: 2000 },
             { target: 'frame', do: 'show', at: 1300 },
-            { target: 'frame', do: 'hide', at: 4200 },
             { target: 't-cls', do: 'show', at: 1500 },
             { target: 't-cls', do: 'pulse', at: 2200 },
             { target: 'a3', do: 'show', at: 3000 },
             { target: 'a3-base', do: 'show', at: 3000 },
             { target: 'sav', do: 'steps', prop: 'rows', values: [[['rate', '0.05'], ['opened', '2'], ['from_text', '→ classmethod']], [['rate', '0.05'], ['opened', '3'], ['from_text', '→ classmethod']]], at: 0, dur: 6400 },
-            { target: 't-cls', do: 'hide', at: 4200 },
             { target: 'n-a3', do: 'show', at: 4400 },
           ],
           duration: 6400,
@@ -1498,7 +1522,7 @@ export default {
   number: 9,
   title: 'Deeper OOP',
   icon: 'layers',
-  summary: 'Objects inside objects, encapsulation, class attributes and dunder methods.',
+  summary: 'Objects as arguments and inside objects, attribute lookup, properties, and class-level data and methods.',
   source: 'MOOC.fi parts 9–10',
   lessons: [objectsAsArguments, composition, attributeLookup, privateAndProperties, classAttributes],
 };

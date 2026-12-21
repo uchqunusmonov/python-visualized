@@ -2,11 +2,14 @@
 // Adapted from MOOC.fi programming-26, part 10 (CC BY-NC-SA 4.0), rewritten.
 //
 // Shared OOP picture (same as chapters 08 and 09):
-//   class object  = lilac table panel "class Name" listing what lives on the class (methods)
-//   instance      = peach table panel "Name object" listing its own attributes (__dict__)
-//   instance → class = dashed "class" link;  subclass → base = solid "base" link
-//   a method lookup = an accent chip that walks instance → class → base … and stops at the
-//   first table that has the name.
+//   class object  = lilac box + upright table "class Name" listing what lives on the class (methods)
+//   instance      = peach box + upright table "__dict__" listing its own attributes
+//   instance → class = dashed gray "__class__" link;  subclass → base = gray "built on" arrow,
+//   base classes to the left
+//   a method lookup = an upright accent pill that walks instance → class → base … (recipes.walk),
+//   turning rose where the name is missing and mint where it is found.
+
+import { walk } from '../../scene/recipes.js';
 
 /* ───────── shared helpers ───────── */
 
@@ -39,15 +42,23 @@ const inst = (id, cls, rows, at, extra = {}) => {
 };
 // Focus a table together with its box.
 const fx = (...ids) => ids.flatMap((i) => (/^[co]-/.test(i) ? [i, `${i}-box`] : [i]));
-// Where a lookup pill "lands" on an object: on the box top, in front of its table.
-const visit = (at, h = CLS_H) => [at[0] + 0.2, at[1] + 0.45, h];
+// Where a lookup pill "lands" on an object: on the floor just in front of its box (as in chapter 09),
+// so the pill never covers the rows of the table being searched.
+const visit = (at, h = CLS_H) => [at[0] + 0.4, at[1] + (h >= CLS_H ? 1.85 : 1.35), 0];
 const baseLink = (id, from, to, extra = {}) => ({ id, from: `${from}-box`, to: `${to}-box`, kind: 'line', arrow: true, label: 'built on', color: 'gray', ...extra });
-const classLink = (id, from, to, extra = {}) => ({ id, from: `${from}-box`, to: `${to}-box`, kind: 'dashed', arrow: true, label: '__class__', color: 'gray', ...extra });
+const classLink = (id, from, to, extra = {}) => ({ id, from: `${from}-box`, to: `${to}-box`, kind: 'dashed', label: '__class__', color: 'gray', ...extra });
 
 // Results, errors and signals: small boxes with the text on the front face (as chapter 08's resBox).
 const signal = (id, text, at, extra = {}) => ({ id, type: 'box', at, w: Math.max(1.4, text.length * 0.2 + 0.6), d: 0.9, h: 0.8, color: 'rose', label: text, mono: true, labelSize: 15, dim: false, ...extra });
-// The name being looked up: an upright pill on a short stem that travels from table to table.
-const chip = (id, text, at, extra = {}) => ({ id, type: 'tag', at, name: text, color: 'accent', lift: 14, dim: false, ...extra });
+// The name being looked up: an upright pill that travels from object to object.
+const chip = (id, text, at, extra = {}) => ({ id, type: 'chip', at, text, color: 'accent', upright: true, size: 'sm', dim: false, layer: 10, ...extra });
+
+// Moves pill `id` through `pts` (recipes.walk): rose on arrival where the name is missing, and at the
+// last point mint when `hit` (found) or rose (not found). Arrival k is at t0 + k·leg. Returns { tracks, end }.
+const lookup = (id, pts, { t0 = 600, leg = 1000, hit = true, show = false } = {}) => ({
+  tracks: walk(id, pts, { at: t0, hop: leg - 350, pause: 350, travel: 'accent', show, hits: pts.map((_, k) => (k === pts.length - 1 ? hit : false)) }),
+  end: t0 + (pts.length - 1) * leg,
+});
 
 /* ═══════════════════════ Lesson 1 — Inheritance ═══════════════════════ */
 
@@ -67,12 +78,12 @@ const l1Links = (withTeacher = true) => [
   classLink('k-ada', 'o-ada', 'c-stu'),
 ];
 
-// A lookup chip that climbs ada → Student → Person; `stops` = how many panels it visits (1–3).
-const climb = (id, text, stops, t0 = 600, leg = 1100) => {
-  const pts = [visit(L1.ada, INST_H), visit(L1.stu), visit(L1.per)].slice(0, stops);
-  const tracks = [];
-  for (let k = 1; k < pts.length; k++) tracks.push({ target: id, do: 'move', path: [pts[k - 1], pts[k]], at: t0 + (k - 1) * leg + 400, dur: leg - 400 });
-  return { item: chip(id, text, pts[0]), tracks, end: t0 + (pts.length - 1) * leg };
+// Person's stop sits right of its box front, clear of Teacher's table (which stands to its left).
+const PER_STOP = [visit(L1.per)[0] + 1.1, visit(L1.per)[1] - 0.5, 0];
+// A lookup pill that climbs ada → Student → Person; `stops` = how many objects it visits (1–3).
+const climb = (id, text, stops, t0 = 600, leg = 1100, hit = true) => {
+  const pts = [visit(L1.ada, INST_H), visit(L1.stu), PER_STOP].slice(0, stops);
+  return { item: chip(id, text, pts[0]), ...lookup(id, pts, { t0, leg, hit }) };
 };
 
 const STU_SRC = [
@@ -229,7 +240,6 @@ const inheritance = {
           timeline: {
             tracks: [
               ...c.tracks,
-              { target: 'look', do: 'steps', prop: 'color', values: ['accent', 'rose', 'accent', 'rose', 'accent', 'mint'], at: 400, dur: c.end - 200 },
               { target: 'c-per', do: 'set', prop: 'highlight', value: 1, at: c.end },
               { target: 'c-per', do: 'pulse', at: c.end },
               { target: 'o-ada', do: 'set', prop: 'rows', value: [ADA[0], ['email', "'ada@uni.edu'"], ADA[2]], at: c.end + 700 },
@@ -310,7 +320,6 @@ const inheritance = {
           timeline: {
             tracks: [
               ...c.tracks,
-              { target: 'look', do: 'steps', prop: 'color', values: ['accent', 'rose', 'accent', 'mint'], at: 400, dur: c.end - 200 },
               { target: 'c-stu', do: 'set', prop: 'highlight', value: 1, at: c.end },
               { target: 'c-stu', do: 'pulse', at: c.end },
               { target: 'b-skip', do: 'show', at: c.end + 600 },
@@ -345,7 +354,7 @@ const inheritance = {
             l1Tag(),
             chip('look', 'ada.describe', visit(L1.ada, INST_H)),
             chip('sup', 'super().describe', visit(L1.stu), { color: 'lilac', opacity: 0 }),
-            chip('ret', "'Ada <ada@uni.fi>'", visit(L1.per), { color: 'butter', opacity: 0 }),
+            chip('ret', "'Ada <ada@uni.fi>'", PER_STOP, { color: 'butter', opacity: 0 }),
             { id: 'out', type: 'screen', at: Q(9, 1.2), w: 4.6, rows: 2, title: 'print(ada.describe())', lines: [] },
           ],
           links: l1Links(false),
@@ -356,11 +365,12 @@ const inheritance = {
               { target: 'look', do: 'set', prop: 'color', value: 'mint', at: t0 + 800 },
               { target: 'c-stu', do: 'set', prop: 'highlight', value: 1, at: t0 + 800 },
               { target: 'sup', do: 'show', at: t0 + 1300 },
-              { target: 'sup', do: 'move', path: [visit(L1.stu), visit(L1.per)], at: t0 + 1500, dur: 900 },
+              { target: 'look', do: 'hide', at: t0 + 1300, dur: 300 },
+              { target: 'sup', do: 'move', path: [visit(L1.stu), PER_STOP], at: t0 + 1500, dur: 900 },
               { target: 'c-per', do: 'set', prop: 'highlight', value: 2, at: t0 + 2400 },
               { target: 'sup', do: 'hide', at: t0 + 2500, dur: 200 },
               { target: 'ret', do: 'show', at: t0 + 2600 },
-              { target: 'ret', do: 'move', path: [visit(L1.per), visit(L1.stu)], at: t0 + 2800, dur: 900 },
+              { target: 'ret', do: 'move', path: [PER_STOP, visit(L1.stu)], at: t0 + 2800, dur: 900 },
               { target: 'out', do: 'type', text: 'Ada <ada@uni.fi>, 30 cr', at: t0 + 3900, dur: 900 },
             ],
             duration: t0 + 6400,
@@ -371,7 +381,7 @@ const inheritance = {
 
     /* 7 ─────────────────────────────── */
     (() => {
-      const c = climb('look', 'self.name', 3);
+      const c = climb('look', 'self.name', 3, 600, 1100, false);
       return {
         short: 'Pitfall',
         kind: 'problem',
@@ -381,7 +391,7 @@ const inheritance = {
           'Nothing fails at creation. The error appears later, when some method asks for `self.name` and the lookup finds it in **no** table.',
         ],
         blocks: [
-          { type: 'code', code: 'class Student(Person):\n    def __init__(self, name, email, credits):\n        self.credits = credits   # forgot super().__init__\n\nada = Student("Ada", "ada@uni.fi", 30)\nada.describe()', highlight: 3 },
+          { type: 'code', code: 'class Student(Person):\n    def __init__(self, name, email, credits):\n        self.credits = credits   # forgot super().__init__\n\nada = Student("Ada", "ada@uni.fi", 30)\nada.describe()', highlight: 3, runnable: false },
           { type: 'terminal', lines: ["AttributeError: 'Student' object has no attribute 'name'"] },
         ],
         scene: {
@@ -398,7 +408,6 @@ const inheritance = {
           timeline: {
             tracks: [
               ...c.tracks,
-              { target: 'look', do: 'steps', prop: 'color', values: ['accent', 'rose', 'accent', 'rose', 'accent', 'rose'], at: 400, dur: c.end - 200 },
               { target: 'err', do: 'show', at: c.end + 300 },
               { target: 'err', do: 'pulse', at: c.end + 500 },
             ],
@@ -450,22 +459,6 @@ const inheritance = {
       };
     })(),
   ],
-};
-
-/* ═══════════════════════ shared: a lookup that walks from table to table ═══════════════════════ */
-
-// Moves pill `id` through `pts` (one leg per point). On arrival it turns rose (not here) and,
-// at the last point, mint when `hit` (found) or rose (not found). Returns { tracks, end }.
-const walk = (id, pts, { t0 = 600, leg = 1000, hit = true, show = false } = {}) => {
-  const tracks = show ? [{ target: id, do: 'show', at: t0 - 300 }] : [];
-  pts.forEach((pt, k) => {
-    const arrive = t0 + k * leg;
-    if (k > 0) tracks.push({ target: id, do: 'move', path: [pts[k - 1], pt], at: arrive - leg + 350, dur: leg - 350 });
-    const last = k === pts.length - 1;
-    tracks.push({ target: id, do: 'set', prop: 'color', value: last && hit ? 'mint' : 'rose', at: arrive });
-    if (!last) tracks.push({ target: id, do: 'set', prop: 'color', value: 'accent', at: arrive + 350 });
-  });
-  return { tracks, end: t0 + (pts.length - 1) * leg };
 };
 
 /* ═══════════════════════ Lesson 2 — Method Resolution Order ═══════════════════════ */
@@ -530,9 +523,9 @@ const methodResolution = {
 
     /* 2 ─────────────────────────────── */
     (() => {
-      const a = walk('q1', L2_PTS.slice(0, 2), { t0: 600, show: true });
-      const b = walk('q2', L2_PTS.slice(0, 3), { t0: 2600, show: true });
-      const c = walk('q3', L2_PTS, { t0: 5600, show: true });
+      const a = lookup('q1', L2_PTS.slice(0, 2), { t0: 600, show: true });
+      const b = lookup('q2', L2_PTS.slice(0, 3), { t0: 2600, show: true });
+      const c = lookup('q3', L2_PTS, { t0: 5600, show: true });
       const hide = (id, at) => ({ target: id, do: 'hide', at, dur: 300 });
       return {
         short: 'Walk it',
@@ -540,7 +533,7 @@ const methodResolution = {
         title: 'Lookup walks the MRO, first match wins',
         learn: 1,
         body: [
-          'For `ada.name_here`, Python checks `ada.__dict__` first, then each class in `type(ada).__mro__`, in order. It **stops at the first** table that has the name.',
+          'For any attribute `ada.x`, Python checks `ada.__dict__` first, then each class in `type(ada).__mro__`, in order. It **stops at the first** table that has the name.',
           '`describe` is found on `Student`, `update_email` on `Person`. Even `str(ada)` works without any code of yours: `__str__` is found at the end, on `object`.',
         ],
         blocks: [
@@ -575,7 +568,7 @@ const methodResolution = {
 
     /* 3 ─────────────────────────────── */
     (() => {
-      const w = walk('q1', L2_PTS, { t0: 600, hit: false });
+      const w = lookup('q1', L2_PTS, { t0: 600, hit: false });
       return {
         short: 'Not found',
         kind: 'problem',
@@ -656,7 +649,7 @@ const methodResolution = {
     (() => {
       const V = { veh: P(0, -5.4), car: P(-5, -0.6), pla: P(5, -0.6), fly: P(0, 4.2) };
       const pts = [visit(V.fly), visit(V.car), visit(V.pla)];
-      const w = walk('q1', pts, { t0: 900, leg: 1200 });
+      const w = lookup('q1', pts, { t0: 900, leg: 1200 });
       const FLY_MRO = ['FlyingCar', 'Car', 'Plane', 'Vehicle', 'object'];
       return {
         short: 'Two bases',
@@ -700,7 +693,7 @@ const methodResolution = {
 
     /* 6 ─────────────────────────────── */
     (() => {
-      const w = walk('q1', L2_PTS.slice(0, 3), { t0: 500, leg: 900 });
+      const w = lookup('q1', L2_PTS.slice(0, 3), { t0: 500, leg: 900 });
       return {
         short: 'Recap',
         kind: 'recap',
@@ -731,7 +724,7 @@ const methodResolution = {
 /* ═══════════════════════ Lesson 3 — Protected Members ═══════════════════════ */
 
 const L3 = { nbk: Q(3.6, -3.2), pro: Q(-2.4, 2.4), nb: Q(-11.2, 5.6) };
-const NB_ROWS = [['title', "'Ideas'"], ['_notes', "['buy milk', …]"], ['_Notebook__owner', "'Ada'"]];
+const NB_ROWS = [['title', "'Ideas'"], ['_notes', "['buy milk']"], ['_Notebook__owner', "'Ada'"]];
 const NBK_ROWS = [['__init__', 'title, _notes, __owner'], ['add', 'appends to _notes'], ['owner', 'returns __owner']];
 const l3Nbk = (extra) => klass('c-nbk', 'Notebook', NBK_ROWS, L3.nbk, extra);
 const l3Pro = (rows = [['find', 'searches _notes']], extra) => klass('c-pro', 'NotebookPro', rows, L3.pro, extra);
@@ -742,9 +735,9 @@ const l3Links = () => [baseLink('b-pro', 'c-pro', 'c-nbk'), classLink('k-nb', 'o
 const NB_SRC = [
   'class Notebook:',
   '    def __init__(self, owner):',
-  '        self.title = "Ideas"    # public',
-  '        self._notes = []        # protected',
-  '        self.__owner = owner    # private',
+  '        self.title = "Ideas"  # public',
+  '        self._notes = []  # protected',
+  '        self.__owner = owner  # private',
 ];
 
 const protectedMembers = {
@@ -777,9 +770,9 @@ const protectedMembers = {
         items: [
           { id: 'code', type: 'code', at: P(-5.6, -2.2), title: 'notebook.py', lines: NB_SRC, highlight: 0 },
           ...l3Nb(NB_ROWS, {}, P(3.6, 2.6)),
-          { id: 'b-pub', type: 'bubble', at: P(7, 0.4, 2.4), to: { id: 'o-nb', row: 0 }, text: 'public: anyone', offset: [120, -40], size: 13 },
-          { id: 'b-pro', type: 'bubble', at: P(7, 1, 2), to: { id: 'o-nb', row: 1 }, text: 'protected: class + subclasses', offset: [150, 0], size: 13 },
-          { id: 'b-pri', type: 'bubble', at: P(7, 1.6, 1.6), to: { id: 'o-nb', row: 2 }, text: 'private: renamed, this class only', offset: [130, 40], size: 13, tone: 'accent' },
+          { id: 'b-pub', type: 'bubble', at: P(7, 0.4, 2.4), to: { id: 'o-nb', row: 0 }, text: 'public: anyone', offset: [100, -40], size: 13 },
+          { id: 'b-pro', type: 'bubble', at: P(7, 1, 2), to: { id: 'o-nb', row: 1 }, text: 'protected: class + subclasses', offset: [112, 0], size: 13 },
+          { id: 'b-pri', type: 'bubble', at: P(7, 1.6, 1.6), to: { id: 'o-nb', row: 2 }, text: 'private: renamed, this class only', offset: [104, 40], size: 13, tone: 'accent' },
         ],
         focus: fx('code', 'o-nb', 'b-pub', 'b-pro', 'b-pri'),
         timeline: {
@@ -798,7 +791,7 @@ const protectedMembers = {
     /* 2 ─────────────────────────────── */
     (() => {
       const pts = [visit(L3.pro), visit(L3.nb, INST_H)];
-      const w = walk('q1', pts, { t0: 900, leg: 1400 });
+      const w = lookup('q1', pts, { t0: 900, leg: 1400 });
       return {
         short: 'Protected',
         kind: 'example',
@@ -842,7 +835,7 @@ const protectedMembers = {
         'So the object never holds an attribute called `__owner`. Methods of `Notebook` are rewritten the same way, so they still find it.',
       ],
       blocks: [
-        { type: 'terminal', title: 'Python shell', lines: ['>>> nb.__dict__', "{'title': 'Ideas', '_notes': [...], '_Notebook__owner': 'Ada'}", '>>> nb.__owner', "AttributeError: 'NotebookPro' object has no attribute '__owner'"] },
+        { type: 'terminal', title: 'Python shell', lines: ['>>> nb = NotebookPro("Ada")', '>>> nb.add("buy milk")', '>>> nb.__dict__', "{'title': 'Ideas', '_notes': ['buy milk'], '_Notebook__owner': 'Ada'}", '>>> nb.__owner', "AttributeError: 'NotebookPro' object has no attribute '__owner'"] },
       ],
       scene: {
         items: [
@@ -857,7 +850,7 @@ const protectedMembers = {
             { target: 'o-nb', do: 'set', prop: 'rows', value: NB_ROWS.slice(0, 2), at: 0 },
             { target: 'mang', do: 'show', at: 400 },
             { target: 'mang', do: 'move', path: [P(-1.4, 0.2, 0.2), P(1.2, 1.8, 0.2)], at: 600, dur: 1800 },
-            { target: 'mang', do: 'set', prop: 'name', value: '_Notebook__owner', at: 1500 },
+            { target: 'mang', do: 'set', prop: 'text', value: '_Notebook__owner', at: 1500 },
             { target: 'mang', do: 'pulse', at: 1500 },
             { target: 'o-nb', do: 'set', prop: 'rows', value: NB_ROWS, at: 2500 },
             { target: 'o-nb', do: 'set', prop: 'highlight', value: 2, at: 2500 },
@@ -871,7 +864,7 @@ const protectedMembers = {
     /* 4 ─────────────────────────────── */
     (() => {
       const pts = [visit(L3.pro), visit(L3.nb, INST_H), visit(L3.pro), visit(L3.nbk)];
-      const w = walk('q1', pts.slice(1), { t0: 1800, leg: 1100, hit: false });
+      const w = lookup('q1', pts.slice(1), { t0: 1800, leg: 1100, hit: false });
       return {
         short: 'Subclass',
         kind: 'problem',
@@ -888,13 +881,13 @@ const protectedMembers = {
           items: [
             ...l3Nbk(), ...l3Pro([['find', 'searches _notes'], ['greet', 'uses self.__owner']], { highlight: 1 }), ...l3Nb(), l3Tag(),
             chip('q1', 'self.__owner', pts[0]),
-            signal('err', 'AttributeError', Q(9.4, -2), { opacity: 0 }),
+            signal('err', 'AttributeError', Q(11.8, -4.2), { opacity: 0 }),
           ],
           links: [...l3Links(), { id: 'l-err', from: 'c-nbk-box', to: 'err', kind: 'dashed', color: 'rose', arrow: true }],
           focus: fx('c-pro', 'o-nb', 'q1', 'err'),
           timeline: {
             tracks: [
-              { target: 'q1', do: 'set', prop: 'name', value: 'self._NotebookPro__owner', at: 900 },
+              { target: 'q1', do: 'set', prop: 'text', value: 'self._NotebookPro__owner', at: 900 },
               { target: 'q1', do: 'pulse', at: 900 },
               { target: 'q1', do: 'move', path: [pts[0], pts[1]], at: 1000, dur: 800 },
               ...w.tracks,
@@ -941,7 +934,7 @@ const protectedMembers = {
 
     /* 6 ─────────────────────────────── */
     (() => {
-      const w = walk('q1', [visit(L3.pro), visit(L3.nb, INST_H)], { t0: 600, leg: 1200 });
+      const w = lookup('q1', [visit(L3.pro), visit(L3.nb, INST_H)], { t0: 600, leg: 1200 });
       return {
         short: 'Recap',
         kind: 'recap',
@@ -1000,7 +993,7 @@ const operatorOverloading = {
     /* 1 ─────────────────────────────── */
     (() => {
       const pts = [visit(L4.a, INST_H), visit(L4.cls)];
-      const w = walk('q1', pts, { t0: 1700, leg: 1200, show: true });
+      const w = lookup('q1', pts, { t0: 1700, leg: 1200, show: true });
       return {
         short: 'a + b',
         kind: 'concept',
@@ -1093,7 +1086,7 @@ const operatorOverloading = {
       const C = P(-1, -3.4);
       const O = P(5.6, -6.8);
       const M1 = P(-7.6, 3);
-      const before = walk('q1', [visit(M1, INST_H), visit(C), visit(O)], { t0: 600, leg: 1000, hit: true });
+      const before = lookup('q1', [visit(M1, INST_H), visit(C), visit(O)], { t0: 600, leg: 1000, hit: true });
       const t2 = before.end + 1800;
       const ROWS_NO_EQ = [['__init__', 'stores euros'], ['__add__', 'a + b']];
       const ROWS_EQ = [...ROWS_NO_EQ, ['__eq__', 'compare euros']];
@@ -1162,8 +1155,8 @@ const operatorOverloading = {
         title: '__lt__ unlocks <, sorted(), min(), max()',
         learn: 1,
         body: [
-          'Define `__lt__` (“less than”) and `<` works for your objects. Better still: `sorted()`, `min()` and `max()` only ever ask *“is this one less than that one?”* — so they now work too.',
-          'Python even uses it for `>`: `a > b` falls back to `b < a` when `Money` has no `__gt__`.',
+          'Define `__lt__` (“less than”) and `<` works for your objects. `sorted()` and `min()` compare with nothing but `<`, so they work too.',
+          '`max()` asks `a > b` instead. With no `__gt__` on `Money`, Python **reflects** it to `b < a` and calls your `__lt__` after all.',
         ],
         blocks: [
           { type: 'code', code: 'def __lt__(self, other):\n    return self.euros < other.euros', runnable: false },
@@ -1245,7 +1238,7 @@ const operatorOverloading = {
           'Return `NotImplemented` (do not raise) when your method cannot handle the other type. If both sides decline, Python raises `TypeError`.',
         ],
         blocks: [
-          { type: 'code', code: 'def __radd__(self, other):\n    if other == 0:        # sum() starts at 0\n        return self\n    return NotImplemented', runnable: false },
+          { type: 'code', code: 'def __add__(self, other):\n    if not isinstance(other, Money):\n        return NotImplemented\n    return Money(self.euros + other.euros)\n\ndef __radd__(self, other):\n    if other == 0:        # sum() starts at 0\n        return self\n    return NotImplemented', runnable: false },
           { type: 'terminal', lines: ['>>> sum([Money(5), Money(7)])', 'Money(12)', '>>> Money(5) + 1', "TypeError: unsupported operand type(s) for +: 'Money' and 'int'"] },
         ],
         scene: {
@@ -1261,13 +1254,13 @@ const operatorOverloading = {
           timeline: {
             tracks: [
               { target: 'q1', do: 'move', path: [START, visit(I)], at: 600, dur: 900 },
-              { target: 'q1', do: 'set', prop: 'name', value: 'int.__add__(0, a)', at: 1500 },
+              { target: 'q1', do: 'set', prop: 'text', value: 'int.__add__(0, a)', at: 1500 },
               { target: 'c-int', do: 'set', prop: 'highlight', value: 0, at: 1500 },
               { target: 'ni', do: 'show', at: 1900 },
               { target: 'q1', do: 'set', prop: 'color', value: 'rose', at: 1900 },
               { target: 'q1', do: 'move', path: [visit(I), visit(M)], at: 3000, dur: 1100 },
               { target: 'q1', do: 'set', prop: 'color', value: 'accent', at: 3000 },
-              { target: 'q1', do: 'set', prop: 'name', value: 'Money.__radd__(a, 0)', at: 4100 },
+              { target: 'q1', do: 'set', prop: 'text', value: 'Money.__radd__(a, 0)', at: 4100 },
               { target: 'c-mon', do: 'set', prop: 'highlight', value: 1, at: 4100 },
               { target: 'q1', do: 'set', prop: 'color', value: 'mint', at: 4100 },
               { target: 'o-a', do: 'pulse', at: 4700 },
@@ -1300,7 +1293,7 @@ const operatorOverloading = {
         timeline: {
           tracks: [
             { target: 'c-mon', do: 'steps', prop: 'highlight', values: [1, 2, 3, 4, 1], at: 300, dur: 5000 },
-            { target: 'q1', do: 'steps', prop: 'name', values: ['__add__', '__eq__', '__lt__', '__repr__', '__add__'], at: 300, dur: 5000 },
+            { target: 'q1', do: 'steps', prop: 'text', values: ['__add__', '__eq__', '__lt__', '__repr__', '__add__'], at: 300, dur: 5000 },
             { target: 'q1', do: 'move', path: [visit(L4.a, INST_H), visit(L4.cls)], at: 300, dur: 900 },
           ],
           duration: 6400,
@@ -1408,7 +1401,7 @@ const iteratorProtocol = {
     (() => {
       const LIST_AT = P(6.6, -2.6);
       const pts = [[XC[0] + 0.3, XC[1] + 0.9, 0.3], visit(LIST_AT)];
-      const w = walk('q1', pts, { t0: 600, leg: 1200 });
+      const w = lookup('q1', pts, { t0: 600, leg: 1200 });
       return {
         short: 'iter()',
         kind: 'how',
@@ -1586,9 +1579,9 @@ const iteratorProtocol = {
           items: [
             songs(),
             { id: 'it', type: 'box', at: P(-5, 6.2), w: 2.4, d: 1.3, h: 0.6, color: 'peach', label: 'iterator 1', labelSize: 12, mono: true },
-            { id: 'it2', type: 'box', at: P(5.6, 6.6), w: 2.4, d: 1.3, h: 0.6, color: 'lilac', label: 'iterator 2', labelSize: 12, mono: true, opacity: 0 },
+            { id: 'it2', type: 'box', at: P(5.6, 6.6), w: 2.4, d: 1.3, h: 0.6, color: 'peach', label: 'iterator 2', labelSize: 12, mono: true, opacity: 0 },
             { id: 'cur', type: 'arrow', from: P(-5, 4.8), to: sAt(1), color: 'accent', width: 0.16, head: 0.4 },
-            { id: 'cur2', type: 'arrow', from: P(5.6, 5.2), to: sAt(0), color: 'lilac', width: 0.16, head: 0.4, opacity: 0 },
+            { id: 'cur2', type: 'arrow', from: P(5.6, 5.2), to: sAt(0), color: 'sky', width: 0.16, head: 0.4, opacity: 0 },
           ],
           focus: fx('xs', 'it', 'it2', 'cur', 'cur2'),
           timeline: {
@@ -1787,7 +1780,7 @@ const dataclasses = {
       ],
       blocks: [
         { type: 'terminal', title: 'Python shell', lines: ['>>> Point(3)', 'Point(x=3, y=0)'] },
-        { type: 'code', code: '@dataclass\nclass Bad:\n    a: int = 0\n    b: int        # TypeError: non-default argument \'b\'\n                  # follows default argument \'a\'', runnable: false },
+        { type: 'code', code: '@dataclass\nclass Bad:\n    a: int = 0\n    b: int   # TypeError: non-default argument \'b\'\n             # follows default argument', runnable: false },
       ],
       scene: {
         items: [
@@ -1837,8 +1830,8 @@ const dataclasses = {
             lst('lb', P(1.8, 8.4), []),
           ],
           links: [
-            { id: 'f-a', from: 'fac', to: 'o-a-box', kind: 'flow', arrow: true, label: 'new list' },
-            { id: 'f-b', from: 'fac', to: 'o-b-box', kind: 'flow', arrow: true, label: 'new list' },
+            { id: 'f-a', from: 'fac', to: 'o-a-box', kind: 'flow', arrow: true },
+            { id: 'f-b', from: 'fac', to: 'o-b-box', kind: 'flow', arrow: true },
             { id: 'r-a', from: { id: 'o-a', row: 1 }, to: 'la', kind: 'line', arrow: true, color: 'accent' },
             { id: 'r-b', from: { id: 'o-b', row: 1 }, to: 'lb', kind: 'line', arrow: true, color: 'accent' },
           ],
@@ -1878,7 +1871,7 @@ const dataclasses = {
             ...inst('o-c', 'Coord', [['lat', '60.17'], ['lon', '24.94']], C),
             { id: 'n-c', type: 'tag', at: P(-5.2, 5.6), name: 'c', to: 'o-c-box', color: 'sky' },
             chip('q1', 'c.lat = 0', P(-6.4, 1.2)),
-            signal('err', 'FrozenInstanceError', P(-6.2, -2.4), { opacity: 0 }),
+            signal('err', 'FrozenInstanceError', P(-3.6, -4.6), { opacity: 0 }),
           ],
           links: [classLink('k-c', 'o-c', 'c-co')],
           focus: fx('o-c', 'c-co', 'q1', 'err'),
@@ -1913,7 +1906,7 @@ const dataclasses = {
           { id: 'code', type: 'code', at: P(-5.6, -1.6), title: 'point.py', lines: POINT_SHORT, highlight: [3], fontSize: 13 },
           { id: 'deco', type: 'machine', at: P(0, 4.4), w: 2.6, d: 2.2, label: 'dataclass()', chipLabel: '@', labelSize: 13, busy: true },
           ...dcClass(),
-          ...inst('o-p', 'Point', [['x', '3'], ['y', '4']], P(7.6, 4.8)),
+          ...inst('o-p', 'Point', [['x', '3'], ['y', '4']], P(10.2, 4.6)),
         ],
         links: [
           { id: 'l-in', from: 'code', to: 'deco', kind: 'flow', arrow: true },
@@ -1934,7 +1927,7 @@ const dataclasses = {
 
 /* ═══════════════════════ Lesson 7 — Designing a Larger Application ═══════════════════════ */
 
-const AD = { app: P(-3.6, 1.4), pb: P(2.6, -1.8), fh: P(2.6, 4.8), per: P(8.6, -3.4), file: P(8, 5.8), term: P(-9.4, -1.8) };
+const AD = { app: P(-3.6, 1.4), pb: P(2.2, -1.8), fh: P(2.6, 4.8), per: P(9.6, -3.4), file: P(8, 5.8), term: P(-9.2, -1.8) };
 const PERSONS = [['Eric', "['02-123', '045-678']"], ['Emily', "['040-555']"]];
 const adApp = (extra) => inst('o-app', 'PhoneBookApplication', [['_phonebook', '→ PhoneBook'], ['_files', '→ FileHandler']], AD.app, { box: { w: 3.4, labelSize: 11 }, ...extra });
 const adPb = (extra) => inst('o-pb', 'PhoneBook', [['_persons', '→ dict']], AD.pb, { minRows: 1, ...extra });
@@ -2017,7 +2010,7 @@ const applicationDesign = {
             tracks: [
               { target: 'persons', do: 'steps', prop: 'rows', values: STEPS, at: 300, dur: 4800 },
               { target: 'persons', do: 'steps', prop: 'highlight', values: [-1, 0, 0, 1], at: 300, dur: 4800 },
-              { target: 'call', do: 'steps', prop: 'name', values: ['add_number("Eric", "02-123")', 'add_number("Eric", "045-678")', 'add_number("Emily", "040-555")'], at: 1000, dur: 3600 },
+              { target: 'call', do: 'steps', prop: 'text', values: ['add_number("Eric", "02-123")', 'add_number("Eric", "045-678")', 'add_number("Emily", "040-555")'], at: 1000, dur: 3600 },
               { target: 'call', do: 'move', path: [P(-3.4, 2.4), visit(AD.pb, INST_H)], at: 400, dur: 800 },
               { target: 'call', do: 'move', path: [P(-3.4, 2.4), visit(AD.pb, INST_H)], at: 1600, dur: 800 },
               { target: 'call', do: 'move', path: [P(-3.4, 2.4), visit(AD.pb, INST_H)], at: 2800, dur: 800 },
@@ -2087,7 +2080,7 @@ const applicationDesign = {
           tracks: [
             { target: 'persons', do: 'steps', prop: 'rows', values: [[], [PERSONS[0]], PERSONS], at: 300, dur: 3600 },
             { target: 'ln', do: 'move', path: [visit(AD.file, 0.8), visit(AD.fh, INST_H), visit(AD.pb, INST_H)], at: 300, dur: 1100 },
-            { target: 'ln', do: 'set', prop: 'name', value: 'Emily;040-555', at: 1500 },
+            { target: 'ln', do: 'set', prop: 'text', value: 'Emily;040-555', at: 1500 },
             { target: 'ln', do: 'move', path: [visit(AD.file, 0.8), visit(AD.fh, INST_H), visit(AD.pb, INST_H)], at: 1500, dur: 1100 },
             { target: 'ln', do: 'hide', at: 2700, dur: 300 },
           ],
