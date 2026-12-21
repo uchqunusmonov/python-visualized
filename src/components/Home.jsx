@@ -102,7 +102,7 @@ export default function Home({ theme, progress, lastLesson }) {
                       <span style={{ width: `${(d / n) * 100}%` }} />
                     </span>
                     <span>
-                      {d}/{n} {n === 1 ? 'lesson' : 'lessons'}
+                      {d ? `${d}/${n}` : n} {n === 1 ? 'lesson' : 'lessons'} · {ch.lessons.reduce((m, l) => m + (l.minutes || 0), 0)} min
                     </span>
                   </>
                 )}

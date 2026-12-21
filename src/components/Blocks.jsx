@@ -2,16 +2,29 @@
 import Icon from './Icon.jsx';
 import { Md } from '../lib/markdown.jsx';
 import { tokenizeLines } from '../lib/pyhighlight.js';
+import { isRunnable } from '../lib/runnable.js';
+import { playgroundLink } from '../playground/link.js';
 
 const asSet = (v) => new Set(Array.isArray(v) ? v : v === undefined ? [] : [v]);
 
-export function CodeView({ code, highlight, dim, title }) {
+export function CodeView({ code, highlight, dim, title, runnable }) {
   const lines = tokenizeLines(String(code ?? '').replace(/\n$/, ''));
   const hl = asSet(highlight);
   const dm = asSet(dim);
+  const canRun = runnable ?? isRunnable(code);
   return (
     <div className="blk blk-code">
-      {title && <div className="blk-code__title">{title}</div>}
+      {(title || canRun) && (
+        <div className="blk-code__title">
+          <span className="blk-code__name">{title}</span>
+          {canRun && (
+            <a className="blk-code__run" href={playgroundLink(code)} title="Open this code in the Playground">
+              <Icon name="play" size={11} stroke={2.2} />
+              Playground
+            </a>
+          )}
+        </div>
+      )}
       <pre>
         <code>
           {lines.map((line, i) => (
@@ -128,7 +141,7 @@ export function Block({ b }) {
         </ul>
       );
     case 'code':
-      return <CodeView code={b.code} highlight={b.highlight} dim={b.dim} title={b.title} />;
+      return <CodeView code={b.code} highlight={b.highlight} dim={b.dim} title={b.title} runnable={b.runnable} />;
     case 'terminal':
       return <Terminal lines={b.lines} title={b.title} />;
     case 'compare':

@@ -80,6 +80,10 @@
 .blk-code { margin: 14px 0 0; border-radius: 11px; background: #2d2522; color: #f3e9e1; overflow: hidden; }
 [data-theme='dark'] .blk-code { background: #141211; box-shadow: inset 0 0 0 1px #2f2a27; }
 .blk-code__title { display: flex; align-items: center; gap: 6px; padding: 7px 13px 0; font-family: var(--mono); font-size: 11px; color: #a39389; }
+.blk-code__name { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.blk-code__run { flex: none; display: inline-flex; align-items: center; gap: 4px; margin: -2px -6px 0 0; padding: 3px 8px; border-radius: 7px; font-family: var(--font, inherit); font-size: 11px; font-weight: 600; color: #e9c3a9; background: rgba(243, 164, 120, 0.12); text-decoration: none; transition: background-color 0.15s, color 0.15s; }
+.blk-code__run:hover { background: rgba(243, 164, 120, 0.26); color: #fff3ea; }
+.blk-code__run:focus-visible { outline: 2px solid #f3a478; outline-offset: 1px; }
 .blk-code pre { margin: 0; padding: 10px 0; font-size: 12.3px; line-height: 1.65; overflow-x: auto; scrollbar-width: thin; }
 .blk-code code { display: block; min-width: max-content; }
 .code-line { display: block; padding: 0 13px; min-height: 1.65em; }

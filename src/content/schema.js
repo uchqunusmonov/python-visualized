@@ -17,7 +17,7 @@ export const BLOCKS = {
   callout: { required: ['text'], optional: ['tone', 'title'] },
   table: { required: ['rows'], optional: ['head'] },
   sequence: { required: ['items'], optional: [] },
-  code: { required: ['code'], optional: ['highlight', 'dim', 'title'] },
+  code: { required: ['code'], optional: ['highlight', 'dim', 'title', 'runnable'] },
   compare: { required: ['left', 'right'], optional: [] },
   checklist: { required: ['items'], optional: [] },
   number: { required: ['value', 'caption'], optional: [] },

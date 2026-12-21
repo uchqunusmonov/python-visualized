@@ -10,8 +10,9 @@ export default function Sidebar({ currentLessonId, progress }) {
   const [open, setOpen] = useState(() => new Set(currentChapter ? [currentChapter] : [CHAPTERS[0].id]));
   const tocRef = useRef(null);
 
+  // entering another chapter expands it and collapses the others (manual toggles last until then)
   useEffect(() => {
-    if (currentChapter) setOpen((s) => (s.has(currentChapter) ? s : new Set([...s, currentChapter])));
+    if (currentChapter) setOpen(new Set([currentChapter]));
   }, [currentChapter]);
 
   useEffect(() => {
@@ -44,7 +45,7 @@ export default function Sidebar({ currentLessonId, progress }) {
               <button className="toc-chapter__head" onClick={() => toggle(ch.id)} aria-expanded={isOpen}>
                 <Icon name="chev-right" size={13} stroke={2} className="toc-chapter__chev" />
                 <Icon name={ch.icon} size={17} className="toc-chapter__icon" />
-                <span className="toc-chapter__title">
+                <span className="toc-chapter__title" title={`${pad(ch.number)}. ${ch.title}`}>
                   {pad(ch.number)}. {ch.title}
                 </span>
                 <span className="toc-chapter__count">{empty ? 'soon' : `${done}/${ch.lessons.length}`}</span>
