@@ -55,3 +55,10 @@ export function markStep(lessonId, stepIndex, totalSteps) {
 export function resetProgress() {
   progressStore.set({});
 }
+
+/* ── "You'll learn" card: true (open) / false (compact) / null (automatic: compact on short screens) ── */
+const learnStore = createStore('pyviz:learnOpen', null);
+export function useLearnOpen() {
+  const v = useSyncExternalStore(learnStore.subscribe, learnStore.get);
+  return [v, (next) => learnStore.set(next)];
+}

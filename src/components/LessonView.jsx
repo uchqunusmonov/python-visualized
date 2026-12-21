@@ -6,7 +6,7 @@ import { Scene } from '../scene/index.js';
 import { KINDS } from '../content/schema.js';
 import { LESSONS } from '../content/index.js';
 import { lessonHref, go } from '../lib/router.js';
-import { markStep } from '../lib/store.js';
+import { markStep, useLearnOpen } from '../lib/store.js';
 
 export default function LessonView({ lesson, step, theme, progress }) {
   const steps = lesson.steps;
@@ -50,6 +50,24 @@ export default function LessonView({ lesson, step, theme, progress }) {
     window.addEventListener('keydown', onKey);
     return () => window.removeEventListener('keydown', onKey);
   });
+
+  // the step card scrolls when its content is taller than the rail; a fade at the bottom hints at more
+  const viewRef = useRef(null);
+  const [more, setMore] = useState(false);
+  const measure = () => {
+    const el = viewRef.current;
+    if (el) setMore(el.scrollTop + el.clientHeight < el.scrollHeight - 6);
+  };
+  useEffect(() => {
+    const el = viewRef.current;
+    if (!el) return;
+    el.scrollTop = 0;
+    measure();
+    const ro = new ResizeObserver(measure);
+    ro.observe(el);
+    if (el.firstElementChild) ro.observe(el.firstElementChild);
+    return () => ro.disconnect();
+  }, [lesson.id, idx]);
 
   const seen = new Set(progress[lesson.id]?.seen || []);
   const chapter = lesson.chapter;
@@ -99,7 +117,7 @@ export default function LessonView({ lesson, step, theme, progress }) {
               {KINDS[cur.kind] || cur.kind}
             </span>
           </div>
-          <div className="step-card__view">
+          <div className={`step-card__view${more ? ' has-more' : ''}`} ref={viewRef} onScroll={measure}>
             <div key={`${lesson.id}/${idx}`} className="step-card__content is-entering" style={{ '--slide': `${dir * 36}px` }}>
               <h2 className="step-card__title">{cur.title}</h2>
               <div className="step-card__body">
@@ -174,35 +192,61 @@ export default function LessonView({ lesson, step, theme, progress }) {
   );
 }
 
+/** Short screens: the step card needs the height, so the goals list starts collapsed. */
+const SHORT = '(max-height: 940px)';
+function useShortScreen() {
+  const [short, setShort] = useState(() => typeof matchMedia !== 'undefined' && matchMedia(SHORT).matches);
+  useEffect(() => {
+    const m = matchMedia(SHORT);
+    const on = () => setShort(m.matches);
+    m.addEventListener('change', on);
+    return () => m.removeEventListener('change', on);
+  }, []);
+  return short;
+}
+
 function LearnCard({ lesson, idx }) {
+  const [pref, setPref] = useLearnOpen();
+  const short = useShortScreen();
   const items = lesson.learn || [];
   if (!items.length) return null;
+  const open = pref ?? !short;
   const done = new Set();
   lesson.steps.forEach((s, i) => {
     if (i <= idx && s.learn !== undefined) [].concat(s.learn).forEach((k) => done.add(k));
   });
   const next = items.findIndex((_, i) => !done.has(i));
   return (
-    <section className="card learn-card">
+    <section className={`card learn-card${open ? '' : ' is-compact'}`}>
       <h3 className="learn-card__title">
-        <Icon name="target" size={18} />
-        You’ll learn
-        <span className="learn-card__count">
-          {done.size}/{items.length}
-        </span>
+        <button type="button" className="learn-card__toggle" aria-expanded={open} onClick={() => setPref(!open)}>
+          <Icon name="target" size={18} />
+          You’ll learn
+          {!open && (
+            <span className="learn-card__bar" aria-hidden="true">
+              <span style={{ width: `${(done.size / items.length) * 100}%` }} />
+            </span>
+          )}
+          <span className="learn-card__count">
+            {done.size}/{items.length}
+          </span>
+          <Icon name="chev-down" size={15} stroke={2} className="learn-card__chev" />
+        </button>
       </h3>
-      <ul className="goals">
-        {items.map((g, i) => (
-          <li key={i} className={`goal${done.has(i) ? ' is-done' : ''}${i === next ? ' is-next' : ''}`}>
-            <span className="goal__mark">
-              <Icon name="check" size={10} stroke={3} />
-            </span>
-            <span>
-              <Md text={g} />
-            </span>
-          </li>
-        ))}
-      </ul>
+      {open && (
+        <ul className="goals">
+          {items.map((g, i) => (
+            <li key={i} className={`goal${done.has(i) ? ' is-done' : ''}${i === next ? ' is-next' : ''}`}>
+              <span className="goal__mark">
+                <Icon name="check" size={10} stroke={3} />
+              </span>
+              <span>
+                <Md text={g} />
+              </span>
+            </li>
+          ))}
+        </ul>
+      )}
     </section>
   );
 }

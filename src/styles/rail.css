@@ -7,7 +7,9 @@
 .step-card__head { display: flex; align-items: center; justify-content: space-between; gap: 12px; padding: 0 16px 0 18px; }
 .step-card__count { font-size: 12.5px; font-weight: 550; letter-spacing: 0.01em; color: #8a7d74; }
 [data-theme='dark'] .step-card__count, [data-theme='dark'] .learn-card__count { color: #9c938d; }
-.step-card__view { position: relative; flex: 1; min-height: 0; padding: 0 18px 18px; overflow: hidden auto; scrollbar-width: thin; scrollbar-color: #e8d6ca transparent; }
+.step-card__view { position: relative; flex: 1; min-height: 0; padding: 0 18px 18px; overflow: hidden auto; overscroll-behavior: contain; scrollbar-width: thin; scrollbar-color: #e8d6ca transparent; }
+/* more below: fade the bottom edge so it's clear the card scrolls */
+.step-card__view.has-more { -webkit-mask-image: linear-gradient(to bottom, #000 calc(100% - 44px), #0000); mask-image: linear-gradient(to bottom, #000 calc(100% - 44px), #0000); }
 [data-theme='dark'] .step-card__view { scrollbar-color: #3a3330 transparent; }
 .step-card__content.is-entering > * { animation: card-in 0.36s var(--ease) 0.06s both; }
 .step-card__content.is-entering > :nth-child(2) { animation-delay: 0.09s; }
@@ -102,7 +104,7 @@
 .blk-terminal__bar { display: flex; align-items: center; gap: 6px; height: 26px; padding: 0 11px; background: #2d2724; color: #a39389; font-size: 11px; font-weight: 600; }
 .blk-terminal__bar i { width: 8px; height: 8px; border-radius: 50%; background: #5a504a; }
 .blk-terminal__bar span { margin-left: 6px; }
-.blk-terminal pre { margin: 0; padding: 9px 13px 11px; font-size: 12.3px; line-height: 1.6; white-space: pre-wrap; }
+.blk-terminal pre { margin: 0; padding: 9px 13px 11px; font-size: 12.3px; line-height: 1.6; white-space: pre-wrap; overflow-wrap: anywhere; }
 .blk-terminal .t-prompt { color: #f3a478; font-weight: 700; }
 .blk-terminal .t-cmd { color: #fff; }
 .blk-terminal .t-err { color: #ffb3a7; }
@@ -132,9 +134,18 @@
 
 /* ── learn card ── */
 .learn-card { flex: none; padding: 13px 16px 14px 18px; }
-.learn-card__title { display: flex; align-items: center; gap: 9px; font-size: 15px; font-weight: 700; letter-spacing: -0.015em; color: var(--ink-strong); }
+.learn-card.is-compact { padding: 9px 14px 9px 18px; }
+.learn-card__title { font-size: 15px; font-weight: 700; letter-spacing: -0.015em; color: var(--ink-strong); }
+.learn-card__toggle { width: 100%; display: flex; align-items: center; gap: 9px; margin: 0; padding: 0; border: 0; background: none; font: inherit; color: inherit; letter-spacing: inherit; text-align: left; cursor: pointer; }
+.learn-card__toggle:focus-visible { outline: 2px solid var(--accent-strong); outline-offset: 3px; border-radius: 6px; }
 .learn-card__title .icon { color: var(--accent-icon); }
 .learn-card__count { margin-left: auto; font-size: 12.5px; font-weight: 550; color: #8a7d74; }
+.learn-card__bar { flex: 1; min-width: 40px; max-width: 120px; height: 5px; margin-left: auto; border-radius: 99px; background: #efe1d6; overflow: hidden; }
+.learn-card__bar span { display: block; height: 100%; border-radius: inherit; background: var(--accent); transition: width 0.4s var(--ease); }
+.learn-card__bar + .learn-card__count { margin-left: 0; }
+[data-theme='dark'] .learn-card__bar { background: #3a3330; }
+.learn-card .learn-card__chev { flex: none; color: #8a7d74; transition: transform 0.2s; }
+.learn-card.is-compact .learn-card__chev { transform: rotate(-90deg); }
 .goals { margin: 10px 0 0; }
 .goal { display: flex; align-items: flex-start; gap: 10px; font-size: 13.2px; line-height: 19px; color: #6f6660; transition: color 0.3s; }
 .goal + .goal { margin-top: 6px; }
