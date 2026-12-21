@@ -1405,7 +1405,7 @@ const listTools = {
           slots('nums', 0, TY, 4, 4),
           tchip('a1', '1', 0), tchip('a3', '3', 1), tchip('a6', '6', 2), tchip('a8', '8', 3),
           { id: 'n-nums', type: 'tag', at: [-2, 1.8], name: 'nums', to: 'nums', color: 'sky' },
-          { id: 'methods', type: 'table', at: [1.6, -2.6], title: 'list methods', color: 'peach', rows: [['.append', 'add'], ['.insert', 'add at'], ['.pop', 'take'], ['.remove', 'delete'], ['.sort', 'reorder']] },
+          { id: 'methods', type: 'table', at: [1.6, -3.8], title: 'list methods', color: 'peach', rows: [['.append', 'add'], ['.insert', 'add at'], ['.pop', 'take'], ['.remove', 'delete'], ['.sort', 'reorder']] },
           fnBox('f-len', 'len', [7, -1], { w: 1.3, d: 1.3, h: 0.7 }),
           fnBox('f-sorted', 'sorted', [7, 1.4], { w: 1.3, d: 1.3, h: 0.7, labelSize: 12 }),
           fnBox('f-sum', 'sum', [7, 3.8], { w: 1.3, d: 1.3, h: 0.7 }),

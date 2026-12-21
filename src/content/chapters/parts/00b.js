@@ -618,7 +618,7 @@ const framesCallStack = {
       ],
       scene: {
         items: [
-          { id: 'code', type: 'code', at: [0.4, -2.6], title: 'down.py', lines: ['def down(n):', '    return down(n + 1)', '', 'down(0)'], highlight: 2 },
+          { id: 'code', type: 'code', at: [-0.4, -3.4], title: 'down.py', lines: ['def down(n):', '    return down(n + 1)', '', 'down(0)'], highlight: 2 },
           callStack(REC_LAYERS[5], { at: [6.4, 2.4] }),
           { id: 'depth', type: 'chip', at: [6.4, 5.6, 0.02], text: 'depth 1000', color: 'rose', size: 'md' },
           { id: 'term', type: 'screen', at: [11.6, -0.6], w: 6.6, rows: 3, lines: ['$ python3 down.py', 'RecursionError: maximum recursion', '  depth exceeded'] },
